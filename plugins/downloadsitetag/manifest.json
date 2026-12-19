@@ -1,7 +1,7 @@
 {
   "id": "downloadsitetag",
   "name": "下载任务分类与标签",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "自动给下载任务分类与打站点标签、剧集名称标签",
   "icon": "mdi-tag-multiple-outline",
   "api_version": 1,
@@ -10,18 +10,10 @@
     "downloader:read"
   ],
   "capabilities": [
-    "scheduled_task",
-    "plugin_page"
+    "scheduled_task"
   ],
   "events": [],
   "schedule_seconds": 86400,
-  "frontend_module": "frontend.js",
-  "navigation": {
-    "title": "下载任务分类与标签",
-    "icon": "mdi-tag-multiple-outline",
-    "section": "tools",
-    "order": 42
-  },
   "config_schema": {
     "layout": {
       "columns": 4,
