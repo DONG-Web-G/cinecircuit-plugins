@@ -18,7 +18,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.4"
+PLUGIN_VERSION = "1.0.5"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -335,22 +335,27 @@ class SubscribeReminderPlugin(PluginBase):
             "skipped": 0,
             "error": "",
         }
-        if tv_items:
-            res = await self._send_batches(
-                context, tv_items, "电视剧更新", "📺︎", include_episodes=True
-            )
-            summary["sent"] += res["sent"]
-            summary["skipped"] += res["skipped"]
-            summary["error"] = summary["error"] or res["error"]
-        if movie_items:
-            res = await self._send_batches(context, movie_items, "电影更新", "📽︎")
-            summary["sent"] += res["sent"]
-            summary["skipped"] += res["skipped"]
-            summary["error"] = summary["error"] or res["error"]
+        # 「通知发送」开关关闭时只统计、不推送（与配置页描述一致）
+        if not cfg["notification_enabled"]:
+            summary["notify_disabled"] = True
+            context.logger.info("订阅提醒：已关闭“通知发送”，本次仅统计不推送")
+        else:
+            if tv_items:
+                res = await self._send_batches(
+                    context, tv_items, "电视剧更新", "📺︎", include_episodes=True
+                )
+                summary["sent"] += res["sent"]
+                summary["skipped"] += res["skipped"]
+                summary["error"] = summary["error"] or res["error"]
+            if movie_items:
+                res = await self._send_batches(context, movie_items, "电影更新", "📽︎")
+                summary["sent"] += res["sent"]
+                summary["skipped"] += res["skipped"]
+                summary["error"] = summary["error"] or res["error"]
 
         if not tv_items and not movie_items:
             context.logger.info(f"订阅提醒：{today} 没有当天更新的订阅内容")
-        elif summary["skipped"] and not summary["sent"]:
+        elif cfg["notification_enabled"] and summary["skipped"] and not summary["sent"]:
             context.logger.warning(
                 f"订阅提醒：通知未发送（{summary['error']}），请开启插件“通知发送”并配置系统通知渠道"
             )

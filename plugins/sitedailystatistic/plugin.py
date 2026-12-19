@@ -21,7 +21,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.7"
+PLUGIN_VERSION = "1.0.8"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -405,7 +405,10 @@ class SiteDailyStatisticPlugin(PluginBase):
             "notified": False,
         }
         notify_type = cfg.get("notify_type") or ""
-        if notify_type:
+        if not cfg["notification_enabled"]:
+            result["notify_disabled"] = True
+            context.logger.info("站点每日数据统计：已关闭“通知发送”，本次不推送")
+        elif notify_type:
             yesterday_doc = _load_day(context, (datetime.now().date() - timedelta(days=1)).isoformat())
             yesterday_sites = (yesterday_doc or {}).get("sites") or []
             title, text = self._build_notify(sites, yesterday_sites, today, notify_type)

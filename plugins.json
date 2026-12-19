@@ -705,7 +705,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -832,14 +832,14 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.4-fa6445bf726eff72.zip",
-      "sha256": "fa6445bf726eff72815b56d5ca639e23cb0e5cd309e7ebcb713b7bd93c22384c"
+      "package_url": "packages/subscribereminder-1.0.5-45514fef1a79e156.zip",
+      "sha256": "45514fef1a79e1563220dd2a7396312fec65e3877bc341461bd78c888301dcb7"
     },
     {
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-donut",
         "api_version": 1,
@@ -941,14 +941,14 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.7-50a4b62ae32d3161.zip",
-      "sha256": "50a4b62ae32d3161940f5816defa18fd74fdcf468e8e4360a257d51697ef2ef4"
+      "package_url": "packages/sitedailystatistic-1.0.8-26456b675753e3d5.zip",
+      "sha256": "26456b675753e3d577bdb474fe4fc0db32b6f32111e423d652d811d3a952b75f"
     },
     {
       "manifest": {
         "id": "downloadsitetag",
         "name": "下载任务分类与标签",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "description": "自动给下载任务分类与打站点标签、剧集名称标签",
         "icon": "mdi-tag-multiple-outline",
         "api_version": 1,
@@ -1105,8 +1105,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.0.4-b161e4e2385216aa.zip",
-      "sha256": "b161e4e2385216aa435be86c9eb302e87835ee79eaa118c540a7aae13c29218e"
+      "package_url": "packages/downloadsitetag-1.0.5-6371618d0e90dba0.zip",
+      "sha256": "6371618d0e90dba09e5d7cb935565745e755caf6d71f9d859d016be50de26168"
     },
     {
       "manifest": {
