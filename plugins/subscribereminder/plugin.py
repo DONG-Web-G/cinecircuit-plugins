@@ -18,10 +18,21 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.3"
+PLUGIN_VERSION = "1.0.4"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
-MSG_TYPES = ("Plugin", "Manual", "Subscribe", "Download")
+# 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
+MSG_TYPES = (
+    "Download",
+    "Organize",
+    "Subscribe",
+    "SiteMessage",
+    "MediaServer",
+    "Manual",
+    "Plugin",
+    "Agent",
+    "Other",
+)
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "enabled": False,
@@ -79,7 +90,7 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     cfg["time"] = hour if 0 <= hour <= 23 else 9
     cfg["subtype"] = _normalize_subtype(raw.get("subtype"))
     msgtype = str(raw.get("msgtype") or "Plugin").strip()
-    cfg["msgtype"] = msgtype if msgtype else "Plugin"
+    cfg["msgtype"] = msgtype if msgtype in MSG_TYPES else "Plugin"
     cfg["notification_enabled"] = _to_bool(raw.get("notification_enabled"), True)
     return cfg
 

@@ -1,7 +1,7 @@
 {
   "id": "subscribereminder",
   "name": "订阅提醒",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "推送当天订阅更新内容。",
   "icon": "mdi-bell-ring-outline",
   "api_version": 1,
@@ -12,18 +12,10 @@
     "notification:send"
   ],
   "capabilities": [
-    "scheduled_task",
-    "plugin_page"
+    "scheduled_task"
   ],
   "events": [],
   "schedule_seconds": 3600,
-  "frontend_module": "frontend.js",
-  "navigation": {
-    "title": "订阅提醒",
-    "icon": "mdi-bell-ring-outline",
-    "section": "tools",
-    "order": 40
-  },
   "config_schema": {
     "layout": {
       "columns": 3,
@@ -93,20 +85,40 @@
         "default": "Plugin",
         "options": [
           {
-            "value": "Plugin",
-            "label": "Plugin"
+            "value": "Download",
+            "label": "资源下载"
           },
           {
-            "value": "Manual",
-            "label": "Manual"
+            "value": "Organize",
+            "label": "整理入库"
           },
           {
             "value": "Subscribe",
-            "label": "Subscribe"
+            "label": "订阅"
           },
           {
-            "value": "Download",
-            "label": "Download"
+            "value": "SiteMessage",
+            "label": "站点"
+          },
+          {
+            "value": "MediaServer",
+            "label": "媒体服务器"
+          },
+          {
+            "value": "Manual",
+            "label": "手动处理"
+          },
+          {
+            "value": "Plugin",
+            "label": "插件"
+          },
+          {
+            "value": "Agent",
+            "label": "智能体"
+          },
+          {
+            "value": "Other",
+            "label": "其它"
           }
         ],
         "icon": "mdi-message-text-outline"
