@@ -247,22 +247,6 @@ export function install(sdk) {
     },
   });
 
-  const MfPage = defineComponent({
-    name: "MagicFlowPage",
-    setup() {
-      return () => h("div", {
-        style: {
-          width: "100%",
-          height: "calc(100vh - 96px)",
-          minHeight: "620px",
-          display: "flex",
-          overflow: "hidden",
-          borderRadius: "12px",
-        },
-      }, [h(MfFrame, { mode: "page" })]);
-    },
-  });
-
   const MfDashboard = defineComponent({
     name: "MagicFlowDashboard",
     setup() {
@@ -275,39 +259,38 @@ export function install(sdk) {
   const MfStatistics = defineComponent({
     name: "MagicFlowStatistics",
     props: { context: { type: Object, required: false } },
-    setup(props) {
-      const RC = resolveComponent;
-      const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => h(RC("VDialog"), {
-        "model-value": true,
-        "max-width": 1440,
-        width: "calc(100vw - 24px)",
-        scrollable: true,
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => h(RC("VCard"), { style: { height: "90dvh", maxHeight: "90dvh", display: "flex", flexDirection: "column" } }, {
-          default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
-              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "魔流 · 工作台"),
-              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
-            ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, height: "100%", padding: "4px 8px 8px", display: "flex", flexDirection: "column", overflow: "hidden" } }, {
-              default: () => [h(MfFrame, { mode: "page", height: "100%" })],
-            }),
-          ],
-        }),
+    setup() {
+      const host = ref(null);
+      const boxH = ref("calc(100dvh - 180px)");
+      let ro = null;
+      const fit = () => {
+        try {
+          const el = host.value;
+          let avail = 0;
+          if (el && el.parentElement) avail = el.parentElement.clientHeight || 0;
+          if (!avail || avail < 360) avail = Math.max(420, (window.innerHeight || 800) - 180);
+          boxH.value = Math.round(avail) + "px";
+        } catch (e) {}
+      };
+      onMounted(() => {
+        fit();
+        window.addEventListener("resize", fit);
+        try {
+          if (typeof ResizeObserver !== "undefined" && host.value && host.value.parentElement) {
+            ro = new ResizeObserver(fit);
+            ro.observe(host.value.parentElement);
+          }
+        } catch (e) {}
       });
+      onUnmounted(() => {
+        try { window.removeEventListener("resize", fit); } catch (e) {}
+        try { if (ro) ro.disconnect(); } catch (e) {}
+      });
+      return () => h("div", {
+        ref: host,
+        style: { width: "100%", height: boxH.value, minHeight: "420px", display: "flex", overflow: "hidden" },
+      }, [h(MfFrame, { mode: "page", height: "100%" })]);
     },
-  });
-
-  sdk.registerPage({
-    pluginId: PLUGIN_ID,
-    route: "plugin-magicflow",
-    title: "魔流",
-    icon: "mdi-lightning-bolt-outline",
-    section: "tools",
-    order: 46,
-    component: MfPage,
   });
 
   sdk.registerContribution({
