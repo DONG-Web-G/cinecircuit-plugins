@@ -38,7 +38,6 @@ from .manifest import manifest
 _install_compat()  # 必须在导入原版源码之前
 
 from .compat.rt import LOGGER, host_state  # noqa: E402
-from . import mf_entry  # noqa: E402
 
 PLUGIN_ID = "magicflow"
 STALE_INIT_SECONDS = 30.0
@@ -383,7 +382,11 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
                 st.mf.stop_service()
             except Exception:
                 pass
-        mf = mf_entry.MagicFlow()
+        # 延迟导入原版魔流（101k 行 / 62 个 mixin）：CC 每次调用都会重载插件入口模块，
+        # 把大模块导入推迟到首次初始化，之后复用进程内实例即可让接口秒开。
+        from . import mf_entry as _mf_entry
+
+        mf = _mf_entry.MagicFlow()
         st.mf = mf
         st.mf_version = version
         st.config = cfg
