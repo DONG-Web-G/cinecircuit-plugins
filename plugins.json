@@ -95,7 +95,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -184,8 +184,8 @@
           ]
         }
       },
-      "package_url": "packages/savept-1.0.4-05b89576ef27600a.zip",
-      "sha256": "05b89576ef27600a267ae3e3f762d0b3a68599a682653c8ecb14eb3b892d011d"
+      "package_url": "packages/savept-1.0.5-31d58ff8f5b8bd6c.zip",
+      "sha256": "31d58ff8f5b8bd6c8ee7e54761f448b92848104acf9df4e3419f299283a1baa6"
     },
     {
       "manifest": {
@@ -492,7 +492,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -557,8 +557,8 @@
           ]
         }
       },
-      "package_url": "packages/ptdepilermp-1.0.5-e5f5400a61f137b8.zip",
-      "sha256": "e5f5400a61f137b86130cd4443b41fe491f72812f033faaa49a290fc8c898462"
+      "package_url": "packages/ptdepilermp-1.0.6-0129a2f3f619b71a.zip",
+      "sha256": "0129a2f3f619b71a478128c0ba6fc8aea4993a323c218422554022846d249720"
     },
     {
       "manifest": {

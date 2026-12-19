@@ -43,6 +43,11 @@ export function install(sdk) {
 .ptd-detail .v-list-item-subtitle{font-size:12px;line-height:1.4;opacity:.85;overflow-wrap:anywhere;white-space:normal}
 .ptd-empty{text-align:center;padding:26px;opacity:.7;font-size:13px}
 .ptd-meta{font-size:12px;opacity:.65;text-align:right}
+.ptd-fill{height:100%;min-height:0}
+.ptd-fill .ptd-fixed{flex:0 0 auto;display:flex;flex-direction:column;gap:12px}
+.ptd-fill .ptd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.ptd-fill .ptd-scroll .v-table__wrapper{overflow:visible}
+.ptd-fill .ptd-scroll thead th{position:sticky;top:0;z-index:2;background:rgb(var(--v-theme-surface))}
 @media(max-width:700px){.ptd-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ptd-card .v-card-text{font-size:.85rem;padding:10px 2px}}
 `;
 
@@ -100,7 +105,7 @@ export function install(sdk) {
 
   const PtdView = defineComponent({
     name: "PtdView",
-    props: { compact: { type: Boolean, default: false } },
+    props: { compact: { type: Boolean, default: false }, scrollBody: { type: Boolean, default: false } },
     setup(props) {
       ensureStyle();
       const RC = (name) => resolveComponent(name);
@@ -257,6 +262,78 @@ export function install(sdk) {
 
       onMounted(() => load());
 
+      const renderTable = () => loading.value && !rows.value.length
+          ? h("div", { class: "ptd-empty" }, "正在计算保号状态…")
+          : h(RC("VTable"), { hover: true, density: "compact", class: "ptd-table" }, {
+              default: () => [
+                h("thead", null, [
+                  h("tr", null, [
+                    h("th", { colspan: 8, class: "pa-0" }, [
+                      h("div", { class: "ptd-grid ptd-head" }, HEADERS.map((name, i) =>
+                        h("div", { class: "ptd-cell" + (i === 1 ? " ptd-center" : ""), key: i }, name)
+                      )),
+                    ]),
+                  ]),
+                ]),
+                h("tbody", null, filteredRows.value.length
+                  ? filteredRows.value.map((row) => {
+                      const isOpen = !!expanded.value[row.site_name];
+                      return h("tr", { class: "ptd-row", key: row.site_name }, [
+                        h("td", { colspan: 8, class: "pa-0" }, [
+                          h("div", { class: "ptd-grid ptd-row-cells" }, HEADERS.map((_, i) => cell(row, i))),
+                          isOpen ? renderDetail(row) : null,
+                        ]),
+                      ]);
+                    })
+                  : [
+                      h("tr", { key: "__empty" }, [
+                        h("td", { colspan: 8, class: "ptd-empty" }, "当前筛选没有站点"),
+                      ]),
+                    ]),
+              ],
+            });
+
+      if (props.scrollBody) {
+        return () => h("div", { class: "ptd-root ptd-fill" }, [
+          h("div", { class: "ptd-fixed" }, [
+            h("div", { class: "ptd-cards" }, FILTERS.map(renderCard)),
+            h("div", { class: "ptd-toolbar" }, [
+              h("div", { class: "ptd-actions" }, [
+                h(RC("VBtn"), {
+                  size: "small", variant: "tonal", color: "warning", rounded: "lg", prependIcon: "mdi-open-in-new",
+                  onClick: () => openGroup("unretained"),
+                }, { default: () => ["打开未保号站点(" + rows.value.filter((r) => r.site_url && r.status !== "retained").length + ")"] }),
+                h(RC("VBtn"), {
+                  size: "small", variant: "tonal", rounded: "lg", prependIcon: "mdi-open-in-new",
+                  onClick: () => openGroup("all"),
+                }, { default: () => ["打开所有站点(" + rows.value.filter((r) => r.site_url).length + ")"] }),
+                h(RC("VBtn"), {
+                  size: "small", variant: "flat", color: "primary", rounded: "lg", prependIcon: "mdi-refresh",
+                  loading: loading.value, onClick: refresh,
+                }, { default: () => ["重新计算"] }),
+              ]),
+              h("div", { class: "ptd-actions" }, [
+                h(RC("VSelect"), {
+                  class: "ptd-sort",
+                  modelValue: activeSort.value,
+                  "onUpdate:modelValue": (v) => { activeSort.value = v || "retention"; },
+                  items: SORTS, itemTitle: "title", itemValue: "value",
+                  variant: "outlined", density: "compact", hideDetails: "auto",
+                  prependInnerIcon: "mdi-sort",
+                }),
+              ]),
+            ]),
+            error.value
+              ? h(RC("VAlert"), { type: "error", variant: "tonal", density: "compact" }, { default: () => [error.value] })
+              : null,
+          ]),
+          h("div", { class: "ptd-scroll" }, [
+            renderTable(),
+            h("div", { class: "ptd-meta" }, "计算时间：" + (generatedAt.value || "-") + " · 共 " + rows.value.length + " 个站点"),
+          ]),
+        ]);
+      }
+
       return () => h("div", { class: "ptd-root" }, [
         h("div", { class: "ptd-cards" }, FILTERS.map(renderCard)),
         h("div", { class: "ptd-toolbar" }, [
@@ -288,36 +365,7 @@ export function install(sdk) {
         error.value
           ? h(RC("VAlert"), { type: "error", variant: "tonal", density: "compact" }, { default: () => [error.value] })
           : null,
-        loading.value && !rows.value.length
-          ? h("div", { class: "ptd-empty" }, "正在计算保号状态…")
-          : h(RC("VTable"), { hover: true, density: "compact", class: "ptd-table" }, {
-              default: () => [
-                h("thead", null, [
-                  h("tr", null, [
-                    h("th", { colspan: 8, class: "pa-0" }, [
-                      h("div", { class: "ptd-grid ptd-head" }, HEADERS.map((name, i) =>
-                        h("div", { class: "ptd-cell" + (i === 1 ? " ptd-center" : ""), key: i }, name)
-                      )),
-                    ]),
-                  ]),
-                ]),
-                h("tbody", null, filteredRows.value.length
-                  ? filteredRows.value.map((row) => {
-                      const isOpen = !!expanded.value[row.site_name];
-                      return h("tr", { class: "ptd-row", key: row.site_name }, [
-                        h("td", { colspan: 8, class: "pa-0" }, [
-                          h("div", { class: "ptd-grid ptd-row-cells" }, HEADERS.map((_, i) => cell(row, i))),
-                          isOpen ? renderDetail(row) : null,
-                        ]),
-                      ]);
-                    })
-                  : [
-                      h("tr", { key: "__empty" }, [
-                        h("td", { colspan: 8, class: "ptd-empty" }, "当前筛选没有站点"),
-                      ]),
-                    ]),
-              ],
-            }),
+        renderTable(),
         h("div", { class: "ptd-meta" }, "计算时间：" + (generatedAt.value || "-") + " · 共 " + rows.value.length + " 个站点"),
       ]);
     },
@@ -346,14 +394,14 @@ export function install(sdk) {
         scrollable: true,
         "onUpdate:modelValue": (open) => { if (!open) close(); },
       }, {
-        default: () => h(RC("VCard"), { style: { maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
           default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } }, [
+            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
               h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "PT 站点保号状态 · 数据统计"),
               h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
             ]),
-            h(RC("VCardText"), { style: { overflowY: "auto", paddingTop: "4px" } }, {
-              default: () => [h(PtdView, {})],
+            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", paddingTop: "4px" } }, {
+              default: () => [h(PtdView, { scrollBody: true })],
             }),
           ],
         }),
