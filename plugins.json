@@ -560,7 +560,11 @@
         "navigation": {}
       },
       "package_url": "packages/ptdepilermp-1.0.14-d748d24eee4fde41.zip",
-      "sha256": "d748d24eee4fde41432fd34eed8d5446b24b6f61b7bbf43b1280c354c1a23eab"
+      "sha256": "d748d24eee4fde41432fd34eed8d5446b24b6f61b7bbf43b1280c354c1a23eab",
+      "documentation": {
+        "readme": "plugins/ptdepilermp/README.md",
+        "changelog": "plugins/ptdepilermp/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -943,7 +947,11 @@
         "navigation": {}
       },
       "package_url": "packages/sitedailystatistic-1.0.14-4b098433f6ee8996.zip",
-      "sha256": "4b098433f6ee8996c1265fa183e52a88ad135f5223ce98f14c11c425e8168d62"
+      "sha256": "4b098433f6ee8996c1265fa183e52a88ad135f5223ce98f14c11c425e8168d62",
+      "documentation": {
+        "readme": "plugins/sitedailystatistic/README.md",
+        "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
