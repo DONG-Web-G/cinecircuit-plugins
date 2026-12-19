@@ -96,22 +96,57 @@ def _timeout_value(timeout: Any) -> Any:
         return 20.0
 
 
-def _to_httpx_response(resp: Any, method: str = "GET", url: str = "") -> Any:
-    """curl_cffi 的 Response 没有 ``.ok`` 等 httpx 常用属性，转成 httpx.Response 保持兼容。"""
-    try:
-        import httpx as _httpx
+try:
+    import httpx as _httpx_mod
 
-        if isinstance(resp, _httpx.Response):
+    class CompatResponse(_httpx_mod.Response):
+        """httpx.Response 扩展：补上 requests 风格的 ``.ok`` / ``iter_content``（MP 原版代码依赖）。"""
+
+        @property
+        def ok(self) -> bool:
+            try:
+                return 200 <= int(self.status_code) < 400
+            except Exception:
+                return False
+
+        def iter_content(self, chunk_size: int = 1024, decode_unicode: bool = False):
+            for chunk in self.iter_bytes(chunk_size):
+                if decode_unicode:
+                    yield chunk.decode(self.encoding or "utf-8", errors="replace")
+                else:
+                    yield chunk
+except Exception:  # pragma: no cover
+    _httpx_mod = None
+    CompatResponse = None  # type: ignore
+
+
+def _ensure_compat_response(resp: Any, method: str = "GET", url: str = "") -> Any:
+    """把 httpx / curl_cffi 的响应统一转成带 ``.ok`` 的 CompatResponse。"""
+    if resp is None or CompatResponse is None:
+        return resp
+    try:
+        if isinstance(resp, CompatResponse):
             return resp
         headers = list(resp.headers.items()) if getattr(resp, "headers", None) is not None else None
-        return _httpx.Response(
+        out = CompatResponse(
             int(getattr(resp, "status_code", 0) or 0),
             headers=headers,
             content=getattr(resp, "content", b"") or b"",
-            request=_httpx.Request(str(method or "GET").upper(), str(url or "http://localhost/")),
+            request=_httpx_mod.Request(str(method or "GET").upper(), str(url or "http://localhost/")),
         )
+        try:
+            enc = getattr(resp, "encoding", None)
+            if enc:
+                out.encoding = enc
+        except Exception:
+            pass
+        return out
     except Exception:
         return resp
+
+
+def _to_httpx_response(resp: Any, method: str = "GET", url: str = "") -> Any:
+    return _ensure_compat_response(resp, method, url)
 
 
 class RequestUtils:
@@ -275,10 +310,11 @@ class RequestUtils:
         last_err: Optional[Exception] = None
         for current_proxy in attempts:
             try:
-                return self._send_once(
+                result = self._send_once(
                     method, url, headers, timeout, current_proxy, params, data,
                     json_body, files, content, bool(follow), bool(verify),
                 )
+                return _ensure_compat_response(result, method, str(url))
             except Exception as err:  # noqa: BLE001
                 last_err = err
         if raise_exception and last_err is not None:
