@@ -2120,7 +2120,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2277,8 +2277,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.0.8-fd8cb12d2f26a6c3.zip",
-      "sha256": "fd8cb12d2f26a6c30e2650f2de43109d2684397bf40b85bc4cabb604135aa839",
+      "package_url": "packages/magicflow-1.0.9-40af655816ba053f.zip",
+      "sha256": "40af655816ba053f9fdaa3cbd30498cde75d9e310157826ce623f7b3ecfdf624",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"

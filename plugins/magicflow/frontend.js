@@ -106,20 +106,76 @@ try {
   const mode = ${JSON.stringify(mode)};
   const target = mode === "dashboard" ? ${JSON.stringify(dashFile)} : ${JSON.stringify(pageFile)};
   const mod = await import(urls[target] || urlOf(target));
-  const exposed = mod.default || mod;
+  let exposed = mod.default || mod;
+  if (mode !== "dashboard") {
+    // 直接渲染 index 导出的主页面组件（M），避免 MP 的 Page 壳固定传 compact="" 覆盖紧凑模式开关
+    try {
+      const idxMod = await import(urls["index-BlCBG7hd.js"] || urlOf("index-BlCBG7hd.js"));
+      const direct = idxMod && (idxMod.M || (idxMod.default && idxMod.default.M));
+      if (direct) exposed = direct;
+    } catch (e) {}
+  }
   const api = makeApi();
   const cfg = { attrs: { title: "魔流", subtitle: "魔力产出概览" } };
+  const compactRef = window.Vue.ref(false);
+  try {
+    window.parent.__magicflowRpc({ method: "GET", path: "/status", query: {}, body: null }).then((res) => {
+      const d = res && res.data;
+      if (d && typeof d.compact_mode !== "undefined") compactRef.value = !!d.compact_mode;
+    }).catch(() => {});
+  } catch (e) {}
   const Root = {
     render() {
       if (mode === "dashboard") {
         return window.Vue.h(exposed, { api: api, config: cfg, allowRefresh: true });
       }
-      return window.Vue.h(exposed, { api: api, pluginId: "MagicFlow", showClose: false });
+      return window.Vue.h(exposed, { api: api, pluginId: "MagicFlow", showClose: false, compact: compactRef.value });
     }
   };
+  // 主题跟随 CineCircuit 系统主题（light / dark / glass）
+  function __mfDetectTheme() {
+    try {
+      const pde = window.parent && window.parent.document && window.parent.document.documentElement;
+      if (pde) {
+        const dt = pde.getAttribute("data-theme") || "";
+        if (dt === "light") return "light";
+        if (dt === "dark" || dt === "glass") return "dark";
+      }
+      try {
+        const m = window.parent.localStorage.getItem("cc-color-mode") || "";
+        if (m === "light") return "light";
+        if (m === "dark" || m === "glass") return "dark";
+      } catch (e) {}
+      if (pde) {
+        const cs = (window.parent.getComputedStyle(pde).colorScheme || "");
+        if (cs.indexOf("dark") >= 0) return "dark";
+      }
+    } catch (e) {}
+    return "light";
+  }
+  let __mfTheme = __mfDetectTheme();
   const app = window.Vue.createApp(Root);
-  const vuetify = window.Vuetify.createVuetify({ theme: { defaultTheme: "light" } });
+  const vuetify = window.Vuetify.createVuetify({ theme: { defaultTheme: __mfTheme } });
   app.use(vuetify);
+  const __mfApplyTheme = (name) => {
+    __mfTheme = name === "dark" ? "dark" : "light";
+    try { vuetify.theme.global.name.value = __mfTheme; } catch (e) {}
+    try {
+      const de = document.documentElement;
+      de.classList.remove("v-theme--light", "v-theme--dark");
+      de.classList.add(__mfTheme === "dark" ? "v-theme--dark" : "v-theme--light");
+      de.setAttribute("data-theme", __mfTheme);
+      de.style.colorScheme = __mfTheme;
+    } catch (e) {}
+  };
+  __mfApplyTheme(__mfTheme);
+  try {
+    const pde = window.parent.document.documentElement;
+    new MutationObserver(() => {
+      const t = __mfDetectTheme();
+      if (t !== __mfTheme) __mfApplyTheme(t);
+    }).observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+  } catch (e) {}
   const comps = window.Vuetify.components || {};
   for (const k of Object.keys(comps)) { try { if (!app.component(k)) app.component(k, comps[k]); } catch (e) {} }
   const dirs = window.Vuetify.directives || {};
