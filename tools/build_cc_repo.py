@@ -104,6 +104,32 @@ def build_package(src_dir: Path, manifest: dict, packages_dir: Path) -> tuple[st
     return pkg_name, version, digest
 
 
+def sync_readme_table(plugins_index: list[dict]):
+    """将 README.md 的插件列表表格（PLUGIN-TABLE 标记之间）同步为最新 manifest 数据。"""
+    readme_path = REPO / "README.md"
+    if not readme_path.exists():
+        return
+    lines = [
+        "| 插件 ID | 名称 | 版本 |",
+        "|---------|------|------|",
+    ]
+    for entry in plugins_index:
+        m = entry["manifest"]
+        lines.append(f"| {m['id']} | {m['name']} | {m['version']} |")
+    table_block = "\n".join(lines)
+
+    text = readme_path.read_text(encoding="utf-8")
+    start_marker = "<!-- PLUGIN-TABLE-START -->"
+    end_marker = "<!-- PLUGIN-TABLE-END -->"
+    if start_marker in text and end_marker in text:
+        before = text.split(start_marker)[0]
+        after = text.split(end_marker, 1)[1]
+        new_text = before + start_marker + "\n" + table_block + "\n" + end_marker + after
+        if new_text != text:
+            readme_path.write_text(new_text, encoding="utf-8")
+            print("README.md 插件列表已同步")
+
+
 def main():
     packages_dir = REPO / "packages"
     packages_dir.mkdir(parents=True, exist_ok=True)
@@ -133,6 +159,8 @@ def main():
     )
     print(f"\n生成 plugins.json，共 {len(plugins_index)} 个插件")
     print(f"packages 目录大小: {sum(p.stat().st_size for p in packages_dir.glob('*.zip'))} bytes")
+
+    sync_readme_table(plugins_index)
 
 
 if __name__ == "__main__":
