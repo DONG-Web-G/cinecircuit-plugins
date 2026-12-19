@@ -132,6 +132,17 @@ def normalize_manifest(payload: dict) -> dict:
         result["jobs"] = jobs
     if payload.get("explore_sources"):
         result["explore_sources"] = [dict(item) for item in payload["explore_sources"]]
+    channel = payload.get("notification_channel")
+    if isinstance(channel, dict) and channel:
+        normalized_channel = {"label": str(channel.get("label") or "").strip()[:80]}
+        icon = str(channel.get("icon") or "").strip()[:128]
+        if icon:
+            normalized_channel["icon"] = icon
+        result["notification_channel"] = normalized_channel
+    if payload.get("notification_types"):
+        result["notification_types"] = string_list(payload.get("notification_types"))
+    if payload.get("required_capabilities"):
+        result["required_capabilities"] = dict(payload["required_capabilities"])
     return result
 
 

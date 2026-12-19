@@ -15,7 +15,7 @@
   ],
   "notification_channel": {
     "label": "MeoW 消息通知（自用）",
-    "icon": "mdi-cellphone-message"
+    "icon": "mdi-message-badge-outline"
   },
   "events": [
     "organizer.completed",

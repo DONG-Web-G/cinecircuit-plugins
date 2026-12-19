@@ -1385,10 +1385,14 @@
           ]
         },
         "frontend_module": "frontend.js",
-        "navigation": {}
+        "navigation": {},
+        "notification_channel": {
+          "label": "MeoW 消息通知（自用）",
+          "icon": "mdi-message-badge-outline"
+        }
       },
-      "package_url": "packages/meow-notify-2.1.1-94e2de16c1fa0547.zip",
-      "sha256": "94e2de16c1fa0547c49a6752da3cfac1a2d34a5b35b53327b81797715c9538da"
+      "package_url": "packages/meow-notify-2.1.1-8c5c5347342c8960.zip",
+      "sha256": "8c5c5347342c8960e9ba7d8f4221995492855fbcf49baeb4792a002b12d966d1"
     }
   ]
 }
