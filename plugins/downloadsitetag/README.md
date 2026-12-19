@@ -54,3 +54,8 @@ agsvpt.trackers.work -> agsvpt.com
 - Tracker 映射规则中映射到的站点域名必须在 CineCircuit 站点管理中存在才能生效。
 - 自动删除未使用标签会清理下载器中所有未被引用的标签，开启前请确认。
 - 定时任务留空表示仅手动或一次性任务生效。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/downloadsitetag)

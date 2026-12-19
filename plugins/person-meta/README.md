@@ -44,3 +44,8 @@
 - 单条处理异常不会中断整轮刮削（会记录为失败后继续）。
 - 延迟刷新事件会持久化保存，容器/插件重启后仍会继续处理。
 - 开启「删除非中文演员」会实际修改媒体库中的人员数据，请确认后再启用。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/person-meta)

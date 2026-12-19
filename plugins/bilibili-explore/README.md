@@ -33,3 +33,8 @@
 - B 站搜索接口有频率限制，短时间内频繁搜索可能返回风控错误；此时可清空关键词浏览片库或稍后再试。
 - 片库数据与 B 站官方页面保持一致；由于 B 站片库接口不返回作品年份，匹配 TMDB 时以标题与简介等元数据为准，个别作品可能需要在媒体搜索中手动确认。
 - 本插件仅用于浏览与订阅辅助，不提供视频播放或下载功能，请遵守 B 站相关使用条款。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/bilibili-explore)

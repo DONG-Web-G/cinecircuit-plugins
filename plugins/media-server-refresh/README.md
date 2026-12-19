@@ -34,3 +34,8 @@
 - 刷新失败的路径不会丢弃，会在后续按路径重试，最多 3 次。
 - 延迟任务会持久化保存，重启后仍会继续执行。
 - 如果一次入库只希望刷新一次，可适当调大「延迟时间（秒）」。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/media-server-refresh)

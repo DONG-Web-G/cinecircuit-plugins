@@ -56,3 +56,8 @@
 - 应急保盘同样会校验已完成、已入库、无保护标签与最低保护时长。
 - 是否删除种子文件由规则/保盘配置中的 `delete_files` 决定，开启前请确认。
 - 支持多下载器时请确认各下载器 ID 已正确配置。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/seedcleaner)

@@ -1,7 +1,7 @@
 # 魔流（MagicFlow）· CineCircuit 完整移植版
 
 > 完整移植自 `GuanAllen/MoviePilot-Plugins` 的魔流插件（v19.17.69，1:1 功能移植）。
-> 当前版本：**1.0.0**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
+> 当前版本：**1.0.1**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
 
 ## CineCircuit 使用说明（先读这段）
 
@@ -874,6 +874,7 @@ H&R（Hit and Run）是站点要求"下载后必须做满一定时长"的规则�
 
 **协议**：GPL-3.0
 
+## 开发者与项目
 
-
-
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/magicflow)

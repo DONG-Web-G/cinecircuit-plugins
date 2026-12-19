@@ -58,3 +58,8 @@
 - Webhook 派生密钥仅保存在本机，不会发送给论坛。
 - 签到记录保存在插件状态中，超出保留天数会被自动清理。
 - 通知需要在 CineCircuit 系统通知中配置可用渠道后才能收到。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/fengchaosignin)

@@ -56,3 +56,8 @@
 - 本插件仅获取数据用于展示，不会自动发送邀请；请合理使用站点邀请功能，遵守站点规则。
 - 建议不要设置过高的刷新频率，以免增加站点负担或被站点限流。
 - 数据保存在本机插件状态中，不会上传到任何第三方服务器。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/nexusinvitee)

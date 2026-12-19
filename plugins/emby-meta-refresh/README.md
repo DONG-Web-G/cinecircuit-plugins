@@ -53,3 +53,8 @@
 - 历史记录模式按片名精确匹配（可带年份），避免误刷同名或近似条目。
 - CineCircuit 没有 MoviePilot 的「神医助手联动独占模式」，该功能未移植。
 - 单条刷新失败不会中断整轮；刷新间隔默认 5 秒，避免给 Emby 造成压力。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/emby-meta-refresh)

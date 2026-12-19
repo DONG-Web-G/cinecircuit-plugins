@@ -302,7 +302,7 @@ export function install(sdk) {
 
   sdk.registerPage({
     pluginId: PLUGIN_ID,
-    route: "magicflow",
+    route: "plugin-magicflow",
     title: "魔流",
     icon: "mdi-lightning-bolt-outline",
     section: "tools",

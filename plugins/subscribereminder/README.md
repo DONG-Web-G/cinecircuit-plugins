@@ -36,3 +36,8 @@
 - 关闭「通知发送」开关后，插件只统计当天更新内容并记录运行日志，不会调用任何通知接口。
 - 订阅类型未选或当天没有更新时不会推送空汇总。
 - 修改 Cron 后会在下次触发时间按新周期运行。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/subscribereminder)

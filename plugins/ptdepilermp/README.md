@@ -38,3 +38,8 @@
 - 等级规则来自插件目录 `site_rules`，站点使用不同名称/域名时由规则匹配；如某站点规则不匹配会显示「无可用规则」。
 - 黄星失效后请及时取消对应的特殊保号站点，避免按错误规则判断。
 - 采集失败或站点未启用时，会回退使用 CineCircuit 已保存的快照数据。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/ptdepilermp)

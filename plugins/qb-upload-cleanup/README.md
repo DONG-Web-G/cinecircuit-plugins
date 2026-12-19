@@ -39,3 +39,8 @@ PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qB
 - 「清理范围目录」必须使用容器内可访问的绝对路径，并以 `/` 开头。
 - 标签匹配不区分大小写；多个标签用英文或中文逗号分隔均可。
 - 启用前强烈建议先用预演模式跑一次，避免范围配置错误导致误删任务。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/qb-upload-cleanup)

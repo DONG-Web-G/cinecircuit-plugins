@@ -40,3 +40,8 @@
 - 打开页面只展示已保存的快照，不会实时访问站点；数据更新由定时任务（按 Cron）或手动点击「刷新数据」触发。
 - 通知需在 CineCircuit「系统通知」中配置并启用可用渠道，且「通知发送」开关保持开启才会推送。
 - 站点明细表中用户名等字段由 CineCircuit 站点统计提供，个别站点本身未采集用户名时该格可能为空。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/sitedailystatistic)

@@ -62,3 +62,8 @@
 - Agent API Key 为敏感字段，配置页不回显明文；如已保存但显示为空属正常，需要时可通过密钥接口重新获取。
 - 下载等系统广播通知需在 CineCircuit 通知设置中启用 `plugin.meow-notify` 渠道并勾选对应类型。
 - MeoW 昵称不能包含斜杠。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/meow-notify)

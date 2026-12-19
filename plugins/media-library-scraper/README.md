@@ -56,3 +56,8 @@
 - 「覆盖模式」在 CineCircuit 中不支持覆盖已有元数据，选择后会记录 `mode_ignored` 提示，实际覆盖行为由 CineCircuit 的元数据生成模式决定。
 - 默认绑定仅作示例，正式使用建议按实际环境显式填写（使用内置默认值时会输出警告提示）。
 - 重复扫描到已提交过的文件会计入 `duplicate`，属于正常现象，不会计为失败。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/media-library-scraper)

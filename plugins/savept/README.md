@@ -41,3 +41,8 @@
 - 使用代理或浏览器仿真会增加请求耗时与失败点，网络正常时建议保持关闭。
 - 通知需要在 CineCircuit 系统通知中配置可用渠道后才能实际收到。
 - 源站接口如发生变化可能导致抓取失败，可稍后重试或等待插件更新。
+
+## 开发者与项目
+
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/savept)
