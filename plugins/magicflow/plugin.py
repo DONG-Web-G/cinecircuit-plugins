@@ -163,17 +163,20 @@ def _runtime_package() -> str:
     return name.split(".")[0] if "." in name else "cc_runtime_plugin_magicflow"
 
 
-def _update_module_snapshot() -> None:
+def _update_module_snapshot(reset: bool = False) -> None:
     try:
         st = host_state()
         pkg = _runtime_package()
         snap = getattr(st, "module_snapshot", None)
-        if not isinstance(snap, dict):
+        if reset or not isinstance(snap, dict):
             snap = {}
             st.module_snapshot = snap
         for name, mod in list(sys.modules.items()):
             if name == pkg or name.startswith(pkg + "."):
                 snap[name] = mod
+        if reset:
+            # 代际标识：插件重建/升级后，旧线程持有的模块快照查找器自动失效，避免拦截新版本模块加载
+            st.module_snapshot_gen = f"{getattr(st, 'mf_version', '')}#{time.time()}"
     except Exception:
         pass
 
@@ -190,10 +193,16 @@ class _ExistingModuleLoader:
 
 
 class _SnapshotFinder:
-    def __init__(self, snapshot: Dict[str, Any]) -> None:
+    def __init__(self, snapshot: Dict[str, Any], gen: str = "", st: Any = None) -> None:
         self.snapshot = snapshot
+        self.gen = gen
+        self.st = st
 
     def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
+        if self.st is not None:
+            cur = str(getattr(self.st, "module_snapshot_gen", "") or "")
+            if cur != self.gen:
+                return None
         mod = self.snapshot.get(fullname)
         if mod is None:
             return None
@@ -211,7 +220,8 @@ class _SnapshotFinder:
 def _module_restore():
     """后台任务执行期间临时恢复插件模块快照（退出时还原，不影响 CC 正常清理/升级）。"""
     st = host_state()
-    snap = getattr(st, "module_snapshot", None) or {}
+    snap = dict(getattr(st, "module_snapshot", None) or {})
+    gen = str(getattr(st, "module_snapshot_gen", "") or "")
     replaced = []
     finder = None
     if snap:
@@ -222,7 +232,7 @@ def _module_restore():
             replaced.append((name, cur))
             sys.modules[name] = mod
         try:
-            finder = _SnapshotFinder(snap)
+            finder = _SnapshotFinder(snap, gen, st)
             sys.meta_path.insert(0, finder)
         except Exception:
             finder = None
@@ -247,7 +257,12 @@ def _thread_restore_guard():
     orig_init = threading.Thread.__init__
 
     def _patched_init(self, group=None, target=None, name=None, args=(), kwargs=None, *, daemon=None):
-        if target is not None:
+        # 只包装一次性后台补跑线程（mf-* / *boot* / *resume*）；常驻线程（magicflow-async / scheduler 等）绝不包装，
+        # 否则线程永不退出会长期持有旧模块快照并拦截升级后的新模块加载。
+        wrap = bool(name) and (
+            str(name).startswith("mf-") or "boot" in str(name) or "resume" in str(name)
+        ) and "async" not in str(name) and "scheduler" not in str(name)
+        if target is not None and wrap:
             _orig_target = target
 
             def _wrapped(*a, **k):
@@ -648,7 +663,7 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
                 mf.init_plugin(cfg)
             st.mf_ready = True
             st.init_error = ""
-            _update_module_snapshot()
+            _update_module_snapshot(reset=True)
             try:
                 full_now = mf._current_config()
                 _write_full_config_file(full_now)

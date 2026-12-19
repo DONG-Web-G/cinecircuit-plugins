@@ -22,7 +22,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | person-meta | 演职人员刮削 | 1.1.4 |
 | nexusinvitee | 后宫管理系统 | 1.0.0 |
 | bilibili-explore | B站探索 | 1.0.0 |
-| magicflow | 魔流 | 1.1.2 |
+| magicflow | 魔流 | 1.1.3 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构
