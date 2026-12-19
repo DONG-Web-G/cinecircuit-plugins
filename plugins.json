@@ -1970,6 +1970,91 @@
       },
       "package_url": "packages/nexusinvitee-1.0.0-2de5f32d79ecd8dd.zip",
       "sha256": "2de5f32d79ecd8dd2fbf93ea0dad745788fc838c8d0ec8e58bafca118ab13cf8"
+    },
+    {
+      "manifest": {
+        "id": "bilibili-explore",
+        "name": "B站探索",
+        "version": "1.0.0",
+        "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
+        "icon": "mdi-television-classic",
+        "api_version": 2,
+        "entrypoint": "plugin:BilibiliExplorePlugin",
+        "permissions": [
+          "media:discover"
+        ],
+        "capabilities": [
+          "explore_source",
+          "configuration_only"
+        ],
+        "events": [],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "description_display": "hidden",
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "fields": [
+            {
+              "key": "bilibili_visible",
+              "input_type": "switch",
+              "label": "哔哩哔哩",
+              "default": true
+            },
+            {
+              "key": "bilibili_order",
+              "input_type": "number",
+              "label": "哔哩哔哩顺序",
+              "default": 1,
+              "validation": {
+                "min": 0,
+                "max": 999
+              }
+            }
+          ]
+        },
+        "frontend_module": "",
+        "navigation": {},
+        "jobs": [],
+        "explore_sources": [
+          {
+            "key": "bilibili",
+            "label": "哔哩哔哩",
+            "visibility_config_key": "bilibili_visible",
+            "order_config_key": "bilibili_order",
+            "catalog_types": [
+              {
+                "value": "anime",
+                "label": "番剧"
+              },
+              {
+                "value": "guochuang",
+                "label": "国创"
+              },
+              {
+                "value": "movie",
+                "label": "电影"
+              },
+              {
+                "value": "tv",
+                "label": "电视剧"
+              },
+              {
+                "value": "documentary",
+                "label": "纪录片"
+              },
+              {
+                "value": "variety",
+                "label": "综艺"
+              }
+            ]
+          }
+        ]
+      },
+      "package_url": "packages/bilibili-explore-1.0.0-7c3bd1f66616c9a5.zip",
+      "sha256": "7c3bd1f66616c9a551bb17504073017ade6d35b389179481db85c4dc3fba5801"
     }
   ]
 }
