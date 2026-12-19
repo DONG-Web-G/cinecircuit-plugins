@@ -22,7 +22,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.13"
+PLUGIN_VERSION = "1.0.14"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -219,8 +219,8 @@ def _safe_int(value: Any) -> int:
 class SiteDailyStatisticPlugin(PluginBase):
     manifest = manifest
     disabled_read_actions = ("page",)
-    # 页面加载/刷新可能触发官方站点统计的实时采集，给足时间（宿主上限 70s）。
-    api_action_timeouts = {"page": 30, "refresh": 70}
+    # 首次打开（无快照）会自动实时采集一次、手动刷新也会实时采集，给足时间（宿主上限 70s）。
+    api_action_timeouts = {"page": 70, "refresh": 70}
 
     # ------------------------------------------------------------ data
     @staticmethod
@@ -590,42 +590,30 @@ class SiteDailyStatisticPlugin(PluginBase):
         return result
 
     # ------------------------------------------------------------ page data
-    async def _build_page(
-        self,
-        context: PluginContext,
-        *,
-        live_sites: Optional[List[Dict[str, Any]]] = None,
-    ) -> Dict[str, Any]:
+    async def _build_page(self, context: PluginContext) -> Dict[str, Any]:
         cfg = _normalize_config(dict(context.config or {}))
         days = _load_days(context)
         latest_date = days[-1] if days else ""
         latest = _load_day(context, latest_date) if latest_date else None
-        snapshot_sites = (latest or {}).get("sites") or []
-        # 页面展示优先使用网关的当前站点统计（缺失字段会自动实时补齐）；
-        # 网关不可用时才回退到已保存的每日快照。
-        if live_sites is None:
+        if latest is None:
+            # 首次安装/首次打开（还没有任何快照）：实时采集一次并保存今日快照；
+            # 之后页面只展示已保存的快照，不再每次打开都访问站点。
+            today = datetime.now().date().isoformat()
+            previous = _latest_day_before(context, today)
+            first_sites: List[Dict[str, Any]] = []
             try:
-                live_sites = await self._collect_sites(
-                    context, backfill=True, refresh_timeout=20.0
+                first_sites = await self._collect_sites(
+                    context, refresh=True, refresh_timeout=50.0
                 )
-            except Exception:  # noqa: BLE001
-                live_sites = []
-        live_by_name = {str(s.get("site_name")): s for s in live_sites}
-        if live_by_name:
-            snap_by_name = {str(s.get("site_name")): s for s in snapshot_sites if isinstance(s, dict)}
-            merged_sites: List[Dict[str, Any]] = []
-            for name, live in live_by_name.items():
-                snap = snap_by_name.get(name) or {}
-                item = dict(live)
-                # 网关当前值优先；仅用快照补网关没有的展示字段（如站点域名）
-                if not item.get("domain") and snap.get("domain"):
-                    item["domain"] = snap.get("domain")
-                merged_sites.append(item)
-            sites = merged_sites
-            if not latest_date:
-                latest_date = datetime.now().date().isoformat()
-        else:
-            sites = snapshot_sites
+            except Exception as error:  # noqa: BLE001
+                context.logger.error(f"站点每日数据统计：首次实时刷新失败：{error}")
+            if first_sites:
+                first_sites = self._fill_missing(first_sites, previous)
+                _save_day(context, today, first_sites)
+                days = _load_days(context)
+                latest_date = today
+                latest = _load_day(context, today)
+        sites = (latest or {}).get("sites") or []
         yesterday = _load_day(
             context, (datetime.strptime(latest_date, "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
         ) if latest_date else None
@@ -710,6 +698,6 @@ class SiteDailyStatisticPlugin(PluginBase):
                 return {"success": False, "message": "未读取到已启用的 PT 站点快照，请先在站点管理中检查站点配置"}
             sites = self._fill_missing(sites, previous)
             _save_day(context, today, sites)
-            data = await self._build_page(context, live_sites=sites)
+            data = await self._build_page(context)
             return {"success": True, "message": f"已实时刷新 {len(sites)} 个站点数据", "data": data}
         raise KeyError(f"未知操作：{action}")

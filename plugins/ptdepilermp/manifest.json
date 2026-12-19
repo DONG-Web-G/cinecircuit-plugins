@@ -1,7 +1,7 @@
 {
   "id": "ptdepilermp",
   "name": "PT 站点保号状态",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
   "icon": "mdi-shield-check-outline",
   "api_version": 1,
@@ -37,7 +37,7 @@
         "key": "cron",
         "input_type": "cron",
         "label": "保号数据重算周期",
-        "description": "留空时不创建定时重算任务；定时任务会实时采集各站点的等级、注册时间、魔力、做种等账号数据后再重算。默认 0 8 * * *。",
+        "description": "留空时不创建定时重算任务；定时任务到点会实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并保存快照。默认 0 8 * * *。",
         "default": "",
         "placeholder": "0 8 * * *",
         "span": true,
@@ -61,7 +61,7 @@
         "key": "recalc",
         "title": "保号重算",
         "icon": "mdi-shield-refresh-outline",
-        "description": "「立即重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算保号结果；打开统计页时仅对缺少等级数据的站点自动实时补齐，Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
+        "description": "首次打开（还没有快照）会实时采集一次各站点账号数据并保存快照；之后打开页面只展示上次快照，不访问站点。手动「重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并更新快照；Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
       }
     ]
   }

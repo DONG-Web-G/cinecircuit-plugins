@@ -107,7 +107,7 @@ class PtDepilerPlugin(PluginBase):
 
     manifest = manifest
     disabled_read_actions = ("page",)
-    api_action_timeouts = {"page": 55, "refresh": 70}
+    api_action_timeouts = {"page": 70, "refresh": 70}
 
     def __init__(self) -> None:
         self._repository = RuleRepository()
@@ -788,6 +788,7 @@ class PtDepilerPlugin(PluginBase):
         if trigger == "scheduled" and not settings["cron"]:
             return {"status": "skipped", "reason": "no_cron"}
         payload = await self._page_payload(context, dict(context.config or {}), refresh=True)
+        self._save_snapshot(context, payload)
         try:
             context.state.scoped(NAMESPACE).set(
                 "last_snapshot",
@@ -813,15 +814,40 @@ class PtDepilerPlugin(PluginBase):
         }
 
     # --------------------------------------------------------------- API
+    @staticmethod
+    def _load_snapshot(context: PluginContext) -> Optional[Dict[str, Any]]:
+        """读取上次计算保存的快照（页面打开时直接展示，不访问站点）。"""
+        try:
+            snapshot = context.state.scoped(NAMESPACE).get("last_payload")
+        except Exception:  # noqa: BLE001
+            return None
+        if isinstance(snapshot, dict) and isinstance(snapshot.get("rows"), list):
+            return snapshot
+        return None
+
+    @staticmethod
+    def _save_snapshot(context: PluginContext, payload: Dict[str, Any]) -> None:
+        try:
+            context.state.scoped(NAMESPACE).set("last_payload", payload)
+        except Exception:  # noqa: BLE001
+            pass
+
     async def handle_api(
         self, request: PluginApiRequest, context: PluginContext
     ) -> Dict[str, Any]:
         action = str(request.action or "").strip().lower()
         config = dict(context.config or {})
         if action == "page":
-            payload = await self._page_payload(context, config)
+            payload = self._load_snapshot(context)
+            if payload is None:
+                # 首次安装/首次打开（还没有快照）：实时采集一次并保存快照；
+                # 之后页面只展示已保存的快照，等定时任务或手动刷新更新。
+                payload = await self._page_payload(context, config, refresh=True)
+                if payload.get("rows"):
+                    self._save_snapshot(context, payload)
             return {"success": True, "message": "", "data": payload}
         if action == "refresh":
             payload = await self._page_payload(context, config, refresh=True)
+            self._save_snapshot(context, payload)
             return {"success": True, "message": "已重新计算", "data": payload}
         raise KeyError(f"未知操作：{action}")

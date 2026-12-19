@@ -493,7 +493,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.13",
+        "version": "1.0.14",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -528,7 +528,7 @@
               "key": "cron",
               "input_type": "cron",
               "label": "保号数据重算周期",
-              "description": "留空时不创建定时重算任务；定时任务会实时采集各站点的等级、注册时间、魔力、做种等账号数据后再重算。默认 0 8 * * *。",
+              "description": "留空时不创建定时重算任务；定时任务到点会实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并保存快照。默认 0 8 * * *。",
               "default": "",
               "placeholder": "0 8 * * *",
               "span": true,
@@ -552,15 +552,15 @@
               "key": "recalc",
               "title": "保号重算",
               "icon": "mdi-shield-refresh-outline",
-              "description": "「立即重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算保号结果；打开统计页时仅对缺少等级数据的站点自动实时补齐，Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
+              "description": "首次打开（还没有快照）会实时采集一次各站点账号数据并保存快照；之后打开页面只展示上次快照，不访问站点。手动「重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并更新快照；Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
             }
           ]
         },
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.13-cfeed924e53722c5.zip",
-      "sha256": "cfeed924e53722c5acfd4ec7cc2f80547073b3df992c17fb3693d8b6e5a0f704"
+      "package_url": "packages/ptdepilermp-1.0.14-d748d24eee4fde41.zip",
+      "sha256": "d748d24eee4fde41432fd34eed8d5446b24b6f61b7bbf43b1280c354c1a23eab"
     },
     {
       "manifest": {
@@ -839,7 +839,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.13",
+        "version": "1.0.14",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -881,7 +881,7 @@
               "key": "cron",
               "input_type": "cron",
               "label": "统计时间（Cron）",
-              "description": "默认每 6 小时实时采集并保存当天站点快照（0 */6 * * *，00/06/12/18 点整）",
+              "description": "默认每 6 小时实时采集并保存当天站点快照（0 */6 * * *，00/06/12/18 点整）；页面只展示最近一次快照，点「刷新数据」立即采集",
               "default": "0 */6 * * *",
               "placeholder": "0 */6 * * *",
               "icon": "mdi-clock-outline"
@@ -942,8 +942,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.13-bbfa5202db041911.zip",
-      "sha256": "bbfa5202db041911b9e146a7abb9eeaebaf6c0d1cdae14a6f751919312a5a93b"
+      "package_url": "packages/sitedailystatistic-1.0.14-4b098433f6ee8996.zip",
+      "sha256": "4b098433f6ee8996c1265fa183e52a88ad135f5223ce98f14c11c425e8168d62"
     },
     {
       "manifest": {
