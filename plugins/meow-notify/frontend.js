@@ -375,15 +375,9 @@ export function install(sdk) {
     },
   });
 
-  sdk.registerPage({
-    pluginId: PLUGIN_ID,
-    route: "plugin-" + PLUGIN_ID,
-    title: "MeoW 消息通知",
-    icon: "mdi-cellphone-message",
-    section: "tools",
-    order: 60,
-    component: MeowPage,
-  });
+  // 已移除 registerPage：不再注册独立插件页 / 左侧导航入口，
+  // 避免插件库卡片出现「打开插件页面」按钮。统计弹窗与首页 widget 保留。
+  void MeowPage;
 
   // Dashboard overview widget on the home page.
   sdk.registerContribution({

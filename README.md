@@ -15,7 +15,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | subscribereminder | 订阅提醒 | 1.0.4 |
 | sitedailystatistic | 站点每日数据统计 | 1.0.7 |
 | downloadsitetag | 下载任务分类与标签 | 1.0.4 |
-| meow-notify | MeoW消息通知（自用） | 2.0.5 |
+| meow-notify | MeoW消息通知（自用） | 2.0.6 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构
