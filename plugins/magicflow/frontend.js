@@ -353,7 +353,7 @@ export function install(sdk) {
               h(BtnCmp, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
             ]),
             h("div", {
-              style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: 0, margin: 0 },
+              style: { flex: "1 1 auto", height: "calc(88dvh - 60px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: 0, margin: 0 },
             }, [h(MfFrame, { mode: "page", height: "100%" })]),
           ],
         })],
