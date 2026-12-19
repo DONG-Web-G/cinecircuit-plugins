@@ -492,7 +492,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -557,8 +557,8 @@
           ]
         }
       },
-      "package_url": "packages/ptdepilermp-1.0.6-0129a2f3f619b71a.zip",
-      "sha256": "0129a2f3f619b71a478128c0ba6fc8aea4993a323c218422554022846d249720"
+      "package_url": "packages/ptdepilermp-1.0.7-7fe088e776c00a3f.zip",
+      "sha256": "7fe088e776c00a3f35c8becc238bf45d9e2f386fd857dcca72147e8ab5d154d2"
     },
     {
       "manifest": {

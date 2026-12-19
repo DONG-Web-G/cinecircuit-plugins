@@ -48,6 +48,11 @@ export function install(sdk) {
 .ptd-fill .ptd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
 .ptd-fill .ptd-scroll .v-table__wrapper{overflow:visible}
 .ptd-fill .ptd-scroll thead th{position:sticky;top:0;z-index:2;background:rgb(var(--v-theme-surface))}
+.ptd-fill .ptd-scroll{scrollbar-width:thin;scrollbar-color:rgba(var(--v-theme-on-surface),.38) transparent}
+.ptd-fill .ptd-scroll::-webkit-scrollbar{width:9px;height:9px}
+.ptd-fill .ptd-scroll::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.06);border-radius:6px}
+.ptd-fill .ptd-scroll::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.38);border-radius:6px;border:2px solid transparent;background-clip:padding-box}
+.ptd-fill .ptd-scroll::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.55);background-clip:padding-box}
 @media(max-width:700px){.ptd-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ptd-card .v-card-text{font-size:.85rem;padding:10px 2px}}
 `;
 
@@ -400,7 +405,7 @@ export function install(sdk) {
               h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "PT 站点保号状态 · 数据统计"),
               h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
             ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", paddingTop: "4px" } }, {
+            h(RC("VCardText"), { style: { flex: "1 1 auto", height: "calc(88dvh - 56px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: "4px" } }, {
               default: () => [h(PtdView, { scrollBody: true })],
             }),
           ],
