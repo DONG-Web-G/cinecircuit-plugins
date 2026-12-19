@@ -1,0 +1,89 @@
+{
+  "id": "nexusinvitee",
+  "name": "后宫管理系统",
+  "version": "1.0.0",
+  "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
+  "icon": "mdi-account-group-outline",
+  "api_version": 1,
+  "entrypoint": "plugin:NexusInviteePlugin",
+  "permissions": [
+    "site:read",
+    "notification:send"
+  ],
+  "capabilities": [
+    "scheduled_task",
+    "statistics_page",
+    "event_consumer"
+  ],
+  "events": [
+    "nexusinvitee.refresh"
+  ],
+  "schedule_seconds": 86400,
+  "frontend_module": "frontend.js",
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "fields": [
+      {
+        "key": "enabled",
+        "input_type": "switch",
+        "label": "启用插件",
+        "description": "开启后按执行周期自动刷新所选站点的后宫数据",
+        "default": false,
+        "icon": "mdi-power",
+        "section": "recalc"
+      },
+      {
+        "key": "notify",
+        "input_type": "switch",
+        "label": "发送通知",
+        "description": "刷新完成后通过 CineCircuit 系统通知渠道推送刷新结果与统计",
+        "default": false,
+        "icon": "mdi-bell-ring-outline",
+        "section": "recalc"
+      },
+      {
+        "key": "run_once",
+        "input_type": "switch",
+        "label": "立即运行一次",
+        "description": "保存配置后立即刷新所选站点的后宫数据（执行后自动复位）",
+        "default": false,
+        "icon": "mdi-play-circle-outline",
+        "section": "recalc"
+      },
+      {
+        "key": "cron",
+        "input_type": "cron",
+        "label": "执行周期",
+        "description": "定时刷新周期，默认每天 09:00 执行一次；建议不要设置过高的频率",
+        "default": "0 9 * * *",
+        "placeholder": "0 9 * * *",
+        "span": true,
+        "icon": "mdi-calendar-clock",
+        "section": "recalc"
+      },
+      {
+        "key": "site_ids",
+        "input_type": "resource_multi_select",
+        "resource_kind": "site",
+        "label": "选择站点",
+        "description": "选择要刷新的站点，支持多选；不选择则默认所有已启用的 PT 站点。刷新为增量刷新（不清空旧数据，失败时保留旧数据）",
+        "default": [],
+        "span": true,
+        "icon": "mdi-domain",
+        "section": "recalc"
+      }
+    ],
+    "sections": [
+      {
+        "key": "recalc",
+        "title": "后宫管理",
+        "icon": "mdi-account-group-outline",
+        "description": "按执行周期或手动运行刷新各 PT 站点的邀请名额与后宫成员数据；打开统计页只展示上次刷新的快照，可在统计页点击「刷新数据」立即刷新（后台执行，稍候自动更新）。"
+      }
+    ]
+  }
+}
