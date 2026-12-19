@@ -18,7 +18,7 @@ PLUGINS = [
     "seedcleaner", "subscribereminder",
     "sitedailystatistic", "downloadsitetag", "meow-notify",
     "media-library-scraper", "media-server-refresh", "person-meta", "emby-meta-refresh",
-    "nexusinvitee", "bilibili-explore",
+    "nexusinvitee", "bilibili-explore", "magicflow",
 ]
 
 EXCLUDE_DIRS = {"__pycache__", ".git"}

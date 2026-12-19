@@ -1,0 +1,109 @@
+# -*- coding: utf-8 -*-
+"""极简 Cron 解析（5 段 cron：分 时 日 月 周），供兼容层调度使用。"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Set
+
+
+def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
+    out: Set[int] = set()
+    expr = str(expr or "*").strip()
+    for part in expr.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        step = 1
+        if "/" in part:
+            part, _, step_s = part.partition("/")
+            try:
+                step = max(1, int(step_s))
+            except ValueError:
+                step = 1
+            if not part:
+                part = "*"
+        if part == "*":
+            rng = range(lo, hi + 1)
+            out.update(range(lo, hi + 1, step))
+            continue
+        if "-" in part:
+            a, _, b = part.partition("-")
+            try:
+                start, end = int(a), int(b)
+            except ValueError:
+                continue
+            for v in range(start, end + 1):
+                if (v - start) % step == 0:
+                    out.add(v)
+            continue
+        try:
+            v = int(part)
+        except ValueError:
+            continue
+        out.add(v)
+    if is_dow:
+        # cron 里 0 与 7 都表示周日
+        if 7 in out:
+            out.add(0)
+            out.discard(7)
+        out = {v % 7 for v in out}
+    return {v for v in out if lo <= v <= hi}
+
+
+def validate_crontab(expr: str) -> bool:
+    fields = str(expr or "").split()
+    if len(fields) != 5:
+        return False
+    ranges = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
+    for f, (lo, hi) in zip(fields, ranges):
+        try:
+            _parse_field(f, lo, hi, is_dow=(lo == 0 and hi == 6))
+        except Exception:
+            return False
+        for ch in f:
+            if not (ch.isdigit() or ch in "*,/-"):
+                return False
+    return True
+
+
+def next_fire(expr: str, after: datetime | None = None) -> datetime | None:
+    """返回 after 之后（严格大于，按分钟粒度）的下一次触发时间。"""
+    fields = str(expr or "").split()
+    if len(fields) != 5:
+        return None
+    minutes = _parse_field(fields[0], 0, 59)
+    hours = _parse_field(fields[1], 0, 23)
+    days = _parse_field(fields[2], 1, 31)
+    months = _parse_field(fields[3], 1, 12)
+    dows = _parse_field(fields[4], 0, 6, is_dow=True)
+    if not (minutes and hours and days and months and dows):
+        return None
+    base = (after or datetime.now()).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    limit = base + timedelta(days=366)
+    cur = base
+    while cur <= limit:
+        if cur.month not in months:
+            # 跳到下月 1 日 0 点
+            y, m = cur.year + (1 if cur.month == 12 else 0), (cur.month % 12) + 1
+            cur = datetime(y, m, 1, 0, 0)
+            continue
+        # Python weekday: Monday=0..Sunday=6；cron: Sunday=0
+        cron_dow = (cur.weekday() + 1) % 7
+        if cur.day in days and cron_dow in dows:
+            if cur.hour in hours and cur.minute in minutes:
+                return cur
+            if cur.hour not in hours:
+                nxt_h = next((h for h in sorted(hours) if h > cur.hour), None)
+                if nxt_h is not None:
+                    cur = cur.replace(hour=nxt_h, minute=0)
+                else:
+                    cur = (cur + timedelta(days=1)).replace(hour=0, minute=0)
+                continue
+            nxt_m = next((m for m in sorted(minutes) if m > cur.minute), None)
+            if nxt_m is not None:
+                cur = cur.replace(minute=nxt_m)
+            else:
+                cur = (cur + timedelta(hours=1)).replace(minute=0)
+            continue
+        cur = (cur + timedelta(days=1)).replace(hour=0, minute=0)
+    return None

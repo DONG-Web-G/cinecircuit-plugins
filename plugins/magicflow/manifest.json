@@ -1,0 +1,44 @@
+{
+  "id": "magicflow",
+  "name": "魔流",
+  "version": "19.17.69",
+  "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
+  "icon": "mdi-lightning-bolt-outline",
+  "api_version": 2,
+  "entrypoint": "plugin:MagicFlowPlugin",
+  "permissions": [
+    "site:read",
+    "site:statistics_read",
+    "notification:send"
+  ],
+  "capabilities": [
+    "scheduled_task",
+    "statistics_page"
+  ],
+  "jobs": [
+    {
+      "name": "tick",
+      "cron": "* * * * *",
+      "manual": true,
+      "timeout_seconds": 120,
+      "coalesce": true
+    }
+  ],
+  "frontend_module": "frontend.js",
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "fields": [],
+    "sections": [
+      {
+        "key": "magicflow",
+        "title": "魔流",
+        "icon": "mdi-lightning-bolt-outline",
+        "description": "魔流为完整移植的 MoviePilot 插件：任务、调度、站点规则、下载器等全部在插件页面内配置（插件首页 → 设置）。首次使用请打开插件页面完成初始化。"
+      }
+    ]
+  }
+}

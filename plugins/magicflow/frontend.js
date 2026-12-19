@@ -1,0 +1,326 @@
+// MagicFlow (魔流) CineCircuit frontend extension — generated, ~15KB 桥接层
+// 真实前端（MoviePilot 联邦 dist + Vue/Vuetify）通过插件后端 asset 接口按需拉取，在 iframe 中运行。
+const __MF_ASSET_NAMES__ = ["vue", "vuetify", "css0", "css1", "css2", "__federation_fn_import-E6wRZccp.js", "utils-jgrpHksQ.js", "index-BlCBG7hd.js", "__federation_expose_Page-C1UbTe0R.js", "__federation_expose_Config-Biy02Uuj.js", "__federation_expose_Dashboard-VNd_zlT7.js", "__federation_expose_AppPage-Di16w9nx.js"];
+
+function __mfDecode(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function __mfBuildSrcdoc(assets, mode) {
+  const dec = (k) => __mfDecode(assets[k] || "");
+  const vueJs = dec("vue");
+  const vuetifyJs = dec("vuetify");
+  let css = "";
+  for (const k of ["css0", "css1", "css2"]) css += dec(k) + "\n";
+  css = css.replace(/<\/style/gi, "<\\/style");
+  const mpAssets = {};
+  for (const k of __MF_ASSET_NAMES__) {
+    if (k === "vue" || k === "vuetify" || k.startsWith("css")) continue;
+    mpAssets[k] = assets[k] || "";
+  }
+  const assetsJson = JSON.stringify(mpAssets);
+  const pageFile = "__federation_expose_Page-C1UbTe0R.js";
+  const dashFile = "__federation_expose_Dashboard-VNd_zlT7.js";
+  const boot = `
+const B64 = ${assetsJson};
+const dec = (b) => { const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+const texts = {}; for (const k of Object.keys(B64)) texts[k] = dec(B64[k]);
+const byBase = {}; for (const k of Object.keys(texts)) byBase[k] = k;
+const urls = {}; const visiting = {};
+function urlOf(name) {
+  if (urls[name]) return urls[name];
+  if (visiting[name]) return urls[name] || "";
+  visiting[name] = true;
+  let src = texts[name];
+  src = src.replace(/(\\bfrom\\s*|\\bimport\\s*\\(\\s*)(["'])\\.\\/([^"']+)\\2/g, (m, pre, q, dep) => {
+    const target = byBase[dep] || dep;
+    return pre + JSON.stringify(urls[target] || urlOf(target));
+  });
+  const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+  urls[name] = url; visiting[name] = false; return url;
+}
+const ORDER = ${JSON.stringify(Object.keys(mpAssets))};
+for (const f of ORDER) {
+  if (f.indexOf("expose") === -1) { try { urlOf(f); } catch (e) {} }
+}
+const vueShim = window.Vue;
+const vuetifyShim = Object.assign({}, window.Vuetify, { useDisplay: window.Vuetify.useDisplay });
+globalThis.__federation_shared__ = { default: {
+  vue: { "3.5.13": { get: async () => () => vueShim } },
+  vuetify: { "3.12.9": { get: async () => () => vuetifyShim } },
+}};
+function makeApi() {
+  const call = async (method, url, body, config) => {
+    config = config || {};
+    let u = String(url || "");
+    let query = {};
+    const qi = u.indexOf("?");
+    if (qi >= 0) {
+      const qs = u.slice(qi + 1); u = u.slice(0, qi);
+      for (const pair of qs.split("&")) {
+        if (!pair) continue;
+        const eq = pair.indexOf("=");
+        const k = decodeURIComponent((eq >= 0 ? pair.slice(0, eq) : pair).replace(/\\+/g, " "));
+        const v = decodeURIComponent((eq >= 0 ? pair.slice(eq + 1) : "").replace(/\\+/g, " "));
+        query[k] = v;
+      }
+    }
+    if (config.params && typeof config.params === "object") {
+      for (const k of Object.keys(config.params)) {
+        const v = config.params[k];
+        if (v !== undefined && v !== null) query[k] = String(v);
+      }
+    }
+    let path = null;
+    const m = /^\\/?plugin\\/([^/]+)\\/?(.*)$/.exec(u);
+    if (m) path = "/" + (m[2] || "");
+    if (path === null) {
+      if (u.indexOf("user/current") === 0) return { success: true, message: "", data: { id: 1, username: "admin", name: "admin", is_superuser: true } };
+      if (u.indexOf("site/icon/") === 0) return { success: true, message: "", data: "" };
+      if (u.indexOf("site/") === 0) return { success: true, message: "", data: {} };
+      return { success: true, message: "", data: null };
+    }
+    let res;
+    try {
+      res = await window.parent.__magicflowRpc({ method: method, path: path, query: query, body: body === undefined ? null : body });
+    } catch (err) {
+      const e = new Error(String((err && err.message) || err || "网络错误"));
+      e.code = "ERR_NETWORK"; throw e;
+    }
+    if (res && res.success === false && config.feedback !== "silent") {
+      try { window.parent.__magicflowToast(res.message || "操作失败"); } catch (e) {}
+    }
+    return res;
+  };
+  return {
+    get: (url, config) => call("GET", url, null, config),
+    post: (url, body, config) => call("POST", url, body, config),
+    put: (url, body, config) => call("PUT", url, body, config),
+    delete: (url, config) => call("DELETE", url, null, config),
+  };
+}
+try {
+  const mode = ${JSON.stringify(mode)};
+  const target = mode === "dashboard" ? ${JSON.stringify(dashFile)} : ${JSON.stringify(pageFile)};
+  const mod = await import(urls[target] || urlOf(target));
+  const exposed = mod.default || mod;
+  const api = makeApi();
+  const cfg = { attrs: { title: "魔流", subtitle: "魔力产出概览" } };
+  const Root = {
+    render() {
+      if (mode === "dashboard") {
+        return window.Vue.h(exposed, { api: api, config: cfg, allowRefresh: true });
+      }
+      return window.Vue.h(exposed, { api: api, pluginId: "MagicFlow", showClose: false });
+    }
+  };
+  const app = window.Vue.createApp(Root);
+  const vuetify = window.Vuetify.createVuetify({ theme: { defaultTheme: "light" } });
+  app.use(vuetify);
+  const comps = window.Vuetify.components || {};
+  for (const k of Object.keys(comps)) { try { if (!app.component(k)) app.component(k, comps[k]); } catch (e) {} }
+  const dirs = window.Vuetify.directives || {};
+  for (const k of Object.keys(dirs)) { try { app.directive(k, dirs[k]); } catch (e) {} }
+  app.mount("#app");
+} catch (err) {
+  const box = document.getElementById("app");
+  if (box) box.innerHTML = '<pre style="white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;">魔流前端加载失败：\\n' + ((err && (err.stack || err.message)) || err) + '</pre>';
+}
+`;
+  const esc = (s) => String(s).replace(/<\/script/gi, "<\\/script");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>${css}</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}body{background:transparent}#app{height:100%}.v-application{background:transparent!important}.mf-loading{padding:24px;font-family:system-ui,sans-serif;color:#666}</style>
+</head><body><div id="app"><div class="mf-loading">魔流加载中…</div></div>
+<script>${esc(vueJs)}</script>
+<script>${esc(vuetifyJs)}</script>
+<script type="module">${esc(boot)}</script>
+</body></html>`;
+}
+
+export function install(sdk) {
+  const { defineComponent, h, ref, onMounted, onUnmounted, resolveComponent } = sdk.vue;
+  const PLUGIN_ID = "magicflow";
+  const srcdocCache = {};
+  let assetsPromise = null;
+
+  if (typeof window !== "undefined") {
+    window.__magicflowRpc = async (payload) => {
+      return await sdk.request("/plugins/" + PLUGIN_ID + "/api/rpc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload || {}),
+      });
+    };
+    window.__magicflowToast = (message) => {
+      try { sdk.ui.notify({ title: "魔流", detail: String(message || ""), tone: "error" }); } catch (e) {}
+    };
+  }
+
+  async function fetchAsset(name) {
+    const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/asset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name }),
+    });
+    if (!res || res.success === false || !res.data) {
+      throw new Error((res && res.message) || ("加载资源失败: " + name));
+    }
+    return res.data.b64 || "";
+  }
+
+  function loadAssets() {
+    if (assetsPromise) return assetsPromise;
+    assetsPromise = (async () => {
+      const out = {};
+      const entries = await Promise.all(__MF_ASSET_NAMES__.map(async (n) => [n, await fetchAsset(n)]));
+      for (const [n, v] of entries) out[n] = v;
+      return out;
+    })().catch((err) => { assetsPromise = null; throw err; });
+    return assetsPromise;
+  }
+
+  async function getSrcdoc(mode) {
+    if (srcdocCache[mode]) return srcdocCache[mode];
+    const assets = await loadAssets();
+    srcdocCache[mode] = __mfBuildSrcdoc(assets, mode);
+    return srcdocCache[mode];
+  }
+
+  const MfFrame = defineComponent({
+    name: "MagicFlowFrame",
+    props: {
+      mode: { type: String, default: "page" },
+      height: { type: String, default: "100%" },
+    },
+    setup(props) {
+      const box = ref(null);
+      const loading = ref(true);
+      const error = ref("");
+      let frame = null;
+      let disposed = false;
+      const mount = () => {
+        if (!box.value || disposed) return;
+        frame = document.createElement("iframe");
+        frame.setAttribute("title", "魔流");
+        frame.style.cssText = "width:100%;height:100%;border:0;display:block;background:transparent;";
+        frame.setAttribute("allow", "clipboard-read; clipboard-write");
+        frame.srcdoc = srcdocCache[props.mode] || "";
+        box.value.appendChild(frame);
+      };
+      onMounted(async () => {
+        try {
+          await getSrcdoc(props.mode);
+          if (disposed) return;
+          loading.value = false;
+          mount();
+        } catch (err) {
+          loading.value = false;
+          error.value = String((err && err.message) || err || "加载失败");
+        }
+      });
+      onUnmounted(() => {
+        disposed = true;
+        try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch (e) {}
+        frame = null;
+      });
+      return () => {
+        const kids = [];
+        if (loading.value) {
+          kids.push(h("div", { style: { padding: "24px", opacity: 0.7, fontSize: "13px" } }, "魔流加载中…"));
+        }
+        if (error.value) {
+          kids.push(h("div", { style: { padding: "24px", color: "rgb(var(--v-theme-error))", fontSize: "13px" } }, "魔流加载失败：" + error.value));
+        }
+        return h("div", {
+          ref: box,
+          style: { width: "100%", height: props.height, minHeight: "480px", display: "flex", overflow: "hidden", position: "relative" },
+        }, kids);
+      };
+    },
+  });
+
+  const MfPage = defineComponent({
+    name: "MagicFlowPage",
+    setup() {
+      return () => h("div", {
+        style: {
+          width: "100%",
+          height: "calc(100vh - 96px)",
+          minHeight: "620px",
+          display: "flex",
+          overflow: "hidden",
+          borderRadius: "12px",
+        },
+      }, [h(MfFrame, { mode: "page" })]);
+    },
+  });
+
+  const MfDashboard = defineComponent({
+    name: "MagicFlowDashboard",
+    setup() {
+      return () => h("div", { style: { width: "100%", height: "230px", overflow: "hidden" } }, [
+        h(MfFrame, { mode: "dashboard", height: "230px" }),
+      ]);
+    },
+  });
+
+  const MfStatistics = defineComponent({
+    name: "MagicFlowStatistics",
+    props: { context: { type: Object, required: false } },
+    setup(props) {
+      const RC = resolveComponent;
+      const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+      return () => h(RC("VDialog"), {
+        "model-value": true,
+        "max-width": 1440,
+        width: "calc(100vw - 24px)",
+        scrollable: true,
+        "onUpdate:modelValue": (open) => { if (!open) close(); },
+      }, {
+        default: () => h(RC("VCard"), { style: { height: "90dvh", maxHeight: "90dvh", display: "flex", flexDirection: "column" } }, {
+          default: () => [
+            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
+              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "魔流 · 工作台"),
+              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+            ]),
+            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, padding: "4px 8px 8px", display: "flex", flexDirection: "column" } }, {
+              default: () => [h(MfFrame, { mode: "page", height: "100%" })],
+            }),
+          ],
+        }),
+      });
+    },
+  });
+
+  sdk.registerPage({
+    pluginId: PLUGIN_ID,
+    route: "magicflow",
+    title: "魔流",
+    icon: "mdi-lightning-bolt-outline",
+    section: "tools",
+    order: 46,
+    component: MfPage,
+  });
+
+  sdk.registerContribution({
+    pluginId: PLUGIN_ID,
+    slot: "dashboard.widget",
+    key: "magicflow-dashboard",
+    order: 46,
+    component: MfDashboard,
+  });
+
+  sdk.registerContribution({
+    pluginId: PLUGIN_ID,
+    slot: "plugin.statistics",
+    key: "magicflow-statistics",
+    order: 46,
+    presentation: "dialog",
+    component: MfStatistics,
+  });
+}
