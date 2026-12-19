@@ -368,11 +368,12 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
         cfg_str = repr(cfg)
 
     with st.init_lock:
+        # 只要运行时已就绪且版本未变，就直接复用：魔流配置由插件自身 update_settings 在内存中维护并落库，
+        # CC 每次调用传入的 context.config 仅作初始化快照；反复 init_plugin 会重建实例/线程、拖慢每次接口调用。
         if (
             not force
             and st.mf is not None
             and st.mf_version == version
-            and getattr(st, "_cfg_str", None) == cfg_str
             and getattr(st, "mf_ready", False)
         ):
             return st.mf
