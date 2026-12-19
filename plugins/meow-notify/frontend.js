@@ -424,6 +424,7 @@ export function install(sdk) {
         const snap = state.snapshot.value;
         const close = () => props.context.close();
         const body = [];
+        let scrollBody = null;
         if (!snap) {
           body.push(h("div", { style: { padding: "36px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } },
             state.error.value ? "MeoW 状态加载失败" : "正在加载 MeoW 推送概览…"));
@@ -431,6 +432,7 @@ export function install(sdk) {
           const s = summarize(snap);
           const stats = snap.stats || {};
           const history = (snap.history || []).slice(0, 10);
+          // 上半部固定区：统计卡片 + 服务状态条 + 标题行，不随记录滚动
           body.push(
             h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "12px" } }, [
               metricCard("今日推送", s.today),
@@ -458,28 +460,29 @@ export function install(sdk) {
               h("span", { style: { fontSize: "12px", color: tokens.mutedText } },
                 "最多 " + (snap.history_limit || 30) + " 条，显示最近 " + history.length + " 条"),
             ]),
-            history.length
-              ? h("div", { style: { display: "grid", gap: "8px" } }, history.map((item, index) => h("div", {
-                  key: String(index),
-                  style: {
-                    display: "flex", alignItems: "center", justifyContent: "space-between",
-                    gap: "12px", padding: "10px 12px", borderRadius: "10px",
-                    border: "1px solid " + tokens.border, background: tokens.surface,
-                  },
-                }, [
-                  h("div", { style: { minWidth: 0, display: "grid", gap: "2px" } }, [
-                    h("div", {
-                      style: { fontSize: "13px", color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-                    }, String(item.title || "CineCircuit") + " · " + String(item.category || "其它")),
-                    h("div", {
-                      style: { fontSize: "11px", color: tokens.mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-                    }, String(item.time || "-") + " · " + String(item.mode || "-") + (item.height ? " · " + item.height + "px" : "") + " · " + String(item.detail || "OK")),
-                  ]),
-                  h(ui.Chip, { size: "small", variant: "tonal", color: statusColor(item) },
-                    { default: () => statusLabel(item) }),
-                ])))
-              : h("div", { style: { padding: "24px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } }, "暂无推送记录"),
           );
+          // 下半部滚动区：仅记录列表独立滚动
+          scrollBody = history.length
+            ? h("div", { style: { display: "grid", gap: "8px" } }, history.map((item, index) => h("div", {
+                key: String(index),
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: "12px", padding: "10px 12px", borderRadius: "10px",
+                  border: "1px solid " + tokens.border, background: tokens.surface,
+                },
+              }, [
+                h("div", { style: { minWidth: 0, display: "grid", gap: "2px" } }, [
+                  h("div", {
+                    style: { fontSize: "13px", color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                  }, String(item.title || "CineCircuit") + " · " + String(item.category || "其它")),
+                  h("div", {
+                    style: { fontSize: "11px", color: tokens.mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                  }, String(item.time || "-") + " · " + String(item.mode || "-") + (item.height ? " · " + item.height + "px" : "") + " · " + String(item.detail || "OK")),
+                ]),
+                h(ui.Chip, { size: "small", variant: "tonal", color: statusColor(item) },
+                  { default: () => statusLabel(item) }),
+              ])))
+            : h("div", { style: { padding: "24px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } }, "暂无推送记录");
         }
         return h(ui.Dialog, {
           "model-value": true,
@@ -513,8 +516,13 @@ export function install(sdk) {
                 ]),
               ]),
               h("main", {
-                style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "20px", display: "grid", gap: "16px", alignContent: "start" },
-              }, body),
+                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" },
+              }, [
+                h("div", { style: { flex: "0 0 auto", display: "grid", gap: "16px", alignContent: "start" } }, body),
+                scrollBody
+                  ? h("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", paddingRight: "4px" } }, scrollBody)
+                  : null,
+              ]),
             ],
           })],
         });
