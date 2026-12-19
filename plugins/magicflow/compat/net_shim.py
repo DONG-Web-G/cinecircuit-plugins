@@ -96,6 +96,24 @@ def _timeout_value(timeout: Any) -> Any:
         return 20.0
 
 
+def _to_httpx_response(resp: Any, method: str = "GET", url: str = "") -> Any:
+    """curl_cffi 的 Response 没有 ``.ok`` 等 httpx 常用属性，转成 httpx.Response 保持兼容。"""
+    try:
+        import httpx as _httpx
+
+        if isinstance(resp, _httpx.Response):
+            return resp
+        headers = list(resp.headers.items()) if getattr(resp, "headers", None) is not None else None
+        return _httpx.Response(
+            int(getattr(resp, "status_code", 0) or 0),
+            headers=headers,
+            content=getattr(resp, "content", b"") or b"",
+            request=_httpx.Request(str(method or "GET").upper(), str(url or "http://localhost/")),
+        )
+    except Exception:
+        return resp
+
+
 class RequestUtils:
     """基于 httpx 的 MP ``RequestUtils`` 同构实现。"""
 
@@ -189,7 +207,8 @@ class RequestUtils:
                 kw["files"] = files
             if content is not None:
                 kw["content"] = content
-            return cffi_requests.request(method.upper(), str(url), **kw)
+            resp = cffi_requests.request(method.upper(), str(url), **kw)
+            return _to_httpx_response(resp, method, str(url))
 
         import httpx
 

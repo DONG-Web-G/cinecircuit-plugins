@@ -13,6 +13,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import importlib.machinery
 import inspect
 import json
 import re
@@ -144,6 +146,122 @@ def _compose_runtime_config(context: PluginContext) -> Dict[str, Any]:
     if not merged:
         merged = incoming
     return merged
+
+
+# =====================================================================
+# CC 模块清理防护：CC 每次调用插件前会清掉 cc_runtime_plugin_magicflow.* 的
+# sys.modules 条目（见 app/modules/plugins/registry.py）。后台线程 / 延迟补跑线程
+# 若在清理之后再次 import 子模块，会重新加载模块并触发 SQLAlchemy 注解解析失败
+# （Could not interpret annotation Mapped[str] / KeyError 'cc_runtime_plugin_magicflow.*'）。
+# 这里在初始化/每次请求时记录模块快照，后台任务执行期间临时恢复，避免重新 import。
+# =====================================================================
+def _runtime_package() -> str:
+    pkg = str(__package__ or "").strip()
+    if pkg:
+        return pkg.split(".")[0]
+    name = str(__name__ or "")
+    return name.split(".")[0] if "." in name else "cc_runtime_plugin_magicflow"
+
+
+def _update_module_snapshot() -> None:
+    try:
+        st = host_state()
+        pkg = _runtime_package()
+        snap = getattr(st, "module_snapshot", None)
+        if not isinstance(snap, dict):
+            snap = {}
+            st.module_snapshot = snap
+        for name, mod in list(sys.modules.items()):
+            if name == pkg or name.startswith(pkg + "."):
+                snap[name] = mod
+    except Exception:
+        pass
+
+
+class _ExistingModuleLoader:
+    def __init__(self, module: Any) -> None:
+        self.module = module
+
+    def create_module(self, spec: Any) -> Any:
+        return self.module
+
+    def exec_module(self, module: Any) -> None:
+        return None
+
+
+class _SnapshotFinder:
+    def __init__(self, snapshot: Dict[str, Any]) -> None:
+        self.snapshot = snapshot
+
+    def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
+        mod = self.snapshot.get(fullname)
+        if mod is None:
+            return None
+        try:
+            spec = importlib.machinery.ModuleSpec(
+                fullname, _ExistingModuleLoader(mod), is_package=hasattr(mod, "__path__")
+            )
+            spec.submodule_search_locations = getattr(mod, "__path__", None)
+            return spec
+        except Exception:
+            return None
+
+
+@contextlib.contextmanager
+def _module_restore():
+    """后台任务执行期间临时恢复插件模块快照（退出时还原，不影响 CC 正常清理/升级）。"""
+    st = host_state()
+    snap = getattr(st, "module_snapshot", None) or {}
+    replaced = []
+    finder = None
+    if snap:
+        for name, mod in snap.items():
+            cur = sys.modules.get(name)
+            if cur is mod:
+                continue
+            replaced.append((name, cur))
+            sys.modules[name] = mod
+        try:
+            finder = _SnapshotFinder(snap)
+            sys.meta_path.insert(0, finder)
+        except Exception:
+            finder = None
+    try:
+        yield
+    finally:
+        if finder is not None:
+            try:
+                sys.meta_path.remove(finder)
+            except Exception:
+                pass
+        for name, prev in replaced:
+            if prev is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = prev
+
+
+@contextlib.contextmanager
+def _thread_restore_guard():
+    """init 期间启动的后台线程（延迟补跑等）：执行目标时恢复模块快照。"""
+    orig_init = threading.Thread.__init__
+
+    def _patched_init(self, group=None, target=None, name=None, args=(), kwargs=None, *, daemon=None):
+        if target is not None:
+            _orig_target = target
+
+            def _wrapped(*a, **k):
+                with _module_restore():
+                    return _orig_target(*a, **k)
+
+            target = _wrapped
+        return orig_init(self, group=group, target=target, name=name, args=args, kwargs=kwargs, daemon=daemon)
+
+    threading.Thread.__init__ = _patched_init
+    try:
+        yield
+    finally:
+        threading.Thread.__init__ = orig_init
 
 
 def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
@@ -408,7 +526,8 @@ class _ServiceScheduler:
         try:
             fn = job["func"]
             func_kwargs = dict(job.get("func_kwargs") or {})
-            fn(**func_kwargs)
+            with _module_restore():
+                fn(**func_kwargs)
         except Exception as err:
             try:
                 LOGGER.warning(f"魔流服务 {job.get('name') or jid} 执行失败: {err}")
@@ -499,6 +618,7 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
             and getattr(st, "mf_ready", False)
         ):
             try:
+                _update_module_snapshot()
                 _sync_cc_schema_settings(context, st)
             except Exception as err:  # noqa: BLE001
                 try:
@@ -524,9 +644,11 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
         st.notify_sink = _make_notify_sink(context)
         st.scheduler_reload_cb = _wake_scheduler
         try:
-            mf.init_plugin(cfg)
+            with _thread_restore_guard():
+                mf.init_plugin(cfg)
             st.mf_ready = True
             st.init_error = ""
+            _update_module_snapshot()
             try:
                 full_now = mf._current_config()
                 _write_full_config_file(full_now)

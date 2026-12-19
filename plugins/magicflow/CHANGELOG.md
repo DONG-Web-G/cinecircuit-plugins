@@ -1,5 +1,11 @@
 # 更新日志
 
+## [1.1.1] - 2026-12-20
+
+- 修复 HTTP 请求层在 curl_cffi 分支返回的响应缺少 `.ok` 等 httpx 属性，导致「站庆看板」抓取等处报 `'Response' object has no attribute 'ok'` 的问题（统一转为 httpx.Response 兼容对象）
+- 修复 CineCircuit 卸载插件模块后，后台定时任务 / 延迟补跑线程（标签维护、站点规则补跑等）再次导入子模块触发 `Could not interpret annotation Mapped[str]` / `KeyError 'cc_runtime_plugin_magicflow.*'` 失败的问题：后台任务执行期间自动恢复模块快照
+- 豆瓣评分服务（magicflow-douban）不可用时增加 60 秒熔断，避免每个候选项评分查询都等待超时
+
 ## [1.1.0] - 2026-12-20
 
 - 补齐 MoviePilot 能力在 CineCircuit 中的真实数据来源（原兼容桩返回空导致部分功能退化）：

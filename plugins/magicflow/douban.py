@@ -51,6 +51,10 @@ class DoubanRating:
     # ---------- http ----------
     def _req(self, path: str, method: str = "GET", body: Optional[dict] = None,
              timeout: float = HTTP_TIMEOUT) -> Optional[dict]:
+        now = time.time()
+        # 豆瓣评分服务未部署/挂掉时熔断 60s，避免每个候选项的评分查询都等满超时
+        if now < float(getattr(self, "_down_until", 0.0) or 0.0):
+            return None
         url = f"{self._base}{path}"
         data = None
         headers = {"Accept": "application/json"}
@@ -62,10 +66,13 @@ class DoubanRating:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8") or "{}")
             self._last_ok = time.time()
+            self._down_until = 0.0
             return payload
         except Exception as err:  # noqa: BLE001
             self._last_err = f"{type(err).__name__}:{err}"
             self._errors += 1
+            if isinstance(err, (urllib.error.URLError, OSError)):
+                self._down_until = time.time() + 60.0
             return None
 
     # ---------- public API（与旧实现兼容）----------
