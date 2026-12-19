@@ -46,6 +46,7 @@ STALE_INIT_SECONDS = 30.0
 _ASSET_FILES = {
     "vue": "vendor/vue.global.prod.js",
     "vuetify": "vendor/vuetify.min.js",
+    "vuetify_css": "vendor/vuetify.css",
     "css0": "dist/assets/__federation_shared_vuetify/styles-C3WY-SaI.css",
     "css1": "dist/assets/index-B68brdIH.css",
     "css2": "dist/assets/__federation_expose_Dashboard-CRpyBNau.css",

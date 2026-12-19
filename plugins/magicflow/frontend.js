@@ -1,6 +1,6 @@
 // MagicFlow (魔流) CineCircuit frontend extension — generated, ~15KB 桥接层
 // 真实前端（MoviePilot 联邦 dist + Vue/Vuetify）通过插件后端 asset 接口按需拉取，在 iframe 中运行。
-const __MF_ASSET_NAMES__ = ["vue", "vuetify", "css0", "css1", "css2", "__federation_fn_import-E6wRZccp.js", "utils-jgrpHksQ.js", "index-BlCBG7hd.js", "__federation_expose_Page-C1UbTe0R.js", "__federation_expose_Config-Biy02Uuj.js", "__federation_expose_Dashboard-VNd_zlT7.js", "__federation_expose_AppPage-Di16w9nx.js"];
+const __MF_ASSET_NAMES__ = ["vue", "vuetify", "vuetify_css", "css0", "css1", "css2", "__federation_fn_import-E6wRZccp.js", "utils-jgrpHksQ.js", "index-BlCBG7hd.js", "__federation_expose_Page-C1UbTe0R.js", "__federation_expose_Config-Biy02Uuj.js", "__federation_expose_Dashboard-VNd_zlT7.js", "__federation_expose_AppPage-Di16w9nx.js"];
 
 function __mfDecode(b64) {
   const bin = atob(b64);
@@ -14,11 +14,11 @@ function __mfBuildSrcdoc(assets, mode) {
   const vueJs = dec("vue");
   const vuetifyJs = dec("vuetify");
   let css = "";
-  for (const k of ["css0", "css1", "css2"]) css += dec(k) + "\n";
+  for (const k of ["vuetify_css", "css0", "css1", "css2"]) css += dec(k) + "\n";
   css = css.replace(/<\/style/gi, "<\\/style");
   const mpAssets = {};
   for (const k of __MF_ASSET_NAMES__) {
-    if (k === "vue" || k === "vuetify" || k.startsWith("css")) continue;
+    if (k === "vue" || k === "vuetify" || k === "vuetify_css" || k.startsWith("css")) continue;
     mpAssets[k] = assets[k] || "";
   }
   const assetsJson = JSON.stringify(mpAssets);
@@ -256,40 +256,32 @@ export function install(sdk) {
     },
   });
 
+  // 数据统计弹窗：与 PT 站点保号状态一致，自己用 VDialog 承载大弹窗（不再由宿主套小 dialog）。
   const MfStatistics = defineComponent({
     name: "MagicFlowStatistics",
     props: { context: { type: Object, required: false } },
-    setup() {
-      const host = ref(null);
-      const boxH = ref("calc(100dvh - 180px)");
-      let ro = null;
-      const fit = () => {
-        try {
-          const el = host.value;
-          let avail = 0;
-          if (el && el.parentElement) avail = el.parentElement.clientHeight || 0;
-          if (!avail || avail < 360) avail = Math.max(420, (window.innerHeight || 800) - 180);
-          boxH.value = Math.round(avail) + "px";
-        } catch (e) {}
-      };
-      onMounted(() => {
-        fit();
-        window.addEventListener("resize", fit);
-        try {
-          if (typeof ResizeObserver !== "undefined" && host.value && host.value.parentElement) {
-            ro = new ResizeObserver(fit);
-            ro.observe(host.value.parentElement);
-          }
-        } catch (e) {}
+    setup(props) {
+      const RC = (name) => resolveComponent(name);
+      const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+      return () => h(RC("VDialog"), {
+        "model-value": true,
+        "max-width": 1280,
+        width: "calc(100vw - 32px)",
+        scrollable: true,
+        "onUpdate:modelValue": (open) => { if (!open) close(); },
+      }, {
+        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+          default: () => [
+            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto", padding: "12px 16px" } }, [
+              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "魔流 · 数据统计"),
+              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+            ]),
+            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, height: "calc(88dvh - 56px)", overflow: "hidden", display: "flex", flexDirection: "column", padding: "4px 8px 8px" } }, {
+              default: () => [h(MfFrame, { mode: "page", height: "100%" })],
+            }),
+          ],
+        }),
       });
-      onUnmounted(() => {
-        try { window.removeEventListener("resize", fit); } catch (e) {}
-        try { if (ro) ro.disconnect(); } catch (e) {}
-      });
-      return () => h("div", {
-        ref: host,
-        style: { width: "100%", height: boxH.value, minHeight: "420px", display: "flex", overflow: "hidden" },
-      }, [h(MfFrame, { mode: "page", height: "100%" })]);
     },
   });
 
@@ -306,7 +298,6 @@ export function install(sdk) {
     slot: "plugin.statistics",
     key: "magicflow-statistics",
     order: 46,
-    presentation: "dialog",
     component: MfStatistics,
   });
 }
