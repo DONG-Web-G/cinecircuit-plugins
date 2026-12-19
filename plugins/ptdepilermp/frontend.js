@@ -323,13 +323,6 @@ export function install(sdk) {
     },
   });
 
-  const PtdPage = defineComponent({
-    name: "PtdPage",
-    setup() {
-      return () => h("div", { style: { padding: "4px 2px" } }, [h(PtdView, {})]);
-    },
-  });
-
   const PtdPanel = defineComponent({
     name: "PtdPanel",
     props: { context: { type: Object, required: false } },
@@ -338,14 +331,42 @@ export function install(sdk) {
     },
   });
 
-  sdk.registerPage({
+  // 数据统计弹窗：点插件卡片「查看数据统计」时展示完整保号状态表格（原插件页面内容）。
+  // 宿主用 plugin.statistics slot 提供 context.close()，这里用 VDialog 承载。
+  const PtdStatistics = defineComponent({
+    name: "PtdStatistics",
+    props: { context: { type: Object, required: false } },
+    setup(props) {
+      const RC = (name) => resolveComponent(name);
+      const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+      return () => h(RC("VDialog"), {
+        "model-value": true,
+        "max-width": 1280,
+        width: "calc(100vw - 32px)",
+        scrollable: true,
+        "onUpdate:modelValue": (open) => { if (!open) close(); },
+      }, {
+        default: () => h(RC("VCard"), { style: { maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+          default: () => [
+            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } }, [
+              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "PT 站点保号状态 · 数据统计"),
+              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+            ]),
+            h(RC("VCardText"), { style: { overflowY: "auto", paddingTop: "4px" } }, {
+              default: () => [h(PtdView, {})],
+            }),
+          ],
+        }),
+      });
+    },
+  });
+
+  sdk.registerContribution({
     pluginId: PLUGIN_ID,
-    route: "plugin-" + PLUGIN_ID,
-    title: "PT站点保号",
-    icon: "mdi-shield-check-outline",
-    section: "tools",
+    slot: "plugin.statistics",
+    key: "ptdepilermp-statistics",
     order: 37,
-    component: PtdPage,
+    component: PtdStatistics,
   });
 
   sdk.registerContribution({
