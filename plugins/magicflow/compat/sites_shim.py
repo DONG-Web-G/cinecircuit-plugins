@@ -106,6 +106,10 @@ def _row_to_site(row: Dict[str, Any]) -> Site:
     uid = str(row.get("uid") or "")
     base_url = str(cfg.get("base_url") or "").strip()
     domain = _hostname(base_url) or str(row.get("domain") or "").strip().lower()
+    # 馒头站点配置里常是 kp.m-team.cc；魔流通道模板会拼成 https://api.{domain}/api，
+    # 必须归一成注册域 m-team.cc（api.kp.m-team.cc 根本不存在）。
+    if domain == "m-team.io" or domain.endswith(".m-team.io") or domain == "m-team.cc" or domain.endswith(".m-team.cc"):
+        domain = "m-team.cc"
     return Site(
         id=_site_id_for(uid),
         uid=uid,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse, urlunparse
 
 from .rt import cc_proxy_url, cc_system_settings, host_state
@@ -145,20 +145,99 @@ class RequestUtils:
                 h[str(k)] = str(v)
         return h
 
-    def request(self, method: str, url: str, raise_exception: bool = False, **kwargs: Any) -> Any:
+    def _send_once(
+        self,
+        method: str,
+        url: str,
+        headers: Dict[str, str],
+        timeout: Any,
+        proxy: Optional[str],
+        params: Any,
+        data: Any,
+        json_body: Any,
+        files: Any,
+        content: Any,
+        follow: bool,
+        verify: bool,
+    ) -> Any:
+        """优先用 curl_cffi（浏览器 TLS 指纹，避免 Cloudflare 重置），其次 httpx(http2)，最后普通 httpx。"""
+        timeout_val = _timeout_value(timeout)
         try:
-            import httpx
-        except Exception as err:  # pragma: no cover
-            if raise_exception:
-                raise
+            from curl_cffi import requests as cffi_requests  # type: ignore
+        except Exception:
+            cffi_requests = None
+        if cffi_requests is not None:
+            kw: Dict[str, Any] = {
+                "headers": headers,
+                "allow_redirects": bool(follow),
+                "verify": verify,
+                "impersonate": "chrome",
+            }
+            if isinstance(timeout_val, (tuple, list)) and len(timeout_val) == 2:
+                kw["timeout"] = (float(timeout_val[0]), float(timeout_val[1]))
+            else:
+                kw["timeout"] = float(timeout_val)
+            if proxy:
+                kw["proxies"] = {"http": proxy, "https": proxy}
+            if params is not None:
+                kw["params"] = params
+            if data is not None:
+                kw["data"] = data
+            if json_body is not None:
+                kw["json"] = json_body
+            if files is not None:
+                kw["files"] = files
+            if content is not None:
+                kw["content"] = content
+            return cffi_requests.request(method.upper(), str(url), **kw)
+
+        import httpx
+
+        last_err: Optional[Exception] = None
+        for http2 in (True, False):
             try:
-                from .rt import LOGGER
+                with httpx.Client(
+                    timeout=timeout_val,
+                    follow_redirects=bool(follow),
+                    verify=verify,
+                    proxy=proxy,
+                    trust_env=False,
+                    http2=http2,
+                ) as client:
+                    return client.request(
+                        method.upper(), str(url), headers=headers, params=params,
+                        data=data, json=json_body, files=files, content=content,
+                    )
+            except ImportError as err:
+                last_err = err
+                continue
+            except TypeError as err:
+                # 旧版 httpx 不接受 http2/proxy 参数
+                last_err = err
+                try:
+                    with httpx.Client(
+                        timeout=timeout_val,
+                        follow_redirects=bool(follow),
+                        verify=verify,
+                        trust_env=False,
+                    ) as client:
+                        return client.request(
+                            method.upper(), str(url), headers=headers, params=params,
+                            data=data, json=json_body, files=files, content=content,
+                        )
+                except Exception as err2:  # noqa: BLE001
+                    last_err = err2
+                break
+            except Exception as err:  # noqa: BLE001
+                if http2:
+                    last_err = err
+                    continue
+                raise
+        if last_err is not None:
+            raise last_err
+        raise RuntimeError("无可用的 HTTP 客户端")
 
-                LOGGER.error(f"httpx 不可用: {err}")
-            except Exception:
-                pass
-            return None
-
+    def request(self, method: str, url: str, raise_exception: bool = False, **kwargs: Any) -> Any:
         headers = self._build_headers(kwargs.pop("headers", None))
         timeout = kwargs.pop("timeout", None) or self._timeout
         proxies = kwargs.pop("proxies", None)
@@ -170,30 +249,28 @@ class RequestUtils:
         content = kwargs.pop("content", None)
         follow = kwargs.pop("allow_redirects", kwargs.pop("follow_redirects", True))
         verify = kwargs.pop("verify", False)
-        # 其余不认识的参数忽略，避免 httpx 报 TypeError
-        try:
-            with httpx.Client(
-                timeout=_timeout_value(timeout),
-                follow_redirects=bool(follow),
-                verify=verify,
-                proxy=proxy,
-                trust_env=False,
-            ) as client:
-                resp = client.request(
-                    method.upper(), str(url), headers=headers, params=params,
-                    data=data, json=json_body, files=files, content=content,
-                )
-            return resp
-        except Exception as err:
-            if raise_exception:
-                raise
+        attempts: List[Optional[str]] = [proxy]
+        fallback = cc_proxy_url()
+        if fallback and fallback != proxy:
+            attempts.append(fallback)  # 直连被重置/阻断时回落 CC 系统代理
+        last_err: Optional[Exception] = None
+        for current_proxy in attempts:
             try:
-                from .rt import LOGGER
+                return self._send_once(
+                    method, url, headers, timeout, current_proxy, params, data,
+                    json_body, files, content, bool(follow), bool(verify),
+                )
+            except Exception as err:  # noqa: BLE001
+                last_err = err
+        if raise_exception and last_err is not None:
+            raise last_err
+        try:
+            from .rt import LOGGER
 
-                LOGGER.debug(f"请求失败 {method} {url}: {err}")
-            except Exception:
-                pass
-            return None
+            LOGGER.debug(f"请求失败 {method} {url}: {last_err}")
+        except Exception:
+            pass
+        return None
 
     def get_res(self, url: str, params: Any = None, headers: Any = None,
                 timeout: Any = None, raise_exception: bool = False, **kwargs: Any) -> Any:

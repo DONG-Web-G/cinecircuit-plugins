@@ -526,7 +526,11 @@ class ReSeedMixin:
         except Exception as err:  # noqa: BLE001
             _rlog(f"全站辅种:直连搜索站映射失败:{err}", "warning")
         if not out:
-            self._log(f"全站辅种:站点映射为空（rows={len(rows)}, 白名单={sorted(allow)[:6]}）", "warning")
+            iyuu_ok = bool(cli is not None and getattr(cli, "enabled", False))
+            if iyuu_ok or allow or bool(cfg.get("enabled")):
+                self._log(f"全站辅种:站点映射为空（rows={len(rows)}, 白名单={sorted(allow)[:6]}）", "warning")
+            else:
+                self._dbg(f"全站辅种:站点映射为空（未启用且未配置 IYUU，rows={len(rows)}）")
         return out
 
     def _reseed_site_conn(self, sid: int) -> Dict[str, Any]:

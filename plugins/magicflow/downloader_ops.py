@@ -883,9 +883,12 @@ class DownloaderAdapter:
         self._downloader = getattr(svc, "instance", None)
         self.service_name = str(service_name or self.downloader_name)
         _t = str(getattr(svc, "type", "") or "").strip().lower()
-        if _t in _KNOWN_DL_TYPES and _t != str(self.downloader_name or "").lower():
+        # CineCircuit 的下载器配置名可能叫 "qBittorrent"/"Transmission1"，只有配置名与 MP 类型名
+        # 完全一致时才无需对齐；这里按真实 type 统一成 qbittorrent / transmission，保证后续分支判断。
+        if _t in _KNOWN_DL_TYPES and self.downloader_name != _t:
             logger.info(f"下载器类型对齐: {self.downloader_name} → {_t}")
             self.downloader_name = _t
+            self.service_name = str(service_name or self.service_name or _t)
 
     @staticmethod
     def _svc_by_name(downloader_helper: Any, name: str) -> Any:

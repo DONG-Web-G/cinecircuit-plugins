@@ -504,10 +504,23 @@ _DB_BIND_LOCK = threading.Lock()
 
 
 def bind_database(db: Any) -> None:
-    """绑定插件数据库句柄（app.plugins.PluginDatabase；幂等）。"""
+    """绑定插件数据库句柄（app.plugins.PluginDatabase；幂等）。
+
+    CineCircuit 会在每次插件调用后清理插件子模块，``db`` 模块可能被重新导入导致
+    模块级 ``_DB_HANDLE`` 丢失；这里同时把句柄挂到跨调用的宿主状态槽里，供
+    ``db_available`` / ``db_session`` 自动恢复。
+    """
     global _DB_HANDLE
     with _DB_BIND_LOCK:
         _DB_HANDLE = db
+    try:
+        import sys
+
+        box = sys.modules.get("_magicflow_host")
+        if box is not None:
+            box.mf_db_handle = db
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def unbind_database() -> None:
@@ -515,17 +528,43 @@ def unbind_database() -> None:
     global _DB_HANDLE
     with _DB_BIND_LOCK:
         _DB_HANDLE = None
+    try:
+        import sys
+
+        box = sys.modules.get("_magicflow_host")
+        if box is not None:
+            box.mf_db_handle = None
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _recover_handle() -> Any:
+    global _DB_HANDLE
+    if _DB_HANDLE is not None:
+        return _DB_HANDLE
+    try:
+        import sys
+
+        box = sys.modules.get("_magicflow_host")
+        handle = getattr(box, "mf_db_handle", None) if box is not None else None
+        if handle is not None:
+            with _DB_BIND_LOCK:
+                _DB_HANDLE = handle
+    except Exception:  # noqa: BLE001
+        pass
+    return _DB_HANDLE
 
 
 def db_available() -> bool:
-    return _DB_HANDLE is not None
+    return _recover_handle() is not None
 
 
 def db_session():
     """取会话上下文管理器；未绑定/取不到 → None（调用方必须判空并走降级路径）。"""
-    if _DB_HANDLE is None:
+    handle = _recover_handle()
+    if handle is None:
         return None
     try:
-        return _DB_HANDLE.session()
+        return handle.session()
     except Exception:  # noqa: BLE001
         return None

@@ -348,7 +348,13 @@ def _wake_scheduler(plugin_id: str = "") -> None:
 def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
     st = host_state()
     # 数据目录 / 日志
-    st.ensure_dirs()
+    data_dir = st.ensure_dirs()
+    try:
+        jobs_file = data_dir / "jobs.json"
+        if not jobs_file.exists():
+            jobs_file.write_text("[]", encoding="utf-8")
+    except Exception:
+        pass
     try:
         if getattr(context, "logger", None) is not None:
             LOGGER.set_context_logger(context.logger)

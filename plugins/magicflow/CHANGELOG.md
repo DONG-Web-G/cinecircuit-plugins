@@ -1,5 +1,13 @@
 # 更新日志
 
+## [1.0.2] - 2026-12-19
+
+- 修复 CineCircuit 下载器配置名（qBittorrent / Transmission1）未归一为类型，导致“下载器不支持读取/写入全局参数”、全局限速设置失败的问题
+- 修复插件数据库句柄在 CineCircuit 重载子模块后丢失，导致 H&R 账单存储一直处于 UNKNOWN（db_unavailable）的问题
+- 修复 M-Team 站点域名被拼成 api.kp.m-team.cc 的地址错误；网络层优先使用浏览器 TLS 指纹（curl_cffi / HTTP2）并在直连失败时回落 CineCircuit 系统代理
+- 停止未配置 IYUU 时全站辅种每 30 秒重复刷“站点映射为空”的警告日志；初始化后台任务记录文件避免无意义的读取警告
+- 同步补充「开发者与项目」信息
+
 ## [1.0.1] - 2026-12-19
 
 - 修复前端页面路由未按 CineCircuit 规范声明（应为 `plugin-magicflow`）导致前端扩展加载失败，并连带影响其它插件数据统计页面的问题
