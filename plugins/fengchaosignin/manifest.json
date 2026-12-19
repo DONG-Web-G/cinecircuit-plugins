@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-hexagon-multiple-outline",
   "api_version": 2,
@@ -25,8 +25,7 @@
     "title": "蜂巢签到",
     "icon": "mdi-hexagon-multiple-outline",
     "section": "tools",
-    "order": 37,
-    "visibility_config_key": "show_in_nav"
+    "order": 37
   },
   "jobs": [
     {
@@ -44,15 +43,6 @@
       "column_gap": 16
     },
     "fields": [
-      {
-        "key": "show_in_nav",
-        "input_type": "switch",
-        "label": "在左侧导航显示插件页面",
-        "description": "开启后在左侧「工具」导航出现「蜂巢签到」入口，点击进入完整插件页面",
-        "default": true,
-        "icon": "mdi-view-dashboard-outline",
-        "section": "基础设置"
-      },
       {
         "key": "enabled",
         "input_type": "switch",
