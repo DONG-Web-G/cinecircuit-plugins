@@ -210,7 +210,7 @@ export function install(sdk) {
         if (!box.value || disposed) return;
         frame = document.createElement("iframe");
         frame.setAttribute("title", "魔流");
-        frame.style.cssText = "width:100%;height:100%;border:0;display:block;background:transparent;";
+        frame.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;";
         frame.setAttribute("allow", "clipboard-read; clipboard-write");
         frame.srcdoc = srcdocCache[props.mode] || "";
         box.value.appendChild(frame);
@@ -241,7 +241,7 @@ export function install(sdk) {
         }
         return h("div", {
           ref: box,
-          style: { width: "100%", height: props.height, minHeight: "480px", display: "flex", overflow: "hidden", position: "relative" },
+          style: { width: "100%", height: props.height, minHeight: "0", flex: "1 1 auto", display: "flex", overflow: "hidden", position: "relative" },
         }, kids);
       };
     },
@@ -291,7 +291,7 @@ export function install(sdk) {
               h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "魔流 · 工作台"),
               h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
             ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, padding: "4px 8px 8px", display: "flex", flexDirection: "column" } }, {
+            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, height: "100%", padding: "4px 8px 8px", display: "flex", flexDirection: "column", overflow: "hidden" } }, {
               default: () => [h(MfFrame, { mode: "page", height: "100%" })],
             }),
           ],

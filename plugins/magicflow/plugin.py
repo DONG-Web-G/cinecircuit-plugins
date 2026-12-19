@@ -91,8 +91,109 @@ def _cc_db_path() -> str:
     return str(Path(base) / "cc.db")
 
 
+_CC_SCHEMA_KEYS = tuple(
+    str(f.get("key"))
+    for f in ((manifest.config_schema or {}).get("fields") or [])
+    if isinstance(f, dict) and f.get("key")
+)
+
+
+def _full_config_path() -> Path:
+    return host_state().ensure_dirs() / "cc_full_config.json"
+
+
+def _read_full_config_file() -> Optional[Dict[str, Any]]:
+    try:
+        path = _full_config_path()
+        if not path.exists():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _write_full_config_file(config: Dict[str, Any]) -> None:
+    try:
+        path = _full_config_path()
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(dict(config or {}), ensure_ascii=False, default=str), encoding="utf-8")
+        tmp.replace(path)
+    except Exception:
+        pass
+
+
+def _is_full_config(config: Any) -> bool:
+    """当前配置是否仍是魔流完整配置（而非 CC 配置弹窗提交的 schema 字段子集）。"""
+    if not isinstance(config, dict):
+        return False
+    return any(k in config for k in ("tasks", "defaults", "schema_version"))
+
+
+def _compose_runtime_config(context: PluginContext) -> Dict[str, Any]:
+    """把 CC 配置弹窗提交的精简配置与本地保存的完整配置合并，避免丢失任务等数据。"""
+    incoming = dict(getattr(context, "config", None) or {})
+    stored = _read_full_config_file()
+    if _is_full_config(incoming):
+        return incoming
+    merged = dict(stored or {})
+    for key, value in incoming.items():
+        if key in _CC_SCHEMA_KEYS:
+            merged[key] = value
+    if not merged:
+        merged = incoming
+    return merged
+
+
+def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
+    """把 CC 插件配置弹窗修改的常用开关同步到已运行的魔流实例，并恢复完整配置。"""
+    mf = getattr(st, "mf", None)
+    if mf is None or not getattr(st, "mf_ready", False):
+        return
+    incoming = dict(getattr(context, "config", None) or {})
+    if not incoming:
+        return
+    full = _is_full_config(incoming)
+    if full:
+        merged = incoming
+    else:
+        merged = dict(_read_full_config_file() or {})
+        for key, value in incoming.items():
+            if key in _CC_SCHEMA_KEYS:
+                merged[key] = value
+    seen = dict(getattr(st, "cc_schema_seen", None) or {})
+    changed: Dict[str, Any] = {}
+    for key in _CC_SCHEMA_KEYS:
+        if key in merged and (key not in seen or seen.get(key) != merged.get(key)):
+            changed[key] = merged.get(key)
+    if changed:
+        try:
+            from .models import MagicFlowSettingsPayload
+
+            payload = MagicFlowSettingsPayload(**changed)
+            mf.update_settings(payload)
+        except Exception as err:  # noqa: BLE001
+            try:
+                LOGGER.warning(f"同步 CC 插件配置失败: {err}")
+            except Exception:
+                pass
+    # CC 配置弹窗只提交 schema 字段，会把 DB 里的完整配置覆盖掉；这里用运行时完整配置恢复。
+    if not full and getattr(st, "mf_ready", False):
+        try:
+            _save_config_to_cc(mf._current_config())
+        except Exception:
+            pass
+    try:
+        st.cc_schema_seen = {
+            key: merged.get(key) for key in _CC_SCHEMA_KEYS if key in merged
+        }
+    except Exception:
+        pass
+
+
 def _save_config_to_cc(config: Dict[str, Any]) -> None:
     """把魔流插件配置写回 CC 的 plugin_installations.config_json。"""
+    _write_full_config_file(dict(config or {}))
     try:
         payload = json.dumps(config or {}, ensure_ascii=False, default=str)
         conn = sqlite3.connect(_cc_db_path(), timeout=10)
@@ -362,7 +463,7 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
         pass
     st.last_context = context
 
-    raw_config = dict(getattr(context, "config", None) or {})
+    raw_config = _compose_runtime_config(context)
     cfg = dict(raw_config)
     cfg["enabled"] = True  # CC 只有启用后的插件才会被调用
     # 首次初始化时把魔流自己的配置结构放进去（避免 config 为空导致很多开关取不到默认值）
@@ -381,6 +482,13 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
             and st.mf_version == version
             and getattr(st, "mf_ready", False)
         ):
+            try:
+                _sync_cc_schema_settings(context, st)
+            except Exception as err:  # noqa: BLE001
+                try:
+                    LOGGER.warning(f"同步 CC 配置失败: {err}")
+                except Exception:
+                    pass
             return st.mf
         # 已有实例但配置变了 / 强制：停掉旧的服务再重建（保留数据）
         if st.mf is not None:
@@ -403,6 +511,16 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
             mf.init_plugin(cfg)
             st.mf_ready = True
             st.init_error = ""
+            try:
+                full_now = mf._current_config()
+                _write_full_config_file(full_now)
+                st.cc_schema_seen = {
+                    key: full_now.get(key) for key in _CC_SCHEMA_KEYS if key in full_now
+                }
+                if not _is_full_config(getattr(context, "config", None) or {}):
+                    _save_config_to_cc(full_now)
+            except Exception:
+                pass
         except Exception as err:  # noqa: BLE001
             st.mf_ready = False
             st.init_error = f"{type(err).__name__}: {err}"

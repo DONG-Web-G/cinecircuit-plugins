@@ -1,7 +1,7 @@
 {
   "id": "magicflow",
   "name": "魔流",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
   "icon": "mdi-lightning-bolt-outline",
   "api_version": 2,
@@ -31,13 +31,124 @@
       "row_gap": 14,
       "column_gap": 16
     },
-    "fields": [],
+    "fields": [
+      {
+        "key": "debug_log",
+        "input_type": "switch",
+        "label": "调试日志",
+        "description": "打开后输出更详细的运行日志，便于排查问题",
+        "default": false,
+        "icon": "mdi-bug-outline",
+        "section": "basic"
+      },
+      {
+        "key": "compact_mode",
+        "input_type": "switch",
+        "label": "紧凑模式",
+        "description": "魔流工作台使用更紧凑的界面布局",
+        "default": false,
+        "icon": "mdi-view-compact-outline",
+        "section": "basic"
+      },
+      {
+        "key": "notify_enabled",
+        "input_type": "switch",
+        "label": "启用通知",
+        "description": "H&R 临期、容量红线、产出骤降、任务失败、日报等通知总开关",
+        "default": true,
+        "icon": "mdi-bell-ring-outline",
+        "section": "basic"
+      },
+      {
+        "key": "notify_hr_hours",
+        "input_type": "number",
+        "label": "H&R 到期提醒提前量（小时）",
+        "description": "距离 H&R 到期不足该小时数时提醒",
+        "default": 24,
+        "validation": {
+          "minimum": 0,
+          "maximum": 1680
+        },
+        "icon": "mdi-clock-alert-outline",
+        "section": "basic"
+      },
+      {
+        "key": "notify_capacity_pct",
+        "input_type": "number",
+        "label": "容量红线提醒阈值（%）",
+        "description": "磁盘占用超过该百分比时提醒",
+        "default": 80,
+        "validation": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "icon": "mdi-harddisk",
+        "section": "basic"
+      },
+      {
+        "key": "notify_drop_pct",
+        "input_type": "number",
+        "label": "产出骤降提醒阈值（%）",
+        "description": "魔力/产出相比基准下降超过该百分比时提醒",
+        "default": 20,
+        "validation": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "icon": "mdi-trending-down",
+        "section": "basic"
+      },
+      {
+        "key": "notify_task_fail",
+        "input_type": "switch",
+        "label": "任务失败通知",
+        "description": "任务执行失败时通过系统通知推送",
+        "default": true,
+        "icon": "mdi-alert-circle-outline",
+        "section": "basic"
+      },
+      {
+        "key": "notify_daily",
+        "input_type": "switch",
+        "label": "每日日报",
+        "description": "每天定时推送一次魔流运行日报",
+        "default": false,
+        "icon": "mdi-calendar-today-outline",
+        "section": "basic"
+      },
+      {
+        "key": "notify_daily_hour",
+        "input_type": "number",
+        "label": "日报发送时间（0-23）",
+        "description": "每日日报发送的小时（0-23）",
+        "default": 9,
+        "validation": {
+          "minimum": 0,
+          "maximum": 23
+        },
+        "icon": "mdi-calendar-clock",
+        "section": "basic"
+      },
+      {
+        "key": "request_interval",
+        "input_type": "number",
+        "label": "站点请求间隔（秒）",
+        "description": "站点翻页/请求之间的最小间隔，0 表示不限速",
+        "default": 0,
+        "validation": {
+          "minimum": 0,
+          "maximum": 600
+        },
+        "icon": "mdi-timer-sand",
+        "section": "basic"
+      }
+    ],
     "sections": [
       {
-        "key": "magicflow",
-        "title": "魔流",
+        "key": "basic",
+        "title": "魔流常用设置",
         "icon": "mdi-lightning-bolt-outline",
-        "description": "魔流为完整移植的 MoviePilot 插件：任务、调度、站点规则、下载器等全部在插件页面内配置（插件首页 → 设置）。首次使用请打开插件页面完成初始化。"
+        "description": "这里提供调试日志、通知等常用开关；任务、站点、下载器、全站辅种、标签规则等完整配置请打开插件页面后点右上角「设置」。"
       }
     ]
   }
