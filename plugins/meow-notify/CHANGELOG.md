@@ -2,6 +2,11 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [2.1.1] - 2026-12-19
+
+- 补充插件详细介绍与使用说明（显示在插件「关于」弹窗中）
+- 更换插件图标：mdi-cellphone-message → mdi-message-badge-outline（原图标不在 CineCircuit 内置图标集中，导致图标不显示）
+
 ## [2.1.0] - 2026-12-19
 
 - 注册为 CineCircuit 原生通知渠道，补齐「开始下载」「资源转存」「系统」「插件」等只有系统通知广播、无 plugin_event 的类型，真实下载通知可推送到手机

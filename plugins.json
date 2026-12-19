@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -88,14 +88,14 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.3-4fed882cd710e827.zip",
-      "sha256": "4fed882cd710e82728547fafe91555fac0ba7bc5fb19e7cb8ca427d943952757"
+      "package_url": "packages/qb-upload-cleanup-1.0.4-f499bd3a29591a58.zip",
+      "sha256": "f499bd3a29591a58cf9d879eab6a51c351a4185bd42d8d5184062b685a6fead9"
     },
     {
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -185,16 +185,16 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.6-8fd91f84a9863dc8.zip",
-      "sha256": "8fd91f84a9863dc807e08fbaedd0792263606f21b258bfba8c48e5f358ec45a0"
+      "package_url": "packages/savept-1.0.7-9b35d993637070d3.zip",
+      "sha256": "9b35d993637070d38ce92f01a8e2f94f83adcae50bb8747ddfbd462ab8a8407e"
     },
     {
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "description": "蜂巢论坛签到。",
-        "icon": "mdi-hexagon-multiple-outline",
+        "icon": "mdi-calendar-check-outline",
         "api_version": 2,
         "entrypoint": "plugin:FengchaoSigninPlugin",
         "permissions": [
@@ -486,14 +486,14 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.4-0cf8e98df9aeeb6a.zip",
-      "sha256": "0cf8e98df9aeeb6a75cd9a7c29e0d5f43f484facd98e714646a854f79b1e9bc6"
+      "package_url": "packages/fengchaosignin-1.0.5-1767177b0502bb09.zip",
+      "sha256": "1767177b0502bb090ef8548a0396a724d3be855d9c2ff0822ddf7fcdc758d98d"
     },
     {
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.12",
+        "version": "1.0.13",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -559,14 +559,14 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.12-3c56af85b04d174e.zip",
-      "sha256": "3c56af85b04d174ededc1ed5c0d3a3dfe6d7b978dc77a53b04366e4c826f83d6"
+      "package_url": "packages/ptdepilermp-1.0.13-cfeed924e53722c5.zip",
+      "sha256": "cfeed924e53722c5acfd4ec7cc2f80547073b3df992c17fb3693d8b6e5a0f704"
     },
     {
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.10",
+        "version": "1.0.11",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -698,14 +698,14 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.10-bcab2aad9ae26962.zip",
-      "sha256": "bcab2aad9ae269624018c429b5293ce50089ece5314d4c7d9d41f685fabfbb47"
+      "package_url": "packages/seedcleaner-1.0.11-ce5128c8a52cf7cc.zip",
+      "sha256": "ce5128c8a52cf7cc559eb4d216895147c86f79526dfd7dee84e3bdfd8de5facc"
     },
     {
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -832,16 +832,16 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.5-45514fef1a79e156.zip",
-      "sha256": "45514fef1a79e1563220dd2a7396312fec65e3877bc341461bd78c888301dcb7"
+      "package_url": "packages/subscribereminder-1.0.6-ed67de2ab0e09b40.zip",
+      "sha256": "ed67de2ab0e09b40cc2aaaed63d58f57518876dea5575adf1c0fd2beea3e623c"
     },
     {
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.12",
+        "version": "1.0.13",
         "description": "站点统计数据图表及当天累计站点数据通知",
-        "icon": "mdi-chart-donut",
+        "icon": "mdi-chart-box-outline",
         "api_version": 1,
         "entrypoint": "plugin:SiteDailyStatisticPlugin",
         "permissions": [
@@ -942,16 +942,16 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.12-0c339bb134443571.zip",
-      "sha256": "0c339bb1344435710cafea8d39604bbf633a6d115a2bbe3e959c56ac84af2a64"
+      "package_url": "packages/sitedailystatistic-1.0.13-bbfa5202db041911.zip",
+      "sha256": "bbfa5202db041911b9e146a7abb9eeaebaf6c0d1cdae14a6f751919312a5a93b"
     },
     {
       "manifest": {
         "id": "downloadsitetag",
         "name": "下载任务分类与标签",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "自动给下载任务分类与打站点标签、剧集名称标签",
-        "icon": "mdi-tag-multiple-outline",
+        "icon": "mdi-tag-text-outline",
         "api_version": 1,
         "entrypoint": "plugin:DownloadSiteTagPlugin",
         "permissions": [
@@ -1106,16 +1106,16 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.0.5-6371618d0e90dba0.zip",
-      "sha256": "6371618d0e90dba09e5d7cb935565745e755caf6d71f9d859d016be50de26168"
+      "package_url": "packages/downloadsitetag-1.0.6-60b1585d661e52f8.zip",
+      "sha256": "60b1585d661e52f8bd30ba9891e8f06018320d3c880fcfed0efc75f6bfdc6e8b"
     },
     {
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.1.0",
+        "version": "2.1.1",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
-        "icon": "mdi-cellphone-message",
+        "icon": "mdi-message-badge-outline",
         "api_version": 1,
         "entrypoint": "plugin:MeowNotifyPlugin",
         "permissions": [
@@ -1125,10 +1125,6 @@
           "event_consumer",
           "statistics_page"
         ],
-        "notification_channel": {
-          "label": "MeoW 消息通知（自用）",
-          "icon": "mdi-cellphone-message"
-        },
         "events": [
           "organizer.completed",
           "sync.completed",
@@ -1391,8 +1387,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/meow-notify-2.1.0-be83c4832702b186.zip",
-      "sha256": "be83c4832702b186e5f7a50c5e5d602571ef92f2b3a813bb4f8f13e4d1ccb31d"
+      "package_url": "packages/meow-notify-2.1.1-94e2de16c1fa0547.zip",
+      "sha256": "94e2de16c1fa0547c49a6752da3cfac1a2d34a5b35b53327b81797715c9538da"
     }
   ]
 }

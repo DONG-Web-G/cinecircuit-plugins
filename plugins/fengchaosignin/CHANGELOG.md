@@ -2,6 +2,11 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.5] - 2026-12-19
+
+- 补充插件详细介绍与使用说明（显示在插件「关于」弹窗中）
+- 更换插件图标：mdi-hexagon-multiple-outline → mdi-calendar-check-outline（原图标不在 CineCircuit 内置图标集中，导致图标不显示）
+
 ## [1.0.4] - 2026-12-19
 
 - 移除左侧导航栏入口（show_in_nav 开关与 visibility_config_key）
