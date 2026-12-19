@@ -95,7 +95,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -106,10 +106,11 @@
         ],
         "capabilities": [
           "scheduled_task",
-          "plugin_page"
+          "statistics_page"
         ],
         "events": [],
         "schedule_seconds": 86400,
+        "frontend_module": "frontend.js",
         "config_schema": {
           "layout": {
             "columns": 2,
@@ -117,14 +118,6 @@
             "column_gap": 16
           },
           "fields": [
-            {
-              "key": "show_in_nav",
-              "input_type": "switch",
-              "label": "在左侧导航显示插件页面",
-              "description": "开启后在左侧「工具」导航出现「PT监护室」入口，点击进入完整插件页面",
-              "default": true,
-              "icon": "mdi-view-dashboard-outline"
-            },
             {
               "key": "enabled",
               "input_type": "switch",
@@ -189,18 +182,10 @@
               "icon": "mdi-monitor-eye"
             }
           ]
-        },
-        "frontend_module": "frontend.js",
-        "navigation": {
-          "title": "PT监护室",
-          "icon": "mdi-heart-pulse",
-          "section": "tools",
-          "order": 36,
-          "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/savept-1.0.3-cda1b1af0d510574.zip",
-      "sha256": "cda1b1af0d5105745449091e7d40f88585221d47faffd6668057fcc630e514ad"
+      "package_url": "packages/savept-1.0.4-05b89576ef27600a.zip",
+      "sha256": "05b89576ef27600a267ae3e3f762d0b3a68599a682653c8ecb14eb3b892d011d"
     },
     {
       "manifest": {

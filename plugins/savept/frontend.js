@@ -1029,13 +1029,13 @@ export function install(sdk) {
     },
   });
 
-  sdk.registerPage({
+  // 数据统计弹窗：点插件卡片「查看数据统计」时展示 PT 监护室完整页面（原插件页面内容）。
+  // 宿主用 plugin.statistics slot 提供 context.close()，这里用 SaveptPanel 弹窗承载。
+  sdk.registerContribution({
     pluginId: PLUGIN_ID,
-    route: "plugin-" + PLUGIN_ID,
-    title: "PT监护室",
-    icon: "mdi-heart-pulse",
-    section: "tools",
+    slot: "plugin.statistics",
+    key: "savept-statistics",
     order: 36,
-    component: SaveptPage,
+    component: SaveptPanel,
   });
 }
