@@ -235,6 +235,29 @@ class SiteDailyStatisticPlugin(PluginBase):
             cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
             last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
             data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
+            # CineCircuit 新版把账号统计写入 last_check.account_statistics.values，
+            # 而 last_check.data 仅保留上传/下载/分享率/魔力四项。用户名/等级/做种从这里取。
+            account: Dict[str, Any] = {}
+            acct = last_check.get("account_statistics")
+            if isinstance(acct, dict):
+                values = acct.get("values")
+                if isinstance(values, dict) and values:
+                    account = dict(values)
+                else:
+                    account = {
+                        k: v for k, v in acct.items()
+                        if k not in {"values", "field_updated_at", "attempted_at", "attempted_ok"}
+                    }
+
+            def _pick(key: str, *aliases: str) -> Any:
+                # data 优先（保留原本正常的四项显示），缺失时回退账号统计
+                for src in (data, account):
+                    for name in (key, *aliases):
+                        value = src.get(name)
+                        if value not in (None, ""):
+                            return value
+                return None
+
             updated_day = today
             checked_at = last_check.get("checked_at")
             if checked_at:
@@ -250,17 +273,17 @@ class SiteDailyStatisticPlugin(PluginBase):
             sites.append({
                 "site_name": str(row.get("name") or row.get("uid") or "未知站点"),
                 "domain": hostname,
-                "username": str(data.get("username") or data.get("user_name") or ""),
+                "username": str(_pick("username", "user_name") or ""),
                 "user_level": str(
-                    data.get("user_level") or data.get("level") or data.get("userLevel") or ""
+                    _pick("user_level", "userLevel", "user_class", "level") or ""
                 ),
-                "upload": int(_parse_size(data.get("uploaded", data.get("upload")))),
-                "download": int(_parse_size(data.get("downloaded", data.get("download")))),
-                "ratio": _parse_number(data.get("ratio")),
-                "bonus": _parse_number(data.get("bonus")),
-                "seeding": _safe_int(data.get("seeding", data.get("seeding_count"))),
+                "upload": int(_parse_size(_pick("uploaded", "upload"))),
+                "download": int(_parse_size(_pick("downloaded", "download"))),
+                "ratio": _parse_number(_pick("ratio", "shareRatio")),
+                "bonus": _parse_number(_pick("bonus")),
+                "seeding": _safe_int(_pick("seeding", "seeding_count", "seedingCount", "seeders")),
                 "seeding_size": int(
-                    _parse_size(data.get("seeding_size", data.get("seedingSize")))
+                    _parse_size(_pick("seeding_size", "seedingSize"))
                 ),
                 "updated_day": updated_day,
                 "check_ok": bool(last_check.get("ok", bool(data))),
