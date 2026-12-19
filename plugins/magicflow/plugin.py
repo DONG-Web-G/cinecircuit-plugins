@@ -730,7 +730,9 @@ class MagicFlowPlugin(PluginBase):
             ok, data = _load_asset_b64(name)
             if not ok:
                 return {"success": False, "message": data, "data": None}
-            return {"success": True, "message": "", "data": {"name": name, "b64": data}}
+            # CC 会把插件 API 响应里的普通长字符串截断到 4000 字符（内联图片 data URL 例外），
+            # 这里用 data:image/png;base64, 前缀包裹资源，前端再剥掉前缀解码。
+            return {"success": True, "message": "", "data": {"name": name, "b64": "data:image/png;base64," + data}}
 
         if action == "logs":
             st = host_state()

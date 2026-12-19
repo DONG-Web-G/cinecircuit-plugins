@@ -170,7 +170,10 @@ export function install(sdk) {
     if (!res || res.success === false || !res.data) {
       throw new Error((res && res.message) || ("加载资源失败: " + name));
     }
-    return res.data.b64 || "";
+    let b64 = res.data.b64 || "";
+    const comma = b64.indexOf(",");
+    if (b64.startsWith("data:") && comma >= 0) b64 = b64.slice(comma + 1);
+    return b64;
   }
 
   function loadAssets() {
