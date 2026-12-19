@@ -20,10 +20,10 @@ export function install(sdk) {
 .ptd-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ptd-sort{min-width:150px;max-width:170px}
 .ptd-table{overflow-x:auto;border-radius:10px}
-.ptd-table table{min-width:1180px;border-collapse:collapse}
-.ptd-grid{display:grid;grid-template-columns:6fr 6fr 10fr 10fr 16fr 16fr 20fr 12fr;align-items:center;min-width:1120px}
+.ptd-table table{min-width:1240px;border-collapse:collapse}
+.ptd-grid{display:grid;grid-template-columns:78px 68px 112px 112px minmax(195px,1.9fr) minmax(195px,1.9fr) minmax(220px,2.2fr) 150px;align-items:center;min-width:1240px}
 .ptd-head .ptd-cell{padding:12px 8px;font-size:13px;font-weight:700;white-space:nowrap}
-.ptd-cell{padding:10px 8px;font-size:13px;line-height:1.45;min-width:0}
+.ptd-cell{padding:10px 8px;font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .ptd-center{text-align:center}
 .ptd-nowrap{white-space:nowrap}
 .ptd-wrap{overflow-wrap:anywhere}
@@ -80,7 +80,7 @@ export function install(sdk) {
     { title: "分享率", value: "ratio" },
   ];
   const HEADERS = ["站点", "状态", "当前等级", "保号等级", "上传/下载/分享率", "保号上传/下载/分享率", "总结", "数据时间"];
-  const WRAP_COLUMNS = { 2: true, 3: true, 6: true };
+  const WRAP_COLUMNS = { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true };
 
   function sortRows(rows, sort) {
     const copy = rows.slice();
