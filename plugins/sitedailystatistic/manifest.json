@@ -1,7 +1,7 @@
 {
   "id": "sitedailystatistic",
   "name": "站点每日数据统计",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "站点统计数据图表及当天累计站点数据通知",
   "icon": "mdi-chart-donut",
   "api_version": 1,
@@ -44,9 +44,9 @@
         "key": "cron",
         "input_type": "cron",
         "label": "统计时间（Cron）",
-        "description": "原版固定每日 23:59 统计：59 23 * * *（每天 23:59 保存当天站点快照并发送通知）",
-        "default": "59 23 * * *",
-        "placeholder": "59 23 * * *",
+        "description": "默认每 6 小时实时采集并保存当天站点快照（0 */6 * * *，00/06/12/18 点整）",
+        "default": "0 */6 * * *",
+        "placeholder": "0 */6 * * *",
         "icon": "mdi-clock-outline"
       },
       {

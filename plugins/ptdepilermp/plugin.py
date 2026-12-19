@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -106,7 +107,7 @@ class PtDepilerPlugin(PluginBase):
 
     manifest = manifest
     disabled_read_actions = ("page",)
-    api_action_timeouts = {"page": 30, "refresh": 60}
+    api_action_timeouts = {"page": 55, "refresh": 70}
 
     def __init__(self) -> None:
         self._repository = RuleRepository()
@@ -354,32 +355,45 @@ class PtDepilerPlugin(PluginBase):
         站点 config 的 last_check，供 _snapshot_user 统一读取。
         """
         sites_api = getattr(context, "sites", None)
-        if sites_api is None:
+        if sites_api is None or not hasattr(sites_api, "statistics"):
             return
+
+        def _has_level(site: Dict[str, Any]) -> bool:
+            cfg = site.get("config") if isinstance(site.get("config"), dict) else {}
+            last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
+            account = last_check.get("account_statistics")
+            values = account.get("values") if isinstance(account, dict) else {}
+            return isinstance(values, dict) and bool(values.get("user_level")) and bool(
+                values.get("joined_at") or values.get("join_at")
+            )
+
+        targets: List[tuple[str, Dict[str, Any], bool]] = []
         for site in sites:
             uid = str(site.get("uid") or "").strip()
             if not uid:
                 continue
-            # 页面读取（非刷新）时，若网关已返回完整的等级/注册时间就无需再逐站请求
-            if not refresh:
-                cfg = site.get("config") if isinstance(site.get("config"), dict) else {}
-                last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
-                account = last_check.get("account_statistics")
-                values = account.get("values") if isinstance(account, dict) else {}
-                if isinstance(values, dict) and values.get("user_level") and (
-                    values.get("joined_at") or values.get("join_at")
-                ):
-                    continue
-            try:
-                stats = await sites_api.statistics(uid, refresh=refresh)
-            except Exception as err:  # noqa: BLE001
-                context.logger.warning(
-                    "[PT站点保号] 读取站点账号统计失败：%s - %s", site.get("name"), err
-                )
+            # 页面读取（非刷新）时，网关已有完整等级/注册时间就无需再逐站采集；
+            # 缺字段时实时采集补齐（首次安装适用于任意站点）
+            needs_refresh = bool(refresh) or not _has_level(site)
+            if not refresh and not needs_refresh:
                 continue
+            targets.append((uid, site, needs_refresh))
+        if not targets:
+            return
+
+        semaphore = asyncio.Semaphore(4)
+
+        async def enrich_one(uid: str, site: Dict[str, Any], do_refresh: bool) -> None:
+            async with semaphore:
+                try:
+                    stats = await sites_api.statistics(uid, refresh=do_refresh)
+                except Exception as err:  # noqa: BLE001
+                    context.logger.warning(
+                        "[PT站点保号] 读取站点账号统计失败：%s - %s", site.get("name"), err
+                    )
+                    return
             if not isinstance(stats, dict):
-                continue
-            # 只保留建站账号统计相关字段，等级为空时不强写
+                return
             values = {
                 key: stats.get(key)
                 for key in ("user_level", "joined_at", "join_at", "username")
@@ -398,7 +412,6 @@ class PtDepilerPlugin(PluginBase):
                 merged = dict(account.get("values") or {})
                 merged.update(values)
                 account["values"] = merged
-            # 用账号统计里更完整的数值字段补充上传/下载/分享率
             cfg = site.setdefault("config", {})
             last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
             data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
@@ -412,6 +425,13 @@ class PtDepilerPlugin(PluginBase):
                     data[src_key] = stats.get(dst_key)
             if data:
                 last_check["data"] = data
+
+        tasks = [asyncio.create_task(enrich_one(uid, site, flag)) for uid, site, flag in targets]
+        done, pending = await asyncio.wait(tasks, timeout=50.0)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
 
     async def _calculate_rows(
         self, context: PluginContext, donor_sites: List[str], refresh: bool = False

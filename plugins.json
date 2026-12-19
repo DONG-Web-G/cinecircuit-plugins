@@ -493,7 +493,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -559,8 +559,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.8-91482032da5e078e.zip",
-      "sha256": "91482032da5e078e439e679dd4eef14003fabc7792b4745c4a4de217a74e11d9"
+      "package_url": "packages/ptdepilermp-1.0.9-ef9327426b73194a.zip",
+      "sha256": "ef9327426b73194ab75cfc409ff5c156e335a3086533837495723208ca3fcb07"
     },
     {
       "manifest": {
@@ -839,7 +839,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.9",
+        "version": "1.0.10",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-donut",
         "api_version": 1,
@@ -881,9 +881,9 @@
               "key": "cron",
               "input_type": "cron",
               "label": "统计时间（Cron）",
-              "description": "原版固定每日 23:59 统计：59 23 * * *（每天 23:59 保存当天站点快照并发送通知）",
-              "default": "59 23 * * *",
-              "placeholder": "59 23 * * *",
+              "description": "默认每 6 小时实时采集并保存当天站点快照（0 */6 * * *，00/06/12/18 点整）",
+              "default": "0 */6 * * *",
+              "placeholder": "0 */6 * * *",
               "icon": "mdi-clock-outline"
             },
             {
@@ -942,8 +942,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.9-b8c25a032a77d8aa.zip",
-      "sha256": "b8c25a032a77d8aafcdb6b434fc0f996816ac08078d2768bbb481eac99252046"
+      "package_url": "packages/sitedailystatistic-1.0.10-dc3987484d7d52f7.zip",
+      "sha256": "dc3987484d7d52f71162e3652cf38ae261fee2086476da648a33af91155135e4"
     },
     {
       "manifest": {

@@ -130,7 +130,7 @@ export function install(sdk) {
         const c = cfg.value;
         const tags = [
           h(RC("VChip"), { size: "small", variant: "tonal", color: c.enabled ? "success" : "default", prependIcon: "mdi-power" }, { default: () => [c.enabled ? "已启用" : "未启用"] }),
-          h(RC("VChip"), { size: "small", variant: "tonal", color: "primary", prependIcon: "mdi-clock-outline" }, { default: () => ["统计时间 " + (c.cron || "59 23 * * *")] }),
+          h(RC("VChip"), { size: "small", variant: "tonal", color: "primary", prependIcon: "mdi-clock-outline" }, { default: () => ["统计时间 " + (c.cron || "0 */6 * * *")] }),
           h(RC("VChip"), { size: "small", variant: "tonal", color: "info", prependIcon: "mdi-view-dashboard-outline" }, { default: () => ["仪表板：" + dashboardLabel.value] }),
           h(RC("VChip"), { size: "small", variant: "tonal", color: c.notify_type ? "warning" : "default", prependIcon: "mdi-bell-ring-outline" }, { default: () => ["通知：" + notifyLabel.value] }),
         ];
