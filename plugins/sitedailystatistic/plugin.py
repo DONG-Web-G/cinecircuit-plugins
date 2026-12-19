@@ -433,6 +433,25 @@ class SiteDailyStatisticPlugin(PluginBase):
         latest_date = days[-1] if days else ""
         latest = _load_day(context, latest_date) if latest_date else None
         sites = (latest or {}).get("sites") or []
+        # 历史快照可能由旧版本保存，缺少账号统计字段（用户名/等级/做种）。
+        # 展示时用当前站点快照按站点名补充这些字段，无需用户手动刷新。
+        live_map: Dict[str, Dict[str, Any]] = {}
+        try:
+            for live in self._collect_sites(context):
+                live_map[str(live.get("site_name"))] = live
+        except Exception:  # noqa: BLE001
+            live_map = {}
+        if live_map:
+            enriched: List[Dict[str, Any]] = []
+            for site in sites:
+                item = dict(site)
+                live = live_map.get(str(item.get("site_name")))
+                if live:
+                    for key in ("username", "user_level", "seeding", "seeding_size"):
+                        if item.get(key) in (None, "", 0) and live.get(key) not in (None, "", 0):
+                            item[key] = live.get(key)
+                enriched.append(item)
+            sites = enriched
         yesterday = _load_day(
             context, (datetime.strptime(latest_date, "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
         ) if latest_date else None

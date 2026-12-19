@@ -822,7 +822,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-donut",
         "api_version": 1,
@@ -923,8 +923,8 @@
           ]
         }
       },
-      "package_url": "packages/sitedailystatistic-1.0.5-79909e25da102c03.zip",
-      "sha256": "79909e25da102c03d4e2ed5cead3d29c3bbf60413649a1971cfd642824a31ec0"
+      "package_url": "packages/sitedailystatistic-1.0.6-5d3f8f13c90e057f.zip",
+      "sha256": "5d3f8f13c90e057f7e1bfb19384422949fb9db29749cae5f43661b0785e138b2"
     },
     {
       "manifest": {
