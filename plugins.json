@@ -2120,7 +2120,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2259,7 +2259,7 @@
               "key": "basic",
               "title": "魔流常用设置",
               "icon": "mdi-lightning-bolt-outline",
-              "description": "这里提供调试日志、通知等常用开关；任务、站点、下载器、全站辅种、标签规则等完整配置请打开插件页面后点右上角「设置」。"
+              "description": "这里提供调试日志、通知等常用开关；任务、站点、下载器、全站辅种、标签规则等完整配置请点击插件卡片「查看魔流数据统计」打开魔流工作台后，点右上角「设置」。"
             }
           ]
         },
@@ -2277,8 +2277,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.0.5-e48eba6eaf908a78.zip",
-      "sha256": "e48eba6eaf908a785b3bec88c1c274997d452144d128d68649b758ba4c7d2ca1",
+      "package_url": "packages/magicflow-1.0.6-a675b9b9877a21d2.zip",
+      "sha256": "a675b9b9877a21d2846a26104efabd471719ede981a52243b49c34551aabc22a",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"

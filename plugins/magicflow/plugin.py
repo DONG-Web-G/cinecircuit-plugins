@@ -171,16 +171,19 @@ def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
             from .models import MagicFlowSettingsPayload
 
             payload = MagicFlowSettingsPayload(**changed)
-            mf.update_settings(payload)
+            mf.update_settings(payload)  # update_settings 内部会 _save_config -> 写本地完整配置 + CC schema 字段
         except Exception as err:  # noqa: BLE001
             try:
                 LOGGER.warning(f"同步 CC 插件配置失败: {err}")
             except Exception:
                 pass
-    # CC 配置弹窗只提交 schema 字段，会把 DB 里的完整配置覆盖掉；这里用运行时完整配置恢复。
-    if not full and getattr(st, "mf_ready", False):
+    else:
+        # 旧版/异常情况下 DB 里可能残留完整配置（含未知密钥字段）或本地完整配置缺失：
+        # 重写一次，把 DB 配置收口为 schema 字段，避免 CC 配置弹窗保存报 Unknown extension config fields。
         try:
-            _save_config_to_cc(mf._current_config())
+            legacy_extra = any(key not in _CC_SCHEMA_KEYS for key in incoming)
+            if legacy_extra or _read_full_config_file() is None:
+                _save_config_to_cc(mf._current_config())
         except Exception:
             pass
     try:
@@ -191,11 +194,23 @@ def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
         pass
 
 
+def _cc_schema_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    """只保留 CC 插件配置弹窗声明的字段，避免把隐藏密钥等写入 CC 主配置。"""
+    cfg = dict(config or {})
+    out: Dict[str, Any] = {}
+    for field in ((manifest.config_schema or {}).get("fields") or []):
+        if not isinstance(field, dict) or not field.get("key"):
+            continue
+        key = str(field["key"])
+        out[key] = cfg.get(key, field.get("default"))
+    return out
+
+
 def _save_config_to_cc(config: Dict[str, Any]) -> None:
-    """把魔流插件配置写回 CC 的 plugin_installations.config_json。"""
+    """把魔流完整配置存本地，并把 CC 配置弹窗字段写回 plugin_installations.config_json。"""
     _write_full_config_file(dict(config or {}))
     try:
-        payload = json.dumps(config or {}, ensure_ascii=False, default=str)
+        payload = json.dumps(_cc_schema_config(config), ensure_ascii=False, default=str)
         conn = sqlite3.connect(_cc_db_path(), timeout=10)
         cur = conn.execute(
             "UPDATE plugin_installations SET config_json=?, updated_at=? WHERE id=?",
@@ -517,8 +532,7 @@ def _ensure_runtime(context: PluginContext, force: bool = False) -> Any:
                 st.cc_schema_seen = {
                     key: full_now.get(key) for key in _CC_SCHEMA_KEYS if key in full_now
                 }
-                if not _is_full_config(getattr(context, "config", None) or {}):
-                    _save_config_to_cc(full_now)
+                _save_config_to_cc(full_now)
             except Exception:
                 pass
         except Exception as err:  # noqa: BLE001
