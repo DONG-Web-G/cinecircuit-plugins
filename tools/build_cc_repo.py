@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Build CC plugin repo catalog + packages from the repository's own source.
+
+仓库即唯一源码：本脚本以 cc-repo 为根，从 `cc-repo/plugins/<id>/` 源码目录
+直接打包并生成 plugins.json 与 packages/*.zip，不依赖工作区根目录的副本。
+
+用法：python tools/build_cc_repo.py
+"""
+from __future__ import annotations
+import hashlib, json, zipfile
+from pathlib import Path
+
+WORKSPACE = Path(__file__).resolve().parent.parent
+REPO = WORKSPACE  # 仓库即唯一源码：脚本位于 <repo>/tools/ 下，REPO 即仓库根（cc-repo）
+
+PLUGINS = [
+    "qb-upload-cleanup", "savept", "fengchaosignin", "ptdepilermp",
+    "seedcleaner", "subscribereminder",
+    "sitedailystatistic", "downloadsitetag", "meow-notify",
+]
+
+EXCLUDE_DIRS = {"__pycache__", ".git"}
+EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".md", ".bak", ".log"}
+
+
+def normalize_manifest(payload: dict) -> dict:
+    """镜像 PluginManifest.to_dict()（与 release_plugin.py 一致）。"""
+    def sl(v):
+        if v is None:
+            return []
+        return list(dict.fromkeys(str(i).strip() for i in v if str(i).strip()))
+    api_version = int(payload.get("api_version") or 1)
+    nav = payload.get("navigation") or {}
+    navigation = {}
+    if nav:
+        navigation = {
+            "title": str(nav.get("title") or "").strip(),
+            "icon": str(nav.get("icon") or "mdi-puzzle-outline").strip()[:128],
+            "section": str(nav.get("section") or "tools").strip().casefold(),
+            "order": max(0, min(999, int(nav.get("order") or 100))),
+        }
+        if "visibility_config_key" in nav:
+            navigation["visibility_config_key"] = nav["visibility_config_key"]
+    jobs = []
+    for job in payload.get("jobs") or []:
+        jobs.append({
+            "name": str(job.get("name") or "").strip().lower(),
+            "interval_seconds": max(0, int(job.get("interval_seconds") or 0)),
+            "cron": str(job.get("cron") or "").strip(),
+            "events": sl(job.get("events")),
+            "manual": bool(job.get("manual", True)),
+            "timeout_seconds": max(1, min(3600, int(job.get("timeout_seconds") or 120))),
+            "coalesce": bool(job.get("coalesce", True)),
+        })
+    result = {
+        "id": str(payload.get("id") or "").strip().lower(),
+        "name": str(payload.get("name") or "").strip(),
+        "version": str(payload.get("version") or "").strip(),
+        "description": str(payload.get("description") or "")[:4000],
+        "icon": str(payload.get("icon") or "mdi-puzzle-outline").strip()[:128],
+        "api_version": api_version,
+        "entrypoint": str(payload.get("entrypoint") or "plugin:Plugin").strip(),
+        "permissions": sl(payload.get("permissions")),
+        "capabilities": sl(payload.get("capabilities")),
+        "events": sl(payload.get("events")),
+        "schedule_seconds": max(0, int(payload.get("schedule_seconds") or 0)),
+        "config_schema": payload.get("config_schema") or {},
+        "frontend_module": str(payload.get("frontend_module") or "").strip(),
+        "navigation": navigation,
+    }
+    if api_version >= 2 or jobs:
+        result["jobs"] = jobs
+    if payload.get("explore_sources"):
+        result["explore_sources"] = [dict(i) for i in payload["explore_sources"]]
+    return result
+
+
+def build_package(src_dir: Path, manifest: dict, packages_dir: Path) -> tuple[str, str, str]:
+    """打包 src_dir 为 zip，返回 (pkg_name, version, sha256)。"""
+    pid = manifest["id"]
+    version = manifest["version"]
+    files = []
+    for path in sorted(src_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(src_dir)
+        if any(part in EXCLUDE_DIRS for part in rel.parts):
+            continue
+        if path.suffix.lower() in EXCLUDE_SUFFIXES or path.name.startswith("."):
+            continue
+        files.append(path)
+    data_buf = None
+    # 直接用内存打包计算 sha256，避免落盘再读
+    import io
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in files:
+            archive.write(path, path.relative_to(src_dir).as_posix())
+    data = buf.getvalue()
+    digest = hashlib.sha256(data).hexdigest()
+    short = digest[:16]
+    pkg_name = f"{pid}-{version}-{short}.zip"
+    (packages_dir / pkg_name).write_bytes(data)
+    return pkg_name, version, digest
+
+
+def main():
+    packages_dir = REPO / "packages"
+    packages_dir.mkdir(parents=True, exist_ok=True)
+    plugins_index = []
+
+    # 清理 packages/ 下所有旧 zip，重新生成（保证无残留旧版本包）
+    for stale in packages_dir.glob("*.zip"):
+        stale.unlink()
+
+    for pid in PLUGINS:
+        src_dir = REPO / "plugins" / pid
+        manifest_path = src_dir / "manifest.json"
+        if not manifest_path.exists():
+            raise SystemExit(f"missing manifest.json: {src_dir}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        pkg_name, version, digest = build_package(src_dir, manifest, packages_dir)
+        plugins_index.append({
+            "manifest": normalize_manifest(manifest),
+            "package_url": f"packages/{pkg_name}",
+            "sha256": digest,
+        })
+        print(f"[{pid}] {version} -> {pkg_name}  sha256={digest[:16]}...")
+
+    catalog = {"plugins": plugins_index}
+    (REPO / "plugins.json").write_text(
+        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"\n生成 plugins.json，共 {len(plugins_index)} 个插件")
+    print(f"packages 目录大小: {sum(p.stat().st_size for p in packages_dir.glob('*.zip'))} bytes")
+
+
+if __name__ == "__main__":
+    main()
