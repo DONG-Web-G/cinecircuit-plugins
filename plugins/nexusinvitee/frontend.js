@@ -64,6 +64,11 @@ export function install(sdk) {
     return s || (fallback === undefined ? "—" : fallback);
   }
 
+  function safeUrl(u) {
+    const s = String(u || "").trim();
+    return /^https?:\/\//i.test(s) ? s : "";
+  }
+
   function healthClass(invitee) {
     const health = invitee && invitee.ratio_health;
     if (health === "excellent" || health === "good") return "ni-green";
@@ -83,10 +88,11 @@ export function install(sdk) {
     ]);
     const body = h("tbody", null, invitees.map((it, idx) => {
       const disabled = String(it.enabled || "").toLowerCase() === "no";
-      const statusText = disabled ? "已禁用" : textOf(it.status, it.enabled ? "正常" : "正常");
+      const statusText = disabled ? "已禁用" : textOf(it.status, "正常");
+      const profileUrl = safeUrl(it.profile_url);
       return h("tr", { key: (it.username || "") + "-" + idx }, [
-        h("td", { class: "ni-nowrap" }, it.profile_url
-          ? h("a", { href: it.profile_url, target: "_blank", rel: "noopener", style: { color: "inherit", textDecoration: "underline" } }, textOf(it.username))
+        h("td", { class: "ni-nowrap" }, profileUrl
+          ? h("a", { href: profileUrl, target: "_blank", rel: "noopener noreferrer", style: { color: "inherit", textDecoration: "underline" } }, textOf(it.username))
           : textOf(it.username)),
         h("td", { class: "ni-nowrap" }, textOf(it.email)),
         h("td", { class: "ni-nowrap" }, textOf(it.uploaded)),
@@ -111,6 +117,7 @@ export function install(sdk) {
 
   function renderSite(site) {
     const RC = resolveComponent;
+    const siteUrl = safeUrl(site.url);
     const statsParts = [
       "永久邀请 " + (site.permanent_count || 0),
       "临时邀请 " + (site.temporary_count || 0),
@@ -136,7 +143,7 @@ export function install(sdk) {
             h("div", { class: "ni-site-head" }, [
               h("span", { class: "ni-site-name" }, site.site),
               statusChip(site.can_invite, site.error),
-              site.url ? h("a", { href: site.url, target: "_blank", rel: "noopener", style: { fontSize: "12px", color: "inherit", textDecoration: "underline" } }, "打开站点") : null,
+              siteUrl ? h("a", { href: siteUrl, target: "_blank", rel: "noopener noreferrer", style: { fontSize: "12px", color: "inherit", textDecoration: "underline" } }, "打开站点") : null,
               site.last_update ? h("span", { class: "ni-pill" }, "更新 " + site.last_update) : null,
             ]),
             site.reason ? h("div", { class: "ni-site-reason", style: { marginTop: "4px" } }, "说明：" + site.reason) : null,
@@ -210,7 +217,20 @@ export function install(sdk) {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(text);
             message.value = "药单已复制";
+            return;
           }
+        } catch (e) { /* 非安全上下文回退 execCommand */ }
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand && document.execCommand("copy");
+          document.body.removeChild(ta);
+          message.value = ok ? "药单已复制" : "复制失败，请手动选择文本复制";
         } catch (e) {
           message.value = "复制失败，请手动选择文本复制";
         }

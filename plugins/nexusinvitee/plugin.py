@@ -425,23 +425,17 @@ class NexusInviteePlugin(PluginBase):
                 return self._fail_payload(msg)
 
             session = self._build_session(site, is_mteam)
-            test_response = session.get(site_url, timeout=(10, 30))
             if is_mteam:
-                if test_response.status_code >= 400:
-                    msg = f"API认证失败，请检查Token是否有效，状态码: {test_response.status_code}"
-                    logger.error("站点 %s %s", site_name, msg)
-                    return self._fail_payload(msg)
-            else:
-                access_reason = classify_site_response(test_response)
-                if access_reason:
-                    logger.error("站点 %s 访问验证失败: %s", site_name, access_reason)
-                    return self._fail_payload(access_reason)
-
-            if is_mteam:
+                # M-Team 仅走 API 鉴权：首页可能被 Cloudflare 拦截（403/5xx），不能据此判定 API 认证失败
                 from .sites.mteam import MTeamHandler
 
                 handler = MTeamHandler()
             else:
+                test_response = session.get(site_url, timeout=(10, 30))
+                access_reason = classify_site_response(test_response)
+                if access_reason:
+                    logger.error("站点 %s 访问验证失败: %s", site_name, access_reason)
+                    return self._fail_payload(access_reason)
                 schema = detect_schema(test_response.text, site_url)
                 handler = ModuleLoader.get_handler_for_schema(schema, self._site_handlers)
                 if handler is None:
@@ -818,9 +812,16 @@ class NexusInviteePlugin(PluginBase):
             except Exception as err:  # noqa: BLE001
                 logger.warning("安排后台刷新失败: %s", err)
             if not scheduled:
+                # 未能把刷新事件排入队列：清掉「刷新中」标记并明确报错，避免界面卡在刷新状态
+                self._set_refresh_state(
+                    context,
+                    running=False,
+                    finished_at=int(time.time()),
+                    last_error="刷新任务调度失败，请稍后重试",
+                )
                 return {
-                    "success": True,
-                    "message": "已提交刷新任务",
+                    "success": False,
+                    "message": "刷新任务调度失败，请稍后重试",
                     "data": self._build_page_payload(context),
                 }
             return {
