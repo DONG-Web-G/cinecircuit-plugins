@@ -1,8 +1,8 @@
 # 更新日志
 
-## [19.17.69] - 2026-12-19
+## [1.0.0] - 2026-12-19
 
-- 首次发布 CineCircuit 完整移植版（1:1 移植自 MoviePilot-Plugins 魔流 19.17.69）
+- 首次发布 CineCircuit 完整移植版（1:1 移植自 MoviePilot-Plugins 魔流 19.17.69；CineCircuit 插件版本号从 1.0.0 起）
 - 内置 MoviePilot 运行兼容层（站点/下载器/搜索/事件/调度/数据库/配置/通知全部映射到 CineCircuit）
 - 工作台前端 1:1 内嵌（MoviePilot 联邦前端 + Vue 3 + Vuetify 3），支持主页面、数据统计弹窗与仪表盘卡片
 - 站点数据直接读取 CineCircuit PT 站点配置；下载器直接使用 CineCircuit 的 qBittorrent / Transmission 配置
