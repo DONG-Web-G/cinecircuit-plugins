@@ -16,6 +16,10 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | sitedailystatistic | 站点每日数据统计 | 1.0.14 |
 | downloadsitetag | 下载任务分类与标签 | 1.0.6 |
 | meow-notify | MeoW消息通知（自用） | 2.1.1 |
+| emby-meta-refresh | Emby元数据刷新 | 1.2.3 |
+| media-library-scraper | 媒体库刮削 | 1.2.3 |
+| media-server-refresh | 媒体库服务器刷新 | 1.1.3 |
+| person-meta | 演职人员刮削 | 1.1.4 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构

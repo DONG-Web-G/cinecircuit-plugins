@@ -1,0 +1,112 @@
+{
+  "id": "media-library-scraper",
+  "name": "媒体库刮削",
+  "version": "1.2.3",
+  "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
+  "icon": "mdi-movie-search-outline",
+  "api_version": 1,
+  "entrypoint": "plugin:MediaLibraryScraperPlugin",
+  "permissions": [
+    "scrape:submit",
+    "scrape:read",
+    "scrape:history"
+  ],
+  "capabilities": [
+    "scheduled_task",
+    "workflow_operator"
+  ],
+  "schedule_seconds": 86400,
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "editor_width": 900,
+    "fields": [
+      {
+        "key": "enabled",
+        "input_type": "switch",
+        "label": "启用插件",
+        "default": false,
+        "icon": "mdi-toggle-switch-outline"
+      },
+      {
+        "key": "run_once",
+        "input_type": "switch",
+        "label": "立即运行一次",
+        "default": false,
+        "icon": "mdi-play-circle-outline"
+      },
+      {
+        "key": "mode",
+        "input_type": "select",
+        "label": "覆盖模式",
+        "default": "",
+        "options": [
+          {
+            "value": "",
+            "label": "不覆盖已有元数据"
+          },
+          {
+            "value": "force_all",
+            "label": "覆盖所有元数据和图片"
+          }
+        ],
+        "icon": "mdi-layers-outline"
+      },
+      {
+        "key": "cron",
+        "input_type": "cron",
+        "label": "执行周期",
+        "default": "0 0 */7 * *",
+        "placeholder": "5位cron表达式，留空自动",
+        "icon": "mdi-calendar-clock"
+      },
+      {
+        "key": "scraper_paths",
+        "input_type": "textarea",
+        "label": "削刮路径",
+        "default": "",
+        "rows": 5,
+        "placeholder": "每一行一个目录",
+        "description": "刮削路径后拼接#电视剧/电影，强制指定该媒体路径媒体类型。不加默认根据文件名自动识别媒体类型。",
+        "span": true
+      },
+      {
+        "key": "exclude_paths",
+        "input_type": "textarea",
+        "label": "排除路径",
+        "default": "",
+        "rows": 2,
+        "placeholder": "每一行一个目录",
+        "span": true
+      },
+      {
+        "key": "storage_uid",
+        "input_type": "text",
+        "label": "本地存储",
+        "default": "local-cc-series-seed",
+        "visible": false,
+        "description": "CineCircuit 刮削工作流使用的本地存储 UID（仅在未配置 storage_bindings 时作为单存储回退）。"
+      },
+      {
+        "key": "root_path",
+        "input_type": "text",
+        "label": "存储根目录",
+        "default": "/media1/links",
+        "visible": false,
+        "description": "与本地存储对应的根目录，用于计算相对路径（仅在未配置 storage_bindings 时作为单存储回退）。"
+      },
+      {
+        "key": "storage_bindings",
+        "input_type": "textarea",
+        "label": "本地存储绑定",
+        "default": "/media1/links=local-cc-series-seed\n/media2/links=local-cc-seed",
+        "rows": 3,
+        "visible": false,
+        "description": "每行一条「本地存储根目录=本地存储 UID」。CineCircuit 刮削工作流会校验媒体路径必须位于所选本地存储的 root_path 内，按最长前缀匹配。"
+      }
+    ]
+  }
+}
