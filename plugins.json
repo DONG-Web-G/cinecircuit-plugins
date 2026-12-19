@@ -2166,8 +2166,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-19.17.69-bdc10be10cfc3c00.zip",
-      "sha256": "bdc10be10cfc3c0088f8322b180851dfc78a96853374917b54b419d5a63d2222",
+      "package_url": "packages/magicflow-19.17.69-ea8b343de4713ee9.zip",
+      "sha256": "ea8b343de4713ee917b6de4f83647e00050a88b8af8af577968dcd4b6632775d",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"

@@ -628,7 +628,11 @@ class MagicFlowPlugin(PluginBase):
         del previous_version
         try:
             if event in ("install", "enable", "upgrade"):
-                await asyncio.to_thread(_ensure_runtime, context, event == "upgrade")
+                try:
+                    host_state().asset_cache = {}
+                except Exception:
+                    pass
+                await asyncio.to_thread(_ensure_runtime, context, True)
             elif event in ("disable", "uninstall"):
                 st = host_state()
                 try:
