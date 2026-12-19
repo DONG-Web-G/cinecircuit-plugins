@@ -21,7 +21,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.3"
+PLUGIN_VERSION = "1.0.7"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}

@@ -49,6 +49,16 @@ export function install(sdk) {
 .sd-num{font-variant-numeric:tabular-nums}
 .sd-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;border:1px solid rgba(var(--v-theme-on-surface),0.08);border-radius:12px;background:rgb(var(--v-theme-surface));text-align:center}
 .sd-meta{font-size:12px;color:rgba(var(--v-theme-on-surface),0.55);text-align:right}
+.sd-fill{height:100%;min-height:0;gap:0}
+.sd-fill .sd-fixed{flex:0 0 auto;display:flex;flex-direction:column;gap:12px}
+.sd-fill .sd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:12px}
+.sd-fill .sd-scroll .v-table__wrapper{overflow:visible}
+.sd-fill .sd-scroll thead th{position:sticky;top:0;z-index:2;background:rgb(var(--v-theme-surface))}
+.sd-fill .sd-scroll{scrollbar-width:thin;scrollbar-color:rgba(var(--v-theme-on-surface),.38) transparent}
+.sd-fill .sd-scroll::-webkit-scrollbar{width:9px;height:9px}
+.sd-fill .sd-scroll::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.06);border-radius:6px}
+.sd-fill .sd-scroll::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.38);border-radius:6px;border:2px solid transparent;background-clip:padding-box}
+.sd-fill .sd-scroll::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.55);background-clip:padding-box}
 @media(max-width:900px){.sd-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.sd-cards{grid-template-columns:minmax(0,1fr)}}
 `;
@@ -64,7 +74,8 @@ export function install(sdk) {
 
   const SdView = defineComponent({
     name: "SdView",
-    setup() {
+    props: { scrollBody: { type: Boolean, default: false } },
+    setup(props) {
       ensureStyle();
       const RC = (name) => resolveComponent(name);
       const loading = ref(true);
@@ -243,29 +254,38 @@ export function install(sdk) {
 
       return () => {
         const d = data.value;
-        const children = [renderTopbar()];
+        const head = [renderTopbar()];
         if (error.value) {
-          children.push(h(RC("VAlert"), { type: "error", variant: "tonal", density: "compact" }, { default: () => [error.value] }));
+          head.push(h(RC("VAlert"), { type: "error", variant: "tonal", density: "compact" }, { default: () => [error.value] }));
         }
         if (loading.value && !d) {
-          children.push(h("div", { class: "sd-empty" }, [
+          head.push(h("div", { class: "sd-empty" }, [
             h(RC("VIcon"), { icon: "mdi-chart-donut", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
             h("div", { class: "text-body-2 text-medium-emphasis" }, "正在加载站点每日数据统计…"),
           ]));
-        } else if (!d || !d.has_data) {
-          children.push(h("div", { class: "sd-empty" }, [
+          return h("div", { class: "sd-root" }, head);
+        }
+        if (!d || !d.has_data) {
+          head.push(h("div", { class: "sd-empty" }, [
             h(RC("VIcon"), { icon: "mdi-chart-donut-variant", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
             h("div", { class: "text-subtitle-1 font-weight-bold" }, "暂无数据"),
             h("div", { class: "text-body-2 text-medium-emphasis mt-1 mb-3" }, "启用插件后每天按 Cron 自动统计并保存当天站点快照，也可点击「刷新数据」立即读取站点快照。"),
             h(RC("VBtn"), { size: "small", variant: "tonal", color: "primary", rounded: "lg", prependIcon: "mdi-refresh", loading: refreshing.value, onClick: refresh }, { default: () => ["刷新数据"] }),
           ]));
-        } else {
-          children.push(renderCards());
-          children.push(renderCharts());
-          children.push(renderTable());
-          children.push(h("div", { class: "sd-meta" }, "统计日期：" + (d.today || "-") + (d.saved_at ? " · 保存时间：" + d.saved_at : "") + " · 共 " + ((d.sites || []).length) + " 个站点 · 已保留 " + (d.days || 0) + " 天"));
+          return h("div", { class: "sd-root" }, head);
         }
-        return h("div", { class: "sd-root" }, children);
+        const upper = [renderCards(), renderCharts()];
+        const lower = [
+          renderTable(),
+          h("div", { class: "sd-meta" }, "统计日期：" + (d.today || "-") + (d.saved_at ? " · 保存时间：" + d.saved_at : "") + " · 共 " + ((d.sites || []).length) + " 个站点 · 已保留 " + (d.days || 0) + " 天"),
+        ];
+        if (props.scrollBody) {
+          return h("div", { class: "sd-root sd-fill" }, [
+            h("div", { class: "sd-fixed" }, head.concat(upper)),
+            h("div", { class: "sd-scroll" }, lower),
+          ]);
+        }
+        return h("div", { class: "sd-root" }, head.concat(upper, lower));
       };
     },
   });
@@ -287,14 +307,14 @@ export function install(sdk) {
         scrollable: true,
         "onUpdate:modelValue": (open) => { if (!open) close(); },
       }, {
-        default: () => h(RC("VCard"), { style: { maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
           default: () => [
             h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
               h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "站点每日数据统计"),
               h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
             ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", paddingTop: "4px" } }, {
-              default: () => [h(SdView, {})],
+            h(RC("VCardText"), { style: { flex: "1 1 auto", height: "calc(88dvh - 56px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: "4px" } }, {
+              default: () => [h(SdView, { scrollBody: true })],
             }),
           ],
         }),
