@@ -107,9 +107,9 @@ export function install(sdk) {
             method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
           });
           if (res && res.success) data.value = res.data || {};
-          else error.value = (res && res.message) || "刷新站点快照失败";
+          else error.value = (res && res.message) || "刷新站点数据失败";
         } catch (e) {
-          error.value = String((e && e.message) || e || "刷新站点快照失败");
+          error.value = String((e && e.message) || e || "刷新站点数据失败");
         } finally {
           refreshing.value = false;
         }
@@ -272,7 +272,7 @@ export function install(sdk) {
           head.push(h("div", { class: "sd-empty" }, [
             h(RC("VIcon"), { icon: "mdi-chart-donut-variant", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
             h("div", { class: "text-subtitle-1 font-weight-bold" }, "暂无数据"),
-            h("div", { class: "text-body-2 text-medium-emphasis mt-1 mb-3" }, "启用插件后每天按 Cron 自动统计并保存当天站点快照，也可点击「刷新数据」立即读取站点快照。"),
+            h("div", { class: "text-body-2 text-medium-emphasis mt-1 mb-3" }, "启用插件后将按 Cron 自动实时采集各站点数据并保存当天快照，也可点击「刷新数据」立即实时采集。"),
             h(RC("VBtn"), { size: "small", variant: "tonal", color: "primary", rounded: "lg", prependIcon: "mdi-refresh", loading: refreshing.value, onClick: refresh }, { default: () => ["刷新数据"] }),
           ]));
           return h("div", { class: "sd-root" }, head);

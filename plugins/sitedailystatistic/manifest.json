@@ -1,7 +1,7 @@
 {
   "id": "sitedailystatistic",
   "name": "站点每日数据统计",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "站点统计数据图表及当天累计站点数据通知",
   "icon": "mdi-chart-donut",
   "api_version": 1,
@@ -36,7 +36,7 @@
         "key": "run_once",
         "input_type": "switch",
         "label": "立即运行一次",
-        "description": "保存配置后立即统计并保存今日站点快照",
+        "description": "保存配置后立即实时采集各站点数据并保存今日快照",
         "default": false,
         "icon": "mdi-play-circle-outline"
       },
