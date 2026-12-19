@@ -594,7 +594,7 @@
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -608,7 +608,7 @@
         "capabilities": [
           "scheduled_task",
           "plugin_page",
-          "configuration_only"
+          "statistics_page"
         ],
         "events": [],
         "schedule_seconds": 86400,
@@ -742,8 +742,8 @@
           "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/seedcleaner-1.0.8-ba6acc902aca1f7f.zip",
-      "sha256": "ba6acc902aca1f7f068f443059e57ed042f698b896b4399726b4cd29f02087d8"
+      "package_url": "packages/seedcleaner-1.0.9-400d69a74282e283.zip",
+      "sha256": "400d69a74282e2834442be1402670c483ee7ab70db6d1c9bb57f0018f4ad16f4"
     },
     {
       "manifest": {

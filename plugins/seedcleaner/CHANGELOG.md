@@ -3,6 +3,10 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.9] - 2026-12-19
+
+- 点插件卡片直接显示数据统计（运行概览），不再弹配置页：新增 plugin.statistics 贡献 + statistics_page 能力，移除 configuration_only
+
 ## [1.0.8] - 2026-12-19
 
 - 修复磁盘保盘在 delete_files=false 时会误删全部候选种子的严重问题

@@ -3181,6 +3181,239 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
     },
   });
 
+  // ---- 数据统计面板（plugin.statistics contribution）----
+  // 点插件卡片直接展示「运行概览」：下载器实时概况 + 最近清理历史。
+  // 复用 seedcleaner 后端 /overview 与 /history 接口，用 CC 宿主 ui 组件渲染，
+  // 外层 ui.Dialog + context.close() 与 meow-notify 的 statistics 面板保持一致。
+  const __SDK_VUE = sdk.vue || {};
+  const __SDK_UI = sdk.ui || {};
+  const __ui = __SDK_UI.components || {};
+  const __tokens = __SDK_UI.tokens || {};
+  const __h = __SDK_VUE.h || h;
+  const __defineComponent = __SDK_VUE.defineComponent;
+  const __ref = __SDK_VUE.ref;
+  const __onMounted = __SDK_VUE.onMounted;
+  const __onUnmounted = __SDK_VUE.onUnmounted;
+
+  function __fmtSpeed(bps) {
+    const n = Number(bps || 0);
+    if (!n) return "0 B/s";
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + " GB/s";
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + " MB/s";
+    if (n >= 1024) return (n / 1024).toFixed(2) + " KB/s";
+    return n.toFixed(0) + " B/s";
+  }
+
+  function __fmtTime(raw) {
+    const s = String(raw == null ? "" : raw);
+    if (s.length > 16) return s.slice(0, 16);
+    return s || "-";
+  }
+
+  const __StatisticsPanel = __defineComponent({
+    name: "SeedCleanerStatistics",
+    props: { context: { type: Object, required: true } },
+    setup(props) {
+      const snapshot = __ref(null);
+      const history = __ref([]);
+      const loading = __ref(false);
+      const error = __ref("");
+      let timer = null;
+      let disposed = false;
+
+      const load = async () => {
+        try {
+          const ov = await __API.get("plugin/SeedCleaner/overview");
+          if (disposed) return;
+          if (ov && ov.success && ov.data) {
+            snapshot.value = ov.data;
+            error.value = "";
+          } else if (ov && ov.success === false) {
+            error.value = ov.message || "加载运行概览失败";
+          }
+        } catch (err) {
+          if (!disposed) error.value = (err && err.message) || String(err);
+        }
+        try {
+          const hs = await __API.get("plugin/SeedCleaner/history");
+          if (disposed) return;
+          if (hs && hs.success) {
+            history.value = Array.isArray(hs.data) ? hs.data.slice(0, 20) : [];
+          }
+        } catch (err) { /* history 失败不阻塞 */ }
+      };
+      const refresh = async () => {
+        loading.value = true;
+        await load();
+        loading.value = false;
+      };
+      const start = () => {
+        load();
+        timer = setInterval(() => {
+          if (typeof document === "undefined" || document.visibilityState === "visible") load();
+        }, 30000);
+      };
+      const stop = () => {
+        disposed = true;
+        if (timer) clearInterval(timer);
+        timer = null;
+      };
+
+      __onMounted(start);
+      __onUnmounted(stop);
+
+      const metricCard = (label, value, sub, tone) => __h("div", {
+        style: {
+          minWidth: 0, padding: "14px 16px", borderRadius: "12px",
+          border: "1px solid " + __tokens.border, background: __tokens.surface,
+        },
+      }, [
+        __h("div", { style: { fontSize: "11px", color: __tokens.mutedText, fontWeight: 400 } }, label),
+        __h("div", {
+          style: {
+            marginTop: "6px", fontSize: "22px", fontWeight: 600, lineHeight: 1.15,
+            color: tone || __tokens.text, fontVariantNumeric: "tabular-nums",
+            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+          },
+        }, value),
+        sub ? __h("div", { style: { marginTop: "3px", fontSize: "11px", color: __tokens.mutedText } }, sub) : null,
+      ]);
+
+      return () => {
+        const close = () => props.context.close();
+        const snap = snapshot.value;
+        const downloaders = (snap && snap.downloaders) || [];
+        const errs = (snap && snap.errors) || [];
+
+        const header = __h("header", {
+          style: {
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+            gap: "12px", minHeight: "64px", padding: "16px 20px",
+            borderBottom: "1px solid " + __tokens.border, boxSizing: "border-box",
+          },
+        }, [
+          __h("div", { style: { minWidth: 0 } }, [
+            __h("h2", { style: { margin: 0, fontSize: "16px", fontWeight: 600, lineHeight: 1.2, color: __tokens.text } },
+              "保种管家 · 运行概览"),
+            __h("div", { style: { marginTop: "4px", fontSize: "12px", color: __tokens.mutedText } },
+              error.value ? ("加载失败：" + error.value) : (snap ? "下载器 " + downloaders.length + " 个 · 实时读取" : "加载中…")),
+          ]),
+          __h("div", { style: { display: "flex", alignItems: "center", gap: "4px", flex: "0 0 auto" } }, [
+            __h(__ui.Button, { icon: "mdi-refresh", variant: "text", size: "small", loading: loading.value, "aria-label": "刷新", onClick: () => refresh() }),
+            __h(__ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
+          ]),
+        ]);
+
+        // 顶部汇总卡片
+        const totalTorrents = downloaders.reduce((a, d) => a + (Number(d.torrent_count) || 0), 0);
+        const totalSeeding = downloaders.reduce((a, d) => a + (Number(d.seeding_count) || 0), 0);
+        const totalSize = downloaders.reduce((a, d) => a + (Number(d.total_size_gb) || 0), 0);
+        const lowCount = downloaders.filter((d) => d.low_space).length;
+
+        const summary = __h("div", {
+          style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "12px" },
+        }, [
+          metricCard("做种任务", String(totalTorrents)),
+          metricCard("做种中", String(totalSeeding)),
+          metricCard("总体积", totalSize.toFixed(2) + " GB"),
+          metricCard("低水位下载器", String(lowCount), null, lowCount > 0 ? __tokens.error : __tokens.text),
+        ]);
+
+        // 下载器卡片列表
+        const dlCards = downloaders.length
+          ? downloaders.map((item) => __h("article", {
+              key: item.name,
+              style: {
+                display: "flex", flexDirection: "column", gap: "10px", padding: "13px 14px",
+                borderRadius: "12px", border: "1px solid " + __tokens.border, background: __tokens.surface,
+              },
+            }, [
+              __h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" } }, [
+                __h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 } }, [
+                  __h("span", { style: { fontSize: "14px", fontWeight: 600, color: __tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.name),
+                  __h(__ui.Chip, { size: "small", variant: "tonal", color: item.type === "qbittorrent" ? "primary" : "warning" },
+                    { default: () => (item.type === "qbittorrent" ? "qB" : "TR") }),
+                ]),
+                __h(__ui.Chip, { size: "small", variant: "tonal", color: item.low_space ? "error" : "success" },
+                  { default: () => (item.low_space ? "低水位" : "空间正常") }),
+              ]),
+              __h("div", { style: { display: "flex", flexWrap: "wrap", gap: "14px", fontSize: "12px", color: __tokens.mutedText } }, [
+                __h("span", null, "任务 " + __h("b", { style: { color: __tokens.text } }, String(item.torrent_count))),
+                __h("span", null, "做种 " + __h("b", { style: { color: __tokens.text } }, String(item.seeding_count))),
+                __h("span", null, "体积 " + __h("b", { style: { color: __tokens.text } }, (Number(item.total_size_gb) || 0).toFixed(2) + " GB")),
+                __h("span", null, "剩余 " + __h("b", { style: { color: item.low_space ? __tokens.error : __tokens.text } },
+                  (item.free_space_gb == null ? "不可用" : item.free_space_gb + " GB"))),
+                __h("span", null, "↓ " + __fmtSpeed(item.download_speed) + " ↑ " + __fmtSpeed(item.upload_speed)),
+              ]),
+            ]))
+          : __h("div", { style: { padding: "28px 0", textAlign: "center", fontSize: "13px", color: __tokens.mutedText } },
+              "未发现可用下载器（请先在系统设置中启用 qBittorrent / Transmission 实例）");
+
+        // 清理历史
+        const histBlock = __h("div", { style: { display: "grid", gap: "8px" } }, [
+          __h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" } }, [
+            __h("h3", { style: { margin: 0, fontSize: "14px", fontWeight: 600, color: __tokens.text } }, "最近清理历史"),
+            __h("span", { style: { fontSize: "12px", color: __tokens.mutedText } }, "共 " + history.value.length + " 条"),
+          ]),
+          history.value.length
+            ? history.value.map((item, index) => __h("div", {
+                key: String(index),
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: "12px", padding: "10px 12px", borderRadius: "10px",
+                  border: "1px solid " + __tokens.border, background: __tokens.surface,
+                },
+              }, [
+                __h("div", { style: { minWidth: 0, display: "grid", gap: "2px" } }, [
+                  __h("div", { style: { fontSize: "13px", color: __tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                    String(item.name || "未知种子")),
+                  __h("div", { style: { fontSize: "11px", color: __tokens.mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                    __fmtTime(item.time) + " · " + String(item.downloader || "-") + " · " +
+                    (Number(item.size_gb) || 0).toFixed(2) + " GB · " + String(item.rule_name || "-")),
+                ]),
+                __h(__ui.Chip, { size: "small", variant: "tonal", color: item.status === "success" ? "success" : "error" },
+                  { default: () => (item.status === "success" ? "成功" : "失败") }),
+              ]))
+            : __h("div", { style: { padding: "22px 0", textAlign: "center", fontSize: "13px", color: __tokens.mutedText } }, "暂无清理历史记录"),
+        ]);
+
+        // 错误提示
+        const errBlock = errs.length
+          ? __h("div", { style: { display: "grid", gap: "6px" } }, errs.map((e) =>
+              __h(__ui.Alert, { key: e, type: "error", variant: "tonal", density: "compact", style: { margin: 0 } },
+                { default: () => String(e) })))
+          : null;
+
+        return __h(__ui.Dialog, {
+          "model-value": true,
+          "max-width": 960,
+          width: "calc(100vw - 32px)",
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => __h(__ui.Card, {
+            style: {
+              display: "flex", flexDirection: "column", maxHeight: "84dvh", overflow: "hidden",
+              border: "1px solid " + __tokens.border, borderRadius: "16px",
+              background: __tokens.surface, color: __tokens.text, padding: 0,
+            },
+          }, {
+            default: () => [
+              header,
+              __h("main", {
+                style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "20px", display: "grid", gap: "16px", alignContent: "start" },
+              }, [
+                errBlock,
+                summary,
+                dlCards,
+                histBlock,
+              ]),
+            ],
+          }),
+        });
+      };
+    },
+  });
+
   __ensureStyle();
 
   sdk.registerPage({
@@ -3191,5 +3424,13 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
     section: "tools",
     order: __CC_META.order,
     component: __HostPage,
+  });
+
+  sdk.registerContribution({
+    pluginId: __CC_PLUGIN_ID,
+    slot: "plugin.statistics",
+    key: "seedcleaner-overview",
+    order: __CC_META.order,
+    component: __StatisticsPanel,
   });
 }

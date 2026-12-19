@@ -11,7 +11,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | savept | Vue-PT监护室 | 1.0.3 |
 | fengchaosignin | 蜂巢论坛签到 | 1.0.4 |
 | ptdepilermp | PT 站点保号状态 | 1.0.3 |
-| seedcleaner | 保种删种管家 | 1.0.8 |
+| seedcleaner | 保种删种管家 | 1.0.9 |
 | subscribereminder | 订阅提醒 | 1.0.3 |
 | sitedailystatistic | 站点每日数据统计 | 1.0.3 |
 | downloadsitetag | 下载任务分类与标签 | 1.0.3 |
