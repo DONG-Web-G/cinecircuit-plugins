@@ -256,31 +256,51 @@ export function install(sdk) {
     },
   });
 
-  // 数据统计弹窗：与 PT 站点保号状态一致，自己用 VDialog 承载大弹窗（不再由宿主套小 dialog）。
+  // 数据统计弹窗：与「Vue-PT监护室」一致，组件自行绘制大尺寸弹窗（最大宽度 1440、高度 88dvh、带标题与描述），
+  // 内部铺满魔流工作台。
   const MfStatistics = defineComponent({
     name: "MagicFlowStatistics",
     props: { context: { type: Object, required: false } },
     setup(props) {
-      const RC = (name) => resolveComponent(name);
+      const ui = (sdk.ui && sdk.ui.components) || {};
+      const tokens = (sdk.ui && sdk.ui.tokens) || {};
+      const DialogCmp = ui.Dialog || resolveComponent("VDialog");
+      const CardCmp = ui.Card || resolveComponent("VCard");
+      const BtnCmp = ui.Button || resolveComponent("VBtn");
+      const border = tokens.border || "rgba(128,128,128,0.28)";
       const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => h(RC("VDialog"), {
+      return () => h(DialogCmp, {
         "model-value": true,
-        "max-width": 1280,
+        "max-width": 1440,
         width: "calc(100vw - 32px)",
-        scrollable: true,
         "onUpdate:modelValue": (open) => { if (!open) close(); },
       }, {
-        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+        default: () => [h(CardCmp, {
+          style: {
+            display: "flex", flexDirection: "column", height: "88dvh", maxHeight: "88dvh", overflow: "hidden",
+            border: "1px solid " + border, borderRadius: "16px",
+            background: tokens.surface || "transparent", color: tokens.text || "inherit", padding: 0,
+          },
+        }, {
           default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto", padding: "12px 16px" } }, [
-              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "魔流 · 数据统计"),
-              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+            h("header", {
+              style: {
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+                gap: "12px", minHeight: "56px", padding: "12px 20px",
+                borderBottom: "1px solid " + border, boxSizing: "border-box", flex: "0 0 auto",
+              },
+            }, [
+              h("div", { style: { minWidth: 0 } }, [
+                h("h2", { style: { margin: 0, fontSize: "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text || "inherit" } }, "魔流"),
+                h("div", { style: { marginTop: "3px", fontSize: "12px", color: tokens.mutedText || "inherit", opacity: 0.82 } }, "PT 自动选种与做种管理：魔力养护 + 刷流双模式"),
+              ]),
+              h(BtnCmp, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
             ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, height: "calc(88dvh - 56px)", overflow: "hidden", display: "flex", flexDirection: "column", padding: "4px 8px 8px" } }, {
-              default: () => [h(MfFrame, { mode: "page", height: "100%" })],
-            }),
+            h("div", {
+              style: { flex: "1 1 auto", height: "calc(88dvh - 60px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: "16px 20px 20px" },
+            }, [h(MfFrame, { mode: "page", height: "100%" })]),
           ],
-        }),
+        })],
       });
     },
   });

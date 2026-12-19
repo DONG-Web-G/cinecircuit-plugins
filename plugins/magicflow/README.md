@@ -1,7 +1,7 @@
 # 魔流（MagicFlow）· CineCircuit 完整移植版
 
 > 完整移植自 `GuanAllen/MoviePilot-Plugins` 的魔流插件（v19.17.69，1:1 功能移植）。
-> 当前版本：**1.0.7**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
+> 当前版本：**1.0.8**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
 
 ## CineCircuit 使用说明（先读这段）
 
