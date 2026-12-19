@@ -1112,16 +1112,22 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.0.6",
+        "version": "2.1.0",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-cellphone-message",
         "api_version": 1,
         "entrypoint": "plugin:MeowNotifyPlugin",
-        "permissions": [],
+        "permissions": [
+          "notification:receive"
+        ],
         "capabilities": [
           "event_consumer",
           "statistics_page"
         ],
+        "notification_channel": {
+          "label": "MeoW 消息通知（自用）",
+          "icon": "mdi-cellphone-message"
+        },
         "events": [
           "organizer.completed",
           "sync.completed",
@@ -1384,8 +1390,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/meow-notify-2.0.6-c5af171917022272.zip",
-      "sha256": "c5af171917022272563c95213e160eda8b14c916b274b1e4df041686e956efe1"
+      "package_url": "packages/meow-notify-2.1.0-be83c4832702b186.zip",
+      "sha256": "be83c4832702b186e5f7a50c5e5d602571ef92f2b3a813bb4f8f13e4d1ccb31d"
     }
   ]
 }

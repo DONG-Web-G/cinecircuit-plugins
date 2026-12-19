@@ -521,6 +521,31 @@ def _notice_for_event(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# CineCircuit native notification-channel path
+# ---------------------------------------------------------------------------
+# 宿主的 plugin_event 只覆盖 organizer/sync/subscription/scrape/storage 等完成类事件，
+# 而「开始下载」「资源转存」「系统」「插件」等通知只有系统通知广播、没有 plugin_event。
+# 注册为宿主通知渠道后，这些通知才能真实到达插件；上面的事件路径继续负责它已有的类型，
+# 这里按通知类型去重，避免同一条通知被推两次。
+_CHANNEL_TYPE_TO_MEOW: dict[str, str] = {
+    "download": "Download",
+    "transfer": "Download",
+    "organize": "Organize",
+    "sync": "Download",
+    "subscribe": "Subscribe",
+    "scrape": "Scrape",
+    "plugin": "Plugin",
+    "system": "Other",
+    "site": "SiteMessage",
+    "media_server": "MediaServer",
+    "manual": "Manual",
+    "agent": "Agent",
+}
+# 这些类型由 on_event（event_consumer）处理，渠道侧跳过以免重复推送。
+_CHANNEL_SKIP_TYPES = frozenset({"organize", "sync", "subscribe", "scrape"})
+
+
+# ---------------------------------------------------------------------------
 # Page snapshot for the CineCircuit frontend extension
 # ---------------------------------------------------------------------------
 def _page_snapshot(core: MeoWMsgSelf) -> dict[str, Any]:
@@ -676,6 +701,42 @@ class MeowNotifyPlugin(PluginBase):
         except Exception:
             pass
         return summary
+
+    async def deliver_notification(
+        self, message: Any, context: PluginContext
+    ) -> None:
+        """接收宿主 broadcast 的系统通知（含下载/转存/系统/插件等无 plugin_event 的类型）。
+
+        宿主把每条 broadcast 投递给已启用的通知渠道；本插件注册为
+        ``notification_channel`` 后在这里收到全部通知类型。on_event 已覆盖的
+        类型直接跳过，避免同一条通知走两条路径重复推送。
+        """
+        notification_type = str(message.get("notification_type") or "").strip().lower()
+        if notification_type in _CHANNEL_SKIP_TYPES:
+            return
+        config = dict(getattr(context, "config", None) or {})
+        if not bool(config.get("enabled", False)):
+            return
+        core = await asyncio.to_thread(_bind, context)
+        if not core.get_state():
+            raise RuntimeError("MeoW 未就绪，请检查插件启用状态、服务器地址和昵称")
+        image = str(message.get("image_url") or "").strip()
+        data: dict[str, Any] = {
+            "title": str(message.get("title") or "")[:256],
+            "text": str(message.get("text") or "")[:8000],
+            "rich_message": "",
+            "rich_message_format": "html",
+            "poster": image,
+            "image": image,
+            "link": str(message.get("detail_url") or "").strip(),
+            "type": _CHANNEL_TYPE_TO_MEOW.get(notification_type, "Other"),
+        }
+        event = compat.Event(compat.EventType.NoticeMessage, data)
+        result = await asyncio.to_thread(core.send, event)
+        if not getattr(result, "success", False):
+            raise RuntimeError(
+                str(getattr(result, "message", "") or "") or "MeoW 发送失败"
+            )
 
     async def handle_api(self, request: Any, context: PluginContext) -> dict[str, Any]:
         action = str(getattr(request, "action", "") or "").strip().lower()
