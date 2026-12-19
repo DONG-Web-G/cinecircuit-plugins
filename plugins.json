@@ -88,8 +88,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.3-89aa1b06aae26e88.zip",
-      "sha256": "89aa1b06aae26e88a453b0a1552b9a964164fa059995fabc06e3fc3400417bac"
+      "package_url": "packages/qb-upload-cleanup-1.0.3-6c74c41f4a6167c6.zip",
+      "sha256": "6c74c41f4a6167c65c4d85cf76a2344250451c7e138484ed3bf283f1b3dc833f"
     },
     {
       "manifest": {
@@ -199,8 +199,8 @@
           "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/savept-1.0.3-f426d63788f8d2e1.zip",
-      "sha256": "f426d63788f8d2e19119a0398dbbf345df415fbe29fab128688135aee36cc651"
+      "package_url": "packages/savept-1.0.3-cda1b1af0d510574.zip",
+      "sha256": "cda1b1af0d5105745449091e7d40f88585221d47faffd6668057fcc630e514ad"
     },
     {
       "manifest": {
@@ -500,8 +500,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.4-d98cccdeb0673491.zip",
-      "sha256": "d98cccdeb0673491d2387db0000865f59de2d0f3e27c82a0a0777c2babeae34f"
+      "package_url": "packages/fengchaosignin-1.0.4-e0e326808e064246.zip",
+      "sha256": "e0e326808e064246d0af7511eafd37efdf0658b09abd67dc5a176b21798f51fc"
     },
     {
       "manifest": {
@@ -587,8 +587,8 @@
           "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/ptdepilermp-1.0.3-84dfde5813f132b9.zip",
-      "sha256": "84dfde5813f132b9f2f4f56d25be53e54ae5c203ab434485983cbefaadd209ba"
+      "package_url": "packages/ptdepilermp-1.0.3-d5d96bbdac0fd7e1.zip",
+      "sha256": "d5d96bbdac0fd7e184e03ab9c34c79765070c286f3e40546c346e605dc5c578f"
     },
     {
       "manifest": {
@@ -742,8 +742,8 @@
           "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/seedcleaner-1.0.8-c7acebc906f041ee.zip",
-      "sha256": "c7acebc906f041eefb39ae99308ff3b25c4fe138a988d0b40f1bb2a2e54d0c38"
+      "package_url": "packages/seedcleaner-1.0.8-ba6acc902aca1f7f.zip",
+      "sha256": "ba6acc902aca1f7f068f443059e57ed042f698b896b4399726b4cd29f02087d8"
     },
     {
       "manifest": {
@@ -862,8 +862,8 @@
           "order": 40
         }
       },
-      "package_url": "packages/subscribereminder-1.0.3-745e12dbf3a741e1.zip",
-      "sha256": "745e12dbf3a741e1f899a47a969811801dd2a1179083f7114b12ca1ae48b89c3"
+      "package_url": "packages/subscribereminder-1.0.3-fd47da80872083cb.zip",
+      "sha256": "fd47da80872083cbfc9daa4b5d60b837a3e6e5af931013e9a08be28cfac88870"
     },
     {
       "manifest": {
@@ -985,8 +985,8 @@
           "visibility_config_key": "show_in_nav"
         }
       },
-      "package_url": "packages/sitedailystatistic-1.0.3-03708213a275c190.zip",
-      "sha256": "03708213a275c1902aa05723b446495fb1d45ef90f0ac306d327f4c4e5324029"
+      "package_url": "packages/sitedailystatistic-1.0.3-506e1a29610444e2.zip",
+      "sha256": "506e1a29610444e2d314ccfa68acdde23f692693639397b70a048b38989b161f"
     },
     {
       "manifest": {
@@ -1155,8 +1155,8 @@
           "order": 42
         }
       },
-      "package_url": "packages/downloadsitetag-1.0.3-04c18429ddf543ab.zip",
-      "sha256": "04c18429ddf543ab719938ce4f861724e1e3a9f46706f281732786035bf7ee81"
+      "package_url": "packages/downloadsitetag-1.0.3-e2f88831afecb905.zip",
+      "sha256": "e2f88831afecb9050cdbda89631afb8ef64bdfdb4336ba5d309c8e0442d9a430"
     },
     {
       "manifest": {
@@ -1434,8 +1434,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/meow-notify-2.0.4-e7961157e3cabc83.zip",
-      "sha256": "e7961157e3cabc835809badf353a6e1fcd812ab4e257503a1745a6f01c1ad29f"
+      "package_url": "packages/meow-notify-2.0.4-86618b97e0837cf1.zip",
+      "sha256": "86618b97e0837cf1bbd40216533a4a5008678d8e16950f0d41bdd222853caf71"
     }
   ]
 }
