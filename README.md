@@ -11,7 +11,6 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | fengchaosignin | 蜂巢签到 | 1.0.3 |
 | ptdepilermp | PT 监护室 | 1.0.3 |
 | seedcleaner | 保种管家 | 1.0.8 |
-| embyusermanager | Emby 用户管理 | 1.0.3 |
 | subscribereminder | 订阅提醒 | 1.0.3 |
 | sitedailystatistic | 站点每日数据统计 | 1.0.3 |
 | downloadsitetag | 下载任务分类与标签 | 1.0.3 |
