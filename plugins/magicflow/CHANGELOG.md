@@ -1,5 +1,9 @@
 # 更新日志
 
+## [1.1.5] - 2026-12-20
+
+- 修复兼容响应对象转换时带 `content-encoding: zstd/gzip` 头导致 httpx 二次解压失败、退化为普通 httpx.Response（仍缺 `.ok`）的问题：转换时移除 content-encoding/content-length/transfer-encoding 头
+
 ## [1.1.4] - 2026-12-20
 
 - 修复 httpx.Response 本身没有 `.ok` 属性导致 MP 原版代码（站庆看板等）报 `'Response' object has no attribute 'ok'` 的问题：新增兼容响应类（补 `.ok` / `iter_content`），所有请求（httpx / curl_cffi）统一返回该类型

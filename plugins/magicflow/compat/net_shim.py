@@ -127,7 +127,15 @@ def _ensure_compat_response(resp: Any, method: str = "GET", url: str = "") -> An
     try:
         if isinstance(resp, CompatResponse):
             return resp
-        headers = list(resp.headers.items()) if getattr(resp, "headers", None) is not None else None
+        headers = None
+        raw_headers = getattr(resp, "headers", None)
+        if raw_headers is not None:
+            headers = []
+            for key, value in raw_headers.items():
+                # content 已经是解码后的字节；保留 content-encoding 会让 httpx 再次解压而报错
+                if str(key).lower() in ("content-encoding", "content-length", "transfer-encoding"):
+                    continue
+                headers.append((key, value))
         out = CompatResponse(
             int(getattr(resp, "status_code", 0) or 0),
             headers=headers,
