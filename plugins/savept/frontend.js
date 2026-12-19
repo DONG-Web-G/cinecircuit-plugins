@@ -1044,7 +1044,7 @@ export function install(sdk) {
               h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
             ]),
             h("div", {
-              style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", padding: "16px 20px 20px" },
+              style: { flex: "1 1 auto", height: "calc(88dvh - 60px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: "16px 20px 20px" },
             }, [h(SaveptPage, { context: props.context, scrollBody: true })]),
           ],
         })],

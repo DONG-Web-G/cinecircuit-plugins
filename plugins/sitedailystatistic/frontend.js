@@ -270,21 +270,43 @@ export function install(sdk) {
     },
   });
 
-  const SdPanel = defineComponent({
-    name: "SdStatisticsPanel",
+  // 数据统计弹窗：点插件卡片「查看数据统计」时展示完整页面（原插件页面内容）。
+  // 宿主用 plugin.statistics slot 提供 context.close()，这里用 VDialog 承载。
+  const SdStatistics = defineComponent({
+    name: "SdStatistics",
     props: { context: { type: Object, required: false } },
-    setup() {
-      return () => h("div", { style: { padding: "4px 2px" } }, [h(SdView, {})]);
+    setup(props) {
+      const RC = (name) => resolveComponent(name);
+      const close = () => {
+        if (props.context && typeof props.context.close === "function") props.context.close();
+      };
+      return () => h(RC("VDialog"), {
+        "model-value": true,
+        "max-width": 1280,
+        width: "calc(100vw - 32px)",
+        scrollable: true,
+        "onUpdate:modelValue": (open) => { if (!open) close(); },
+      }, {
+        default: () => h(RC("VCard"), { style: { maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
+          default: () => [
+            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
+              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "站点每日数据统计"),
+              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+            ]),
+            h(RC("VCardText"), { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", paddingTop: "4px" } }, {
+              default: () => [h(SdView, {})],
+            }),
+          ],
+        }),
+      });
     },
   });
 
-  sdk.registerPage({
+  sdk.registerContribution({
     pluginId: PLUGIN_ID,
-    route: "plugin-" + PLUGIN_ID,
-    title: "站点每日数据统计",
-    icon: "mdi-chart-donut",
-    section: "tools",
+    slot: "plugin.statistics",
+    key: "sitedailystatistic-statistics",
     order: 41,
-    component: SdView,
+    component: SdStatistics,
   });
 }
