@@ -2,9 +2,25 @@
 // Port of xiangt920/MoviePilot-Plugins sitedailystatistic v4.0 page:
 // summary cards, today's upload/download share charts and site data table.
 export function install(sdk) {
-  const { defineComponent, h, ref, computed, onMounted, resolveComponent } = sdk.vue;
+  const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent } = sdk.vue;
   const PLUGIN_ID = "sitedailystatistic";
   const BASE = "/plugins/" + PLUGIN_ID + "/api/";
+
+  function useMobile(breakpoint) {
+    const query = "(max-width: " + (breakpoint || 640) + "px)";
+    const mq = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const mobile = ref(mq ? mq.matches : false);
+    if (mq) {
+      const onChange = (ev) => { mobile.value = !!ev.matches; };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+      onUnmounted(() => {
+        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+        else if (mq.removeListener) mq.removeListener(onChange);
+      });
+    }
+    return mobile;
+  }
 
   const PALETTE = [
     "#42a5f5", "#66bb6a", "#ffa726", "#ab47bc", "#ef5350",
@@ -19,7 +35,9 @@ export function install(sdk) {
 .sd-topbar__icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:8px;border:1px solid rgba(var(--v-theme-primary),0.16);background:rgba(var(--v-theme-primary),0.1);color:rgb(var(--v-theme-primary))}
 .sd-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .sd-title-row h2{margin:0;font-size:18px;font-weight:700;line-height:1.25}
+.sd-subtitle{margin-top:2px;font-size:12px;color:rgba(var(--v-theme-on-surface),0.58)}
 .sd-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sd-actions{display:flex;gap:8px;align-items:center}
 .sd-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .sd-card .v-card-text{display:flex;align-items:center;padding:14px 16px}
 .sd-card__icon{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;margin-right:12px;flex-shrink:0;background:rgba(var(--v-theme-primary),0.1);color:rgb(var(--v-theme-primary))}
@@ -37,7 +55,7 @@ export function install(sdk) {
 .sd-legend__dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
 .sd-legend__name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(var(--v-theme-on-surface),0.8)}
 .sd-legend__val{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:600;color:rgba(var(--v-theme-on-surface),0.85)}
-.sd-table-card{overflow:hidden}
+.sd-table-card{overflow:hidden;-webkit-overflow-scrolling:touch}
 .sd-table-card table{width:100%;border-collapse:collapse;min-width:920px}
 .sd-table-card th{padding:10px 12px;font-size:12.5px;font-weight:600;text-align:left;white-space:nowrap;color:rgba(var(--v-theme-on-surface),0.72);border-bottom:1px solid rgba(var(--v-theme-on-surface),0.1);background:rgba(var(--v-theme-on-surface),0.02)}
 .sd-table-card td{padding:9px 12px;font-size:12.5px;white-space:nowrap;border-bottom:1px solid rgba(var(--v-theme-on-surface),0.07)}
@@ -62,8 +80,34 @@ export function install(sdk) {
 .sd-fill .sd-scroll::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.38);border-radius:6px;border:2px solid transparent;background-clip:padding-box}
 .sd-fill .sd-scroll::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.55);background-clip:padding-box}
 @media(max-width:900px){.sd-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-charts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.sd-cards{grid-template-columns:minmax(0,1fr)}}
-`;
+@media(max-width:640px){
+  .sd-root{gap:10px;padding:0}
+  .sd-topbar{gap:8px;align-items:flex-start}
+  .sd-topbar__icon,.sd-title-row h2,.sd-subtitle{display:none}
+  .sd-topbar__left{flex:1 1 100%;min-width:0}
+  .sd-title-row{gap:4px 6px}
+  .sd-topbar .v-chip{height:24px;font-size:11px;padding:0 8px}
+  .sd-actions{width:100%;justify-content:flex-end}
+  .sd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .sd-card .v-card-text{padding:10px 10px}
+  .sd-card__icon{width:32px;height:32px;margin-right:8px}
+  .sd-card__caption{font-size:11px}
+  .sd-card__value{font-size:16px}
+  .sd-charts{gap:8px}
+  .sd-chart-title{padding:10px 12px 0;font-size:13px;line-height:1.35}
+  .sd-chart-body{padding:10px 12px 12px}
+  .sd-chart-flex{gap:12px;justify-content:center}
+  .sd-donut{width:128px;height:128px}
+  .sd-donut__hole{inset:24px;font-size:11px}
+  .sd-legend{flex:1 1 120px;max-height:150px;gap:4px}
+  .sd-legend__row{font-size:11.5px}
+  .sd-table-card table{min-width:780px}
+  .sd-table-card th,.sd-table-card td{padding:8px 10px;font-size:12px}
+  .sd-table-card th:first-child,.sd-table-card td:first-child{position:sticky;left:0;z-index:1;background:rgb(var(--v-theme-surface))}
+  .sd-meta{text-align:left}
+  .sd-empty{padding:26px 14px}
+}
+`;;
 
   function ensureStyle() {
     if (typeof document === "undefined") return;
@@ -79,6 +123,7 @@ export function install(sdk) {
     props: { scrollBody: { type: Boolean, default: false } },
     setup(props) {
       ensureStyle();
+      const mobile = useMobile(640);
       const RC = (name) => resolveComponent(name);
       const loading = ref(true);
       const refreshing = ref(false);
@@ -136,13 +181,13 @@ export function install(sdk) {
         ];
         return h("div", { class: "sd-topbar" }, [
           h("div", { class: "sd-topbar__left" }, [
-            h("div", { class: "sd-topbar__icon" }, [h(RC("VIcon"), { icon: "mdi-chart-donut", size: "20" })]),
+            h("div", { class: "sd-topbar__icon" }, [h(RC("VIcon"), { icon: "mdi-chart-box-outline", size: "20" })]),
             h("div", null, [
               h("div", { class: "sd-title-row" }, [h("h2", null, "站点每日数据统计")].concat(tags)),
-              h("div", { style: { marginTop: "2px", fontSize: "12px", color: "rgba(var(--v-theme-on-surface), 0.58)" } }, "站点统计数据图表及当天累计站点数据通知"),
+              h("div", { class: "sd-subtitle" }, "站点统计数据图表及当天累计站点数据通知"),
             ]),
           ]),
-          h("div", { style: { display: "flex", gap: "8px", alignItems: "center" } }, [
+          h("div", { class: "sd-actions" }, [
             h(RC("VBtn"), {
               size: "small", variant: "tonal", color: "primary", rounded: "lg", prependIcon: "mdi-refresh",
               loading: refreshing.value, disabled: refreshing.value, onClick: refresh,
@@ -154,9 +199,9 @@ export function install(sdk) {
       function renderCards() {
         const total = (data.value && data.value.total) || {};
         const items = [
-          { icon: "mdi-upload-outline", label: "总上传量", value: total.upload || "0 B" },
+          { icon: "mdi-upload", label: "总上传量", value: total.upload || "0 B" },
           { icon: "mdi-download-outline", label: "总下载量", value: total.download || "0 B" },
-          { icon: "mdi-sprout-outline", label: "总做种数", value: total.seeding || "0" },
+          { icon: "mdi-seed-outline", label: "总做种数", value: total.seeding || "0" },
           { icon: "mdi-database-outline", label: "总做种体积", value: total.seeding_size || "0 B" },
         ];
         return h("div", { class: "sd-cards" }, items.map((item) => h(RC("VCard"), {
@@ -222,7 +267,7 @@ export function install(sdk) {
         const up = (data.value && data.value.today_upload) || { total_gb: 0, items: [] };
         const down = (data.value && data.value.today_download) || { total_gb: 0, items: [] };
         return h("div", { class: "sd-charts" }, [
-          chartCard("今日上传", up.items, up.total_gb, today, "upload", "mdi-upload-outline"),
+          chartCard("今日上传", up.items, up.total_gb, today, "upload", "mdi-upload"),
           chartCard("今日下载", down.items, down.total_gb, today, "download", "mdi-download-outline"),
         ]);
       }
@@ -231,7 +276,7 @@ export function install(sdk) {
         const rows = (data.value && data.value.sites) || [];
         const headers = ["站点", "用户名", "用户等级", "上传量", "下载量", "分享率", "魔力值", "做种数", "做种体积"];
         const cardStyle = props.scrollBody ? { padding: 0 } : { padding: 0, overflowX: "auto" };
-        return h(RC("VCard"), { variant: "outlined", rounded: "lg", class: "sd-table-card", style: cardStyle }, {
+        return h(RC("VCard"), { variant: "outlined", rounded: "lg", class: "sd-table-card" + (props.scrollBody ? "" : " sd-table-scroll"), style: cardStyle }, {
           default: () => [
             h(RC("VTable"), { hover: true, density: "compact" }, {
               default: () => [
@@ -263,14 +308,14 @@ export function install(sdk) {
         }
         if (loading.value && !d) {
           head.push(h("div", { class: "sd-empty" }, [
-            h(RC("VIcon"), { icon: "mdi-chart-donut", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
+            h(RC("VIcon"), { icon: "mdi-chart-box-outline", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
             h("div", { class: "text-body-2 text-medium-emphasis" }, "正在加载站点每日数据统计…"),
           ]));
           return h("div", { class: "sd-root" }, head);
         }
         if (!d || !d.has_data) {
           head.push(h("div", { class: "sd-empty" }, [
-            h(RC("VIcon"), { icon: "mdi-chart-donut-variant", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
+            h(RC("VIcon"), { icon: "mdi-chart-box-outline", size: "34", style: { opacity: 0.4, marginBottom: "6px" } }),
             h("div", { class: "text-subtitle-1 font-weight-bold" }, "暂无数据"),
             h("div", { class: "text-body-2 text-medium-emphasis mt-1 mb-3" }, "启用插件后将按 Cron 自动实时采集各站点数据并保存当天快照，也可点击「刷新数据」立即实时采集。"),
             h(RC("VBtn"), { size: "small", variant: "tonal", color: "primary", rounded: "lg", prependIcon: "mdi-refresh", loading: refreshing.value, onClick: refresh }, { default: () => ["刷新数据"] }),
@@ -300,28 +345,56 @@ export function install(sdk) {
     props: { context: { type: Object, required: false } },
     setup(props) {
       const RC = (name) => resolveComponent(name);
+      const mobile = useMobile(640);
       const close = () => {
         if (props.context && typeof props.context.close === "function") props.context.close();
       };
-      return () => h(RC("VDialog"), {
-        "model-value": true,
-        "max-width": 1280,
-        width: "calc(100vw - 32px)",
-        scrollable: true,
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
-          default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
-              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "站点每日数据统计"),
-              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
-            ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", height: "calc(88dvh - 56px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: "4px" } }, {
-              default: () => [h(SdView, { scrollBody: true })],
-            }),
-          ],
-        }),
-      });
+      return () => {
+        const isMobile = mobile.value;
+        return h(RC("VDialog"), {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1280,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          scrollable: true,
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => h(RC("VCard"), {
+            style: {
+              height: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: isMobile ? "14px" : undefined,
+            },
+          }, {
+            default: () => [
+              h(RC("VCardTitle"), {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto",
+                  padding: isMobile ? "8px 12px 2px" : undefined,
+                },
+              }, [
+                h("span", { style: { fontSize: isMobile ? "15px" : "16px", fontWeight: 600 } }, "站点每日数据统计"),
+                h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+              ]),
+              h(RC("VCardText"), {
+                style: {
+                  flex: "1 1 auto",
+                  height: isMobile ? "calc(100dvh - 64px)" : "calc(88dvh - 56px)",
+                  minHeight: 0,
+                  overflow: isMobile ? "auto" : "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  padding: isMobile ? "2px 10px 10px" : undefined,
+                  paddingTop: isMobile ? "2px" : "4px",
+                },
+              }, {
+                default: () => [h(SdView, { scrollBody: !isMobile })],
+              }),
+            ],
+          }),
+        });
+      };
     },
   });
 

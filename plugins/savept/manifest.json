@@ -1,7 +1,7 @@
 {
   "id": "savept",
   "name": "Vue-PT监护室",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
   "icon": "mdi-heart-pulse",
   "api_version": 1,
@@ -29,7 +29,7 @@
         "input_type": "switch",
         "label": "启用插件",
         "default": true,
-        "icon": "mdi-power-plug"
+        "icon": "mdi-power"
       },
       {
         "key": "source_url",
@@ -48,7 +48,7 @@
           "minimum": 5,
           "maximum": 120
         },
-        "icon": "mdi-timer-outline"
+        "icon": "mdi-clock-outline"
       },
       {
         "key": "cron",
@@ -64,7 +64,7 @@
         "input_type": "switch",
         "label": "默认仅看内站",
         "default": false,
-        "icon": "mdi-home-city-outline"
+        "icon": "mdi-home"
       },
       {
         "key": "notification_enabled",
@@ -78,14 +78,14 @@
         "input_type": "switch",
         "label": "使用代理",
         "default": false,
-        "icon": "mdi-proxy"
+        "icon": "mdi-server-network"
       },
       {
         "key": "use_browser_emulation",
         "input_type": "switch",
         "label": "启用浏览器仿真",
         "default": false,
-        "icon": "mdi-monitor-eye"
+        "icon": "mdi-eye-outline"
       }
     ]
   }

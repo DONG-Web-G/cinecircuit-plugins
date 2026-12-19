@@ -1,7 +1,7 @@
 {
   "id": "ptdepilermp",
   "name": "PT 站点保号状态",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
   "icon": "mdi-shield-check-outline",
   "api_version": 1,
@@ -52,7 +52,7 @@
         "description": "从站点管理中选择当前拥有黄星或捐赠者身份的站点；黄星失效后请及时取消。",
         "default": [],
         "span": true,
-        "icon": "mdi-star-outline",
+        "icon": "mdi-star",
         "section": "recalc"
       }
     ],
@@ -60,7 +60,7 @@
       {
         "key": "recalc",
         "title": "保号重算",
-        "icon": "mdi-shield-refresh-outline",
+        "icon": "mdi-shield-check-outline",
         "description": "首次打开（还没有快照）会实时采集一次各站点账号数据并保存快照；之后打开页面只展示上次快照，不访问站点。手动「重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并更新快照；Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
       }
     ]

@@ -21,7 +21,7 @@ const __CC_ROUTES = {
   "run": "run",
   "regex/test": "regex_test"
 };
-const __CC_DIST_CSS = "\n.v-row{display:flex;flex-wrap:wrap;flex:1 1 auto;margin:-12px;}\n.v-row+.v-row{margin-top:12px;}\n.v-row.v-row--dense{margin:-4px;}\n.v-row.v-row--dense .v-col{padding:4px;}\n.v-row--no-gutters{margin:0;}\n.v-row--no-gutters>.v-col{padding:0;}\n.v-col{flex-basis:0;flex-grow:1;max-width:100%;min-width:0;padding:12px;}\n.v-col-auto{flex:0 0 auto;width:auto;max-width:100%;}\n.v-col-1{flex:0 0 8.3333333333%;max-width:8.3333333333%;}\n.v-col-2{flex:0 0 16.6666666667%;max-width:16.6666666667%;}\n.v-col-3{flex:0 0 25%;max-width:25%;}\n.v-col-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-6{flex:0 0 50%;max-width:50%;}\n.v-col-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-9{flex:0 0 75%;max-width:75%;}\n.v-col-10{flex:0 0 83.3333333333%;max-width:83.3333333333%;}\n.v-col-11{flex:0 0 91.6666666667%;max-width:91.6666666667%;}\n.v-col-12{flex:0 0 100%;max-width:100%;}\n@media (min-width:600px){\n.v-col-sm{flex-basis:0;flex-grow:1;max-width:100%;}\n.v-col-sm-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-sm-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-sm-6{flex:0 0 50%;max-width:50%;}\n.v-col-sm-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-sm-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-sm-12{flex:0 0 100%;max-width:100%;}\n}\n@media (min-width:960px){\n.v-col-md-3{flex:0 0 25%;max-width:25%;}\n.v-col-md-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-md-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-md-6{flex:0 0 50%;max-width:50%;}\n.v-col-md-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-md-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-md-9{flex:0 0 75%;max-width:75%;}\n.v-col-md-12{flex:0 0 100%;max-width:100%;}\n}\n@media (min-width:1280px){\n.v-col-lg-3{flex:0 0 25%;max-width:25%;}\n.v-col-lg-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-lg-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-lg-6{flex:0 0 50%;max-width:50%;}\n.v-col-lg-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-lg-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-lg-12{flex:0 0 100%;max-width:100%;}\n}\n\n\n.seed-config[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  color: rgb(var(--v-theme-on-surface));\n  background-color: rgb(var(--v-theme-surface));\n}\n.seed-section-card[data-v-2e0e6ee8] {\n  padding: 14px 16px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);\n  border-radius: 12px;\n  background: rgba(var(--v-theme-on-surface), 0.02);\n}\n.seed-section-card__head[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 12px;\n  color: rgba(var(--v-theme-on-surface), 0.88);\n  font-size: 13px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\n.seed-toggle-grid[data-v-2e0e6ee8] {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n.seed-toggle-tile[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 11px 12px 12px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 10px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease, background-color 0.16s ease;\n}\n.seed-toggle-tile.is-active[data-v-2e0e6ee8] {\n  border-color: rgba(var(--v-theme-primary), 0.32);\n  background: rgba(var(--v-theme-primary), 0.04);\n}\n.seed-toggle-tile__top[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.seed-toggle-tile__top[data-v-2e0e6ee8] .v-switch {\n  flex: 0 0 auto;\n}\n.seed-toggle-tile__title[data-v-2e0e6ee8] {\n  font-size: 13px;\n  font-weight: 600;\n  line-height: 1.3;\n  color: rgb(var(--v-theme-on-surface));\n}\n.seed-toggle-tile__desc[data-v-2e0e6ee8] {\n  color: rgba(var(--v-theme-on-surface), 0.58);\n  font-size: 11.5px;\n  line-height: 1.45;\n}\n.seed-tag-chip[data-v-2e0e6ee8] {\n  font-weight: 500;\n}\n@media (max-width: 760px) {\n.seed-toggle-grid[data-v-2e0e6ee8] {\n    grid-template-columns: minmax(0, 1fr);\n}\n}\n.seed-config[data-v-2e0e6ee8] .v-field {\n  border-radius: 8px;\n}\n.seed-config__header[data-v-2e0e6ee8] {\n  position: sticky;\n  top: 0;\n  z-index: 3;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 50px;\n  height: 50px;\n  padding: 0 18px;\n  background-color: rgb(var(--v-theme-surface));\n  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-config__title[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 15px;\n  font-weight: 600;\n}\n.seed-config__body[data-v-2e0e6ee8] {\n  padding: 16px 18px;\n}\n.seed-panel-box[data-v-2e0e6ee8] {\n  padding: 14px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgba(var(--v-theme-on-surface), 0.02);\n  transition: border-color 0.16s ease;\n}\n.seed-panel-box[data-v-2e0e6ee8]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.seed-empty-rules[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 32px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n}\n.seed-rule-panel[data-v-2e0e6ee8] {\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;\n  border-radius: 12px !important;\n  box-shadow: none !important;\n  overflow: hidden;\n}\n.seed-rule-panel + .seed-rule-panel[data-v-2e0e6ee8] {\n  margin-top: 8px;\n}\n.seed-rule-panel[data-v-2e0e6ee8]::after {\n  display: none;\n}\n.seed-mini-chip[data-v-2e0e6ee8] {\n  padding: 1px 7px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-on-surface), 0.07);\n  color: rgba(var(--v-theme-on-surface), 0.72);\n  font-size: 11px;\n  font-weight: 600;\n}\n.seed-mini-chip.is-success[data-v-2e0e6ee8] {\n  background: rgba(var(--v-theme-success), 0.12);\n  color: rgb(var(--v-theme-success));\n}\n.seed-mini-chip.is-info[data-v-2e0e6ee8] {\n  background: rgba(var(--v-theme-info), 0.12);\n  color: rgb(var(--v-theme-info));\n}\n.seed-subhead[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  color: rgb(var(--v-theme-primary));\n  font-size: 13px;\n  font-weight: 600;\n}\n.seed-config__footer[data-v-2e0e6ee8] {\n  position: sticky;\n  bottom: 0;\n  z-index: 3;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 18px 12px;\n  background-color: rgb(var(--v-theme-surface));\n  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.disabled-section[data-v-2e0e6ee8] {\n  opacity: 0.52;\n  pointer-events: none;\n}\n.flex-1-1[data-v-2e0e6ee8] {\n  flex: 1 1 0;\n}\n@media (max-width: 600px) {\n.seed-config__body[data-v-2e0e6ee8] {\n    padding: 14px;\n}\n.seed-config__footer[data-v-2e0e6ee8] {\n    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));\n}\n}\n\n\n.dry-view[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.dry-view[data-v-8417be80] .v-field {\n  border-radius: 8px;\n}\n.dry-summary-bar[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 10px 14px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.dry-summary-bar[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.dry-summary-tags[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.dry-badge[data-v-8417be80] {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  padding: 3px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.04);\n  color: rgba(var(--v-theme-on-surface), 0.78);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dry-badge.is-primary[data-v-8417be80] {\n  border-color: rgba(var(--v-theme-primary), 0.2);\n  background: rgba(var(--v-theme-primary), 0.1);\n  color: rgb(var(--v-theme-primary));\n}\n.dry-badge.is-info[data-v-8417be80] {\n  border-color: rgba(var(--v-theme-info), 0.2);\n  background: rgba(var(--v-theme-info), 0.1);\n  color: rgb(var(--v-theme-info));\n}\n.dry-badge.is-muted[data-v-8417be80] {\n  border-color: transparent;\n  background: transparent;\n  color: rgba(var(--v-theme-on-surface), 0.54);\n}\n.dry-safe-hint[data-v-8417be80] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  color: rgb(var(--v-theme-success));\n  font-size: 12px;\n  font-weight: 500;\n}\n.dry-filter-row[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 10px;\n}\n.dry-search[data-v-8417be80] {\n  flex: 1 1 260px;\n  min-width: 200px;\n}\n.dry-select[data-v-8417be80] {\n  flex: 0 1 180px;\n  min-width: 150px;\n}\n.dry-filter-meta[data-v-8417be80] {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-left: auto;\n  color: rgba(var(--v-theme-on-surface), 0.68);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.dry-table-card[data-v-8417be80] {\n  overflow: hidden;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.dry-table-card[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n[data-v-8417be80] th.col-nowrap,[data-v-8417be80] td.col-nowrap {\n  white-space: nowrap;\n}\n[data-v-8417be80] td.col-num {\n  font-variant-numeric: tabular-nums;\n}\n@media (min-width: 1180px) {\n[data-v-8417be80] td.col-torrent {\n    width: 100%;\n    max-width: 0;\n}\n}\n@media (max-width: 1179px) {\n[data-v-8417be80] td.col-torrent,[data-v-8417be80] th.col-torrent-head {\n    width: auto;\n    min-width: 320px;\n    max-width: 540px;\n}\n}\n.torrent-cell[data-v-8417be80] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  width: 100%;\n}\n.torrent-name[data-v-8417be80] {\n  flex: 1 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 500;\n}\n.keep-chip[data-v-8417be80] {\n  flex-shrink: 0;\n  padding: 1px 6px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-info), 0.14);\n  color: rgb(var(--v-theme-info));\n  font-size: 10.5px;\n  font-weight: 600;\n}\n.ratio-pill[data-v-8417be80] {\n  display: inline-block;\n  padding: 1px 7px;\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.06);\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.nowrap-text[data-v-8417be80] {\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.nowrap-num[data-v-8417be80] {\n  white-space: nowrap;\n  font-size: 12.5px;\n  font-variant-numeric: tabular-nums;\n}\n.rule-name-text[data-v-8417be80] {\n  display: block;\n  max-width: 156px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.reason-text[data-v-8417be80] {\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n  max-width: 260px;\n  white-space: normal;\n  line-height: 1.4;\n  font-size: 12px;\n  color: rgba(var(--v-theme-on-surface), 0.68);\n}\n.dry-inline-empty[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 36px 20px;\n}\n.dry-empty-box[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 44px 20px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n  transition: border-color 0.16s ease;\n}\n.dry-empty-box[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.dry-empty-desc[data-v-8417be80] {\n  max-width: 560px;\n}\n@media (max-width: 700px) {\n.dry-filter-meta[data-v-8417be80] {\n    width: 100%;\n    justify-content: space-between;\n}\n}\n\n.seed-page[data-v-a0708df4] {\n  width: 100%;\n  max-width: none;\n  margin: 0;\n  padding: 2px 0 16px;\n  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));\n}\n.seed-page[data-v-a0708df4] .v-field {\n  border-radius: 8px;\n}\n\n/* 1. 紧凑顶栏（对齐 EmbyUserManager） */\n.seed-topbar[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin-bottom: 12px;\n}\n.seed-topbar__left[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.seed-topbar__icon[data-v-a0708df4] {\n  display: grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  flex-shrink: 0;\n  border-radius: 8px;\n  border: 1px solid rgba(var(--v-theme-primary), 0.16);\n  background: rgba(var(--v-theme-primary), 0.1);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-topbar__title-row[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.seed-topbar h2[data-v-a0708df4] {\n  margin: 0;\n  font-size: 18px;\n  font-weight: 700;\n  line-height: 1.25;\n}\n.seed-tag[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 3px 9px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 999px;\n  background: rgb(var(--v-theme-surface));\n  color: rgba(var(--v-theme-on-surface), 0.72);\n  font-size: 11.5px;\n  font-weight: 500;\n}\n.seed-tag--clickable[data-v-a0708df4] {\n  cursor: pointer;\n  transition: border-color 0.15s ease;\n}\n.seed-tag--clickable[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n}\n.seed-tag.is-active[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-success), 0.24);\n  background: rgba(var(--v-theme-success), 0.09);\n  color: rgb(var(--v-theme-success));\n}\n.seed-tag.is-warning[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-warning), 0.26);\n  background: rgba(var(--v-theme-warning), 0.1);\n  color: rgb(var(--v-theme-warning));\n}\n.seed-topbar__actions[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n/* 2. IDE 分段视图切换器与辅助工具条 */\n.seed-toolbar[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  margin-bottom: 14px;\n}\n.seed-toolbar__left[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.seed-pills[data-v-a0708df4] {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 2px;\n  padding: 3px;\n  border-radius: 9px;\n  background: rgba(var(--v-theme-on-surface), 0.04);\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-pill[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 11px;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  background: transparent;\n  color: rgba(var(--v-theme-on-surface), 0.64);\n  font-size: 12.5px;\n  font-weight: 500;\n  line-height: 1.35;\n  cursor: pointer;\n  transition:\n    color 0.15s ease,\n    background-color 0.15s ease,\n    border-color 0.15s ease;\n}\n.seed-pill strong[data-v-a0708df4] {\n  padding: 0 5px;\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.06);\n  color: rgba(var(--v-theme-on-surface), 0.66);\n  font-size: 11px;\n  font-weight: 600;\n  line-height: 1.45;\n  font-variant-numeric: tabular-nums;\n}\n.seed-pill[data-v-a0708df4]:hover {\n  color: rgba(var(--v-theme-on-surface), 0.88);\n  background: rgba(var(--v-theme-on-surface), 0.03);\n}\n.seed-pill.is-active[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-on-surface), 0.1);\n  background: rgb(var(--v-theme-surface));\n  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));\n  font-weight: 600;\n}\n.seed-pill.is-active[data-v-a0708df4] .v-icon {\n  color: rgb(var(--v-theme-primary));\n}\n.seed-pill.is-active strong[data-v-a0708df4] {\n  background: rgba(var(--v-theme-primary), 0.12);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-counter[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 4px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.03);\n  color: rgba(var(--v-theme-on-surface), 0.76);\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.seed-counter[data-v-a0708df4] .v-icon {\n  color: rgb(var(--v-theme-info));\n}\n.seed-subactions[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n\n/* 3. 内容分区与下载器卡片网格 */\n.seed-section + .seed-section[data-v-a0708df4] {\n  margin-top: 18px;\n}\n.seed-section__head[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  margin-bottom: 10px;\n}\n.seed-section__title[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 14.5px;\n  font-weight: 700;\n}\n.seed-dl-grid[data-v-a0708df4] {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));\n  gap: 12px;\n}\n.seed-dl-card[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  padding: 14px 15px 12px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  box-shadow: none;\n  gap: 11px;\n  transition: border-color 0.16s ease;\n}\n.seed-dl-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n  box-shadow: none;\n}\n.seed-dl-card__head[data-v-a0708df4] {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n}\n.seed-dl-card__avatar[data-v-a0708df4] {\n  display: grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  flex-shrink: 0;\n  border-radius: 8px;\n}\n.seed-dl-card__avatar.is-qb[data-v-a0708df4] {\n  background: rgba(var(--v-theme-primary), 0.12);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-dl-card__avatar.is-tr[data-v-a0708df4] {\n  background: rgba(var(--v-theme-warning), 0.13);\n  color: rgb(var(--v-theme-warning));\n}\n.seed-dl-card__identity[data-v-a0708df4] {\n  flex: 1;\n  min-width: 0;\n}\n.seed-dl-card__name-line[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n.seed-dl-card__name[data-v-a0708df4] {\n  overflow: hidden;\n  max-width: 160px;\n  font-size: 14.5px;\n  font-weight: 700;\n  line-height: 1.3;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.seed-chip[data-v-a0708df4] {\n  padding: 1px 6px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-on-surface), 0.07);\n  color: rgba(var(--v-theme-on-surface), 0.68);\n  font-size: 10.5px;\n  font-weight: 600;\n  line-height: 1.4;\n}\n.seed-dl-card__meta[data-v-a0708df4] {\n  margin-top: 2px;\n  color: rgba(var(--v-theme-on-surface), 0.58);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.seed-status[data-v-a0708df4] {\n  display: inline-flex;\n  flex-shrink: 0;\n  align-items: center;\n  gap: 5px;\n  padding: 2px 8px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 600;\n}\n.seed-status i[data-v-a0708df4] {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n}\n.seed-status.is-success[data-v-a0708df4] {\n  background: rgba(var(--v-theme-success), 0.12);\n  color: rgb(var(--v-theme-success));\n}\n.seed-status.is-error[data-v-a0708df4] {\n  background: rgba(var(--v-theme-error), 0.12);\n  color: rgb(var(--v-theme-error));\n}\n.seed-dl-card__stats[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 7px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);\n  border-radius: 8px;\n  background: rgba(var(--v-theme-on-surface), 0.03);\n  font-size: 12px;\n}\n.seed-dl-card__counts[data-v-a0708df4] {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n  color: rgba(var(--v-theme-on-surface), 0.8);\n}\n.seed-dl-card__counts span[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n}\n.seed-dl-card__counts b[data-v-a0708df4] {\n  font-variant-numeric: tabular-nums;\n}\n.seed-dot[data-v-a0708df4] {\n  opacity: 0.45;\n}\n.seed-dl-card__speed[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  color: rgba(var(--v-theme-on-surface), 0.56);\n  font-size: 11.5px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* 空状态与历史表格 */\n.seed-empty-box[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 36px 20px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n  transition: border-color 0.16s ease;\n}\n.seed-empty-box[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.seed-history-search[data-v-a0708df4] {\n  width: 210px;\n  max-width: 100%;\n}\n.seed-table-card[data-v-a0708df4] {\n  overflow: hidden;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.seed-table-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n[data-v-a0708df4] th.col-nowrap,[data-v-a0708df4] td.col-nowrap {\n  white-space: nowrap;\n}\n[data-v-a0708df4] td.col-num,[data-v-a0708df4] td.col-time {\n  font-variant-numeric: tabular-nums;\n}\n@media (min-width: 960px) {\n[data-v-a0708df4] td.col-torrent {\n    width: 100%;\n    max-width: 0;\n}\n}\n@media (max-width: 959px) {\n[data-v-a0708df4] td.col-torrent,[data-v-a0708df4] th.col-torrent-head {\n    width: auto;\n    min-width: 300px;\n    max-width: 500px;\n}\n}\n.time-text[data-v-a0708df4] {\n  display: inline-block;\n  font-size: 12px;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n}\n.nowrap-text[data-v-a0708df4] {\n  font-size: 12.5px;\n  white-space: nowrap;\n}\n.nowrap-num[data-v-a0708df4] {\n  font-size: 12.5px;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n}\n.torrent-cell[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  width: 100%;\n}\n.torrent-name[data-v-a0708df4] {\n  display: block;\n  width: 100%;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 500;\n}\n.rule-name-text[data-v-a0708df4] {\n  display: block;\n  max-width: 156px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.seed-table-empty[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  min-height: 88px;\n  color: rgba(var(--v-theme-on-surface), 0.6);\n  font-size: 13px;\n}\n\n/* 模板网格与统一弹窗样式（对齐 EmbyUserManager .emby-dialog 14px + 50px 顶栏） */\n.seed-tpl-grid[data-v-a0708df4] {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));\n  gap: 12px;\n}\n.seed-tpl-card[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  padding: 13px 14px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.seed-tpl-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n}\n.seed-tpl-desc[data-v-a0708df4] {\n  flex: 1;\n  margin: 4px 0 12px;\n  color: rgba(var(--v-theme-on-surface), 0.66);\n  font-size: 12.5px;\n  line-height: 1.5;\n}\n.seed-dialog[data-v-a0708df4] {\n  border-radius: 14px !important;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  background: rgb(var(--v-theme-surface));\n  box-shadow: none !important;\n  overflow: hidden;\n}\n.seed-dialog[data-v-a0708df4] .v-field {\n  border-radius: 8px;\n}\n.seed-dialog__header[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 50px;\n  height: 50px;\n  padding: 0 18px;\n  font-size: 15px;\n  font-weight: 600;\n  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-dialog__body[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  padding: 16px 18px;\n}\n.seed-dialog__footer[data-v-a0708df4] {\n  padding: 10px 18px 12px;\n  background: rgb(var(--v-theme-surface));\n  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n@media (max-width: 600px) {\n.seed-page[data-v-a0708df4] {\n    padding: 4px 4px 14px;\n}\n.seed-history-search[data-v-a0708df4] {\n    width: 100%;\n}\n}\n";
+const __CC_DIST_CSS = "\n.v-row{display:flex;flex-wrap:wrap;flex:1 1 auto;margin:-12px;}\n.v-row+.v-row{margin-top:12px;}\n.v-row.v-row--dense{margin:-4px;}\n.v-row.v-row--dense .v-col{padding:4px;}\n.v-row--no-gutters{margin:0;}\n.v-row--no-gutters>.v-col{padding:0;}\n.v-col{flex-basis:0;flex-grow:1;max-width:100%;min-width:0;padding:12px;}\n.v-col-auto{flex:0 0 auto;width:auto;max-width:100%;}\n.v-col-1{flex:0 0 8.3333333333%;max-width:8.3333333333%;}\n.v-col-2{flex:0 0 16.6666666667%;max-width:16.6666666667%;}\n.v-col-3{flex:0 0 25%;max-width:25%;}\n.v-col-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-6{flex:0 0 50%;max-width:50%;}\n.v-col-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-9{flex:0 0 75%;max-width:75%;}\n.v-col-10{flex:0 0 83.3333333333%;max-width:83.3333333333%;}\n.v-col-11{flex:0 0 91.6666666667%;max-width:91.6666666667%;}\n.v-col-12{flex:0 0 100%;max-width:100%;}\n@media (min-width:600px){\n.v-col-sm{flex-basis:0;flex-grow:1;max-width:100%;}\n.v-col-sm-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-sm-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-sm-6{flex:0 0 50%;max-width:50%;}\n.v-col-sm-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-sm-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-sm-12{flex:0 0 100%;max-width:100%;}\n}\n@media (min-width:960px){\n.v-col-md-3{flex:0 0 25%;max-width:25%;}\n.v-col-md-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-md-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-md-6{flex:0 0 50%;max-width:50%;}\n.v-col-md-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-md-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-md-9{flex:0 0 75%;max-width:75%;}\n.v-col-md-12{flex:0 0 100%;max-width:100%;}\n}\n@media (min-width:1280px){\n.v-col-lg-3{flex:0 0 25%;max-width:25%;}\n.v-col-lg-4{flex:0 0 33.3333333333%;max-width:33.3333333333%;}\n.v-col-lg-5{flex:0 0 41.6666666667%;max-width:41.6666666667%;}\n.v-col-lg-6{flex:0 0 50%;max-width:50%;}\n.v-col-lg-7{flex:0 0 58.3333333333%;max-width:58.3333333333%;}\n.v-col-lg-8{flex:0 0 66.6666666667%;max-width:66.6666666667%;}\n.v-col-lg-12{flex:0 0 100%;max-width:100%;}\n}\n\n\n.seed-config[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  color: rgb(var(--v-theme-on-surface));\n  background-color: rgb(var(--v-theme-surface));\n}\n.seed-section-card[data-v-2e0e6ee8] {\n  padding: 14px 16px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);\n  border-radius: 12px;\n  background: rgba(var(--v-theme-on-surface), 0.02);\n}\n.seed-section-card__head[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 12px;\n  color: rgba(var(--v-theme-on-surface), 0.88);\n  font-size: 13px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\n.seed-toggle-grid[data-v-2e0e6ee8] {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n.seed-toggle-tile[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 11px 12px 12px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 10px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease, background-color 0.16s ease;\n}\n.seed-toggle-tile.is-active[data-v-2e0e6ee8] {\n  border-color: rgba(var(--v-theme-primary), 0.32);\n  background: rgba(var(--v-theme-primary), 0.04);\n}\n.seed-toggle-tile__top[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.seed-toggle-tile__top[data-v-2e0e6ee8] .v-switch {\n  flex: 0 0 auto;\n}\n.seed-toggle-tile__title[data-v-2e0e6ee8] {\n  font-size: 13px;\n  font-weight: 600;\n  line-height: 1.3;\n  color: rgb(var(--v-theme-on-surface));\n}\n.seed-toggle-tile__desc[data-v-2e0e6ee8] {\n  color: rgba(var(--v-theme-on-surface), 0.58);\n  font-size: 11.5px;\n  line-height: 1.45;\n}\n.seed-tag-chip[data-v-2e0e6ee8] {\n  font-weight: 500;\n}\n@media (max-width: 760px) {\n.seed-toggle-grid[data-v-2e0e6ee8] {\n    grid-template-columns: minmax(0, 1fr);\n}\n}\n.seed-config[data-v-2e0e6ee8] .v-field {\n  border-radius: 8px;\n}\n.seed-config__header[data-v-2e0e6ee8] {\n  position: sticky;\n  top: 0;\n  z-index: 3;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 50px;\n  height: 50px;\n  padding: 0 18px;\n  background-color: rgb(var(--v-theme-surface));\n  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-config__title[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 15px;\n  font-weight: 600;\n}\n.seed-config__body[data-v-2e0e6ee8] {\n  padding: 16px 18px;\n}\n.seed-panel-box[data-v-2e0e6ee8] {\n  padding: 14px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgba(var(--v-theme-on-surface), 0.02);\n  transition: border-color 0.16s ease;\n}\n.seed-panel-box[data-v-2e0e6ee8]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.seed-empty-rules[data-v-2e0e6ee8] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 32px 16px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n}\n.seed-rule-panel[data-v-2e0e6ee8] {\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;\n  border-radius: 12px !important;\n  box-shadow: none !important;\n  overflow: hidden;\n}\n.seed-rule-panel + .seed-rule-panel[data-v-2e0e6ee8] {\n  margin-top: 8px;\n}\n.seed-rule-panel[data-v-2e0e6ee8]::after {\n  display: none;\n}\n.seed-mini-chip[data-v-2e0e6ee8] {\n  padding: 1px 7px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-on-surface), 0.07);\n  color: rgba(var(--v-theme-on-surface), 0.72);\n  font-size: 11px;\n  font-weight: 600;\n}\n.seed-mini-chip.is-success[data-v-2e0e6ee8] {\n  background: rgba(var(--v-theme-success), 0.12);\n  color: rgb(var(--v-theme-success));\n}\n.seed-mini-chip.is-info[data-v-2e0e6ee8] {\n  background: rgba(var(--v-theme-info), 0.12);\n  color: rgb(var(--v-theme-info));\n}\n.seed-subhead[data-v-2e0e6ee8] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  color: rgb(var(--v-theme-primary));\n  font-size: 13px;\n  font-weight: 600;\n}\n.seed-config__footer[data-v-2e0e6ee8] {\n  position: sticky;\n  bottom: 0;\n  z-index: 3;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 18px 12px;\n  background-color: rgb(var(--v-theme-surface));\n  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.disabled-section[data-v-2e0e6ee8] {\n  opacity: 0.52;\n  pointer-events: none;\n}\n.flex-1-1[data-v-2e0e6ee8] {\n  flex: 1 1 0;\n}\n@media (max-width: 600px) {\n.seed-config__body[data-v-2e0e6ee8] {\n    padding: 14px;\n}\n.seed-config__footer[data-v-2e0e6ee8] {\n    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));\n}\n}\n\n\n.dry-view[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.dry-view[data-v-8417be80] .v-field {\n  border-radius: 8px;\n}\n.dry-summary-bar[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 10px 14px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.dry-summary-bar[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.dry-summary-tags[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.dry-badge[data-v-8417be80] {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  padding: 3px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.04);\n  color: rgba(var(--v-theme-on-surface), 0.78);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dry-badge.is-primary[data-v-8417be80] {\n  border-color: rgba(var(--v-theme-primary), 0.2);\n  background: rgba(var(--v-theme-primary), 0.1);\n  color: rgb(var(--v-theme-primary));\n}\n.dry-badge.is-info[data-v-8417be80] {\n  border-color: rgba(var(--v-theme-info), 0.2);\n  background: rgba(var(--v-theme-info), 0.1);\n  color: rgb(var(--v-theme-info));\n}\n.dry-badge.is-muted[data-v-8417be80] {\n  border-color: transparent;\n  background: transparent;\n  color: rgba(var(--v-theme-on-surface), 0.54);\n}\n.dry-safe-hint[data-v-8417be80] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  color: rgb(var(--v-theme-success));\n  font-size: 12px;\n  font-weight: 500;\n}\n.dry-filter-row[data-v-8417be80] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 10px;\n}\n.dry-search[data-v-8417be80] {\n  flex: 1 1 260px;\n  min-width: 200px;\n}\n.dry-select[data-v-8417be80] {\n  flex: 0 1 180px;\n  min-width: 150px;\n}\n.dry-filter-meta[data-v-8417be80] {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-left: auto;\n  color: rgba(var(--v-theme-on-surface), 0.68);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.dry-table-card[data-v-8417be80] {\n  overflow: hidden;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.dry-table-card[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n[data-v-8417be80] th.col-nowrap,[data-v-8417be80] td.col-nowrap {\n  white-space: nowrap;\n}\n[data-v-8417be80] td.col-num {\n  font-variant-numeric: tabular-nums;\n}\n@media (min-width: 1180px) {\n[data-v-8417be80] td.col-torrent {\n    width: 100%;\n    max-width: 0;\n}\n}\n@media (max-width: 1179px) {\n[data-v-8417be80] td.col-torrent,[data-v-8417be80] th.col-torrent-head {\n    width: auto;\n    min-width: 320px;\n    max-width: 540px;\n}\n}\n.torrent-cell[data-v-8417be80] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  width: 100%;\n}\n.torrent-name[data-v-8417be80] {\n  flex: 1 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 500;\n}\n.keep-chip[data-v-8417be80] {\n  flex-shrink: 0;\n  padding: 1px 6px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-info), 0.14);\n  color: rgb(var(--v-theme-info));\n  font-size: 10.5px;\n  font-weight: 600;\n}\n.ratio-pill[data-v-8417be80] {\n  display: inline-block;\n  padding: 1px 7px;\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.06);\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.nowrap-text[data-v-8417be80] {\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.nowrap-num[data-v-8417be80] {\n  white-space: nowrap;\n  font-size: 12.5px;\n  font-variant-numeric: tabular-nums;\n}\n.rule-name-text[data-v-8417be80] {\n  display: block;\n  max-width: 156px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.reason-text[data-v-8417be80] {\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n  max-width: 260px;\n  white-space: normal;\n  line-height: 1.4;\n  font-size: 12px;\n  color: rgba(var(--v-theme-on-surface), 0.68);\n}\n.dry-inline-empty[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 36px 20px;\n}\n.dry-empty-box[data-v-8417be80] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 44px 20px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n  transition: border-color 0.16s ease;\n}\n.dry-empty-box[data-v-8417be80]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.dry-empty-desc[data-v-8417be80] {\n  max-width: 560px;\n}\n@media (max-width: 700px) {\n.dry-filter-meta[data-v-8417be80] {\n    width: 100%;\n    justify-content: space-between;\n}\n}\n\n.seed-page[data-v-a0708df4] {\n  width: 100%;\n  max-width: none;\n  margin: 0;\n  padding: 2px 0 16px;\n  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));\n}\n.seed-page[data-v-a0708df4] .v-field {\n  border-radius: 8px;\n}\n\n/* 1. 紧凑顶栏（对齐 EmbyUserManager） */\n.seed-topbar[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin-bottom: 12px;\n}\n.seed-topbar__left[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.seed-topbar__icon[data-v-a0708df4] {\n  display: grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  flex-shrink: 0;\n  border-radius: 8px;\n  border: 1px solid rgba(var(--v-theme-primary), 0.16);\n  background: rgba(var(--v-theme-primary), 0.1);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-topbar__title-row[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.seed-topbar h2[data-v-a0708df4] {\n  margin: 0;\n  font-size: 18px;\n  font-weight: 700;\n  line-height: 1.25;\n}\n.seed-tag[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 3px 9px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 999px;\n  background: rgb(var(--v-theme-surface));\n  color: rgba(var(--v-theme-on-surface), 0.72);\n  font-size: 11.5px;\n  font-weight: 500;\n}\n.seed-tag--clickable[data-v-a0708df4] {\n  cursor: pointer;\n  transition: border-color 0.15s ease;\n}\n.seed-tag--clickable[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n}\n.seed-tag.is-active[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-success), 0.24);\n  background: rgba(var(--v-theme-success), 0.09);\n  color: rgb(var(--v-theme-success));\n}\n.seed-tag.is-warning[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-warning), 0.26);\n  background: rgba(var(--v-theme-warning), 0.1);\n  color: rgb(var(--v-theme-warning));\n}\n.seed-topbar__actions[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n/* 2. IDE 分段视图切换器与辅助工具条 */\n.seed-toolbar[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  margin-bottom: 14px;\n}\n.seed-toolbar__left[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.seed-pills[data-v-a0708df4] {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 2px;\n  padding: 3px;\n  border-radius: 9px;\n  background: rgba(var(--v-theme-on-surface), 0.04);\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-pill[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 11px;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  background: transparent;\n  color: rgba(var(--v-theme-on-surface), 0.64);\n  font-size: 12.5px;\n  font-weight: 500;\n  line-height: 1.35;\n  cursor: pointer;\n  transition:\n    color 0.15s ease,\n    background-color 0.15s ease,\n    border-color 0.15s ease;\n}\n.seed-pill strong[data-v-a0708df4] {\n  padding: 0 5px;\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.06);\n  color: rgba(var(--v-theme-on-surface), 0.66);\n  font-size: 11px;\n  font-weight: 600;\n  line-height: 1.45;\n  font-variant-numeric: tabular-nums;\n}\n.seed-pill[data-v-a0708df4]:hover {\n  color: rgba(var(--v-theme-on-surface), 0.88);\n  background: rgba(var(--v-theme-on-surface), 0.03);\n}\n.seed-pill.is-active[data-v-a0708df4] {\n  border-color: rgba(var(--v-theme-on-surface), 0.1);\n  background: rgb(var(--v-theme-surface));\n  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));\n  font-weight: 600;\n}\n.seed-pill.is-active[data-v-a0708df4] .v-icon {\n  color: rgb(var(--v-theme-primary));\n}\n.seed-pill.is-active strong[data-v-a0708df4] {\n  background: rgba(var(--v-theme-primary), 0.12);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-counter[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 4px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 999px;\n  background: rgba(var(--v-theme-on-surface), 0.03);\n  color: rgba(var(--v-theme-on-surface), 0.76);\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.seed-counter[data-v-a0708df4] .v-icon {\n  color: rgb(var(--v-theme-info));\n}\n.seed-subactions[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n\n/* 3. 内容分区与下载器卡片网格 */\n.seed-section + .seed-section[data-v-a0708df4] {\n  margin-top: 18px;\n}\n.seed-section__head[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  margin-bottom: 10px;\n}\n.seed-section__title[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 14.5px;\n  font-weight: 700;\n}\n.seed-dl-grid[data-v-a0708df4] {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));\n  gap: 12px;\n}\n.seed-dl-card[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  padding: 14px 15px 12px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  box-shadow: none;\n  gap: 11px;\n  transition: border-color 0.16s ease;\n}\n.seed-dl-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n  box-shadow: none;\n}\n.seed-dl-card__head[data-v-a0708df4] {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n}\n.seed-dl-card__avatar[data-v-a0708df4] {\n  display: grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  flex-shrink: 0;\n  border-radius: 8px;\n}\n.seed-dl-card__avatar.is-qb[data-v-a0708df4] {\n  background: rgba(var(--v-theme-primary), 0.12);\n  color: rgb(var(--v-theme-primary));\n}\n.seed-dl-card__avatar.is-tr[data-v-a0708df4] {\n  background: rgba(var(--v-theme-warning), 0.13);\n  color: rgb(var(--v-theme-warning));\n}\n.seed-dl-card__identity[data-v-a0708df4] {\n  flex: 1;\n  min-width: 0;\n}\n.seed-dl-card__name-line[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n.seed-dl-card__name[data-v-a0708df4] {\n  overflow: hidden;\n  max-width: 160px;\n  font-size: 14.5px;\n  font-weight: 700;\n  line-height: 1.3;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.seed-chip[data-v-a0708df4] {\n  padding: 1px 6px;\n  border-radius: 5px;\n  background: rgba(var(--v-theme-on-surface), 0.07);\n  color: rgba(var(--v-theme-on-surface), 0.68);\n  font-size: 10.5px;\n  font-weight: 600;\n  line-height: 1.4;\n}\n.seed-dl-card__meta[data-v-a0708df4] {\n  margin-top: 2px;\n  color: rgba(var(--v-theme-on-surface), 0.58);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.seed-status[data-v-a0708df4] {\n  display: inline-flex;\n  flex-shrink: 0;\n  align-items: center;\n  gap: 5px;\n  padding: 2px 8px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 600;\n}\n.seed-status i[data-v-a0708df4] {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n}\n.seed-status.is-success[data-v-a0708df4] {\n  background: rgba(var(--v-theme-success), 0.12);\n  color: rgb(var(--v-theme-success));\n}\n.seed-status.is-error[data-v-a0708df4] {\n  background: rgba(var(--v-theme-error), 0.12);\n  color: rgb(var(--v-theme-error));\n}\n.seed-dl-card__stats[data-v-a0708df4] {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 7px 10px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);\n  border-radius: 8px;\n  background: rgba(var(--v-theme-on-surface), 0.03);\n  font-size: 12px;\n}\n.seed-dl-card__counts[data-v-a0708df4] {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n  color: rgba(var(--v-theme-on-surface), 0.8);\n}\n.seed-dl-card__counts span[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n}\n.seed-dl-card__counts b[data-v-a0708df4] {\n  font-variant-numeric: tabular-nums;\n}\n.seed-dot[data-v-a0708df4] {\n  opacity: 0.45;\n}\n.seed-dl-card__speed[data-v-a0708df4] {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  color: rgba(var(--v-theme-on-surface), 0.56);\n  font-size: 11.5px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* 空状态与历史表格 */\n.seed-empty-box[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  padding: 36px 20px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  text-align: center;\n  transition: border-color 0.16s ease;\n}\n.seed-empty-box[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n.seed-history-search[data-v-a0708df4] {\n  width: 210px;\n  max-width: 100%;\n}\n.seed-table-card[data-v-a0708df4] {\n  overflow: hidden;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.seed-table-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.15);\n}\n[data-v-a0708df4] th.col-nowrap,[data-v-a0708df4] td.col-nowrap {\n  white-space: nowrap;\n}\n[data-v-a0708df4] td.col-num,[data-v-a0708df4] td.col-time {\n  font-variant-numeric: tabular-nums;\n}\n@media (min-width: 960px) {\n[data-v-a0708df4] td.col-torrent {\n    width: 100%;\n    max-width: 0;\n}\n}\n@media (max-width: 959px) {\n[data-v-a0708df4] td.col-torrent,[data-v-a0708df4] th.col-torrent-head {\n    width: auto;\n    min-width: 300px;\n    max-width: 500px;\n}\n}\n.time-text[data-v-a0708df4] {\n  display: inline-block;\n  font-size: 12px;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n}\n.nowrap-text[data-v-a0708df4] {\n  font-size: 12.5px;\n  white-space: nowrap;\n}\n.nowrap-num[data-v-a0708df4] {\n  font-size: 12.5px;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n}\n.torrent-cell[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  width: 100%;\n}\n.torrent-name[data-v-a0708df4] {\n  display: block;\n  width: 100%;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 500;\n}\n.rule-name-text[data-v-a0708df4] {\n  display: block;\n  max-width: 156px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12.5px;\n}\n.seed-table-empty[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  min-height: 88px;\n  color: rgba(var(--v-theme-on-surface), 0.6);\n  font-size: 13px;\n}\n\n/* 模板网格与统一弹窗样式（对齐 EmbyUserManager .emby-dialog 14px + 50px 顶栏） */\n.seed-tpl-grid[data-v-a0708df4] {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));\n  gap: 12px;\n}\n.seed-tpl-card[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  padding: 13px 14px;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  border-radius: 12px;\n  background: rgb(var(--v-theme-surface));\n  transition: border-color 0.16s ease;\n}\n.seed-tpl-card[data-v-a0708df4]:hover {\n  border-color: rgba(var(--v-theme-on-surface), 0.16);\n}\n.seed-tpl-desc[data-v-a0708df4] {\n  flex: 1;\n  margin: 4px 0 12px;\n  color: rgba(var(--v-theme-on-surface), 0.66);\n  font-size: 12.5px;\n  line-height: 1.5;\n}\n.seed-dialog[data-v-a0708df4] {\n  border-radius: 14px !important;\n  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n  background: rgb(var(--v-theme-surface));\n  box-shadow: none !important;\n  overflow: hidden;\n}\n.seed-dialog[data-v-a0708df4] .v-field {\n  border-radius: 8px;\n}\n.seed-dialog__header[data-v-a0708df4] {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 50px;\n  height: 50px;\n  padding: 0 18px;\n  font-size: 15px;\n  font-weight: 600;\n  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n.seed-dialog__body[data-v-a0708df4] {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  padding: 16px 18px;\n}\n.seed-dialog__footer[data-v-a0708df4] {\n  padding: 10px 18px 12px;\n  background: rgb(var(--v-theme-surface));\n  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);\n}\n@media (max-width: 600px) {\n.seed-page[data-v-a0708df4] {\n    padding: 4px 4px 14px;\n}\n.seed-history-search[data-v-a0708df4] {\n    width: 100%;\n}\n}\n\n\n/* CineCircuit mobile layout tweaks */\n@media (max-width: 600px) {\n  .seed-page[data-v-a0708df4] { padding: 0 0 10px; }\n  .seed-topbar[data-v-a0708df4] { gap: 8px; margin-bottom: 10px; }\n  .seed-topbar h2[data-v-a0708df4] { font-size: 16px; }\n  .seed-topbar__icon[data-v-a0708df4] { width: 32px; height: 32px; }\n  .seed-toolbar[data-v-a0708df4] { gap: 8px; margin-bottom: 10px; }\n  .seed-pill[data-v-a0708df4] { padding: 4px 8px; font-size: 12px; }\n  .seed-dl-grid[data-v-a0708df4] { grid-template-columns: minmax(0, 1fr); gap: 10px; }\n  .seed-dl-card[data-v-a0708df4] { padding: 12px; }\n  .seed-section + .seed-section[data-v-a0708df4] { margin-top: 14px; }\n  .seed-table-card[data-v-a0708df4] .v-table__wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }\n  .seed-history-search[data-v-a0708df4] { width: 100%; }\n  .seed-empty-box[data-v-a0708df4] { padding: 24px 12px; }\n  .seed-tpl-grid[data-v-a0708df4] { grid-template-columns: minmax(0, 1fr); }\n  .seed-config__body[data-v-a0708df4] { padding: 12px; }\n  .seed-config__header[data-v-a0708df4] { padding: 0 12px; }\n  .seed-dialog__body[data-v-a0708df4] { padding: 12px; }\n  .seed-dialog__header[data-v-a0708df4] { padding: 0 12px; }\n}\n";
 
 export function install(sdk) {
   const RT = globalThis.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__ || sdk.vue || {};
@@ -395,7 +395,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
         !props.embedded ? (_openBlock(), _createElementBlock("div", _hoisted_2, [
           _createElementVNode("div", _hoisted_3, [
             _createVNode(_component_v_icon, {
-              icon: "mdi-tune",
+              icon: "mdi-tune-variant",
               size: "20",
               color: "primary"
             }),
@@ -433,7 +433,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
             default: _withCtx(() => [
               _createVNode(_component_v_tab, {
                 value: "general",
-                "prepend-icon": "mdi-tune"
+                "prepend-icon": "mdi-tune-variant"
               }, {
                 default: _withCtx(() => [..._cache[19] || (_cache[19] = [
                   _createTextVNode("全局与调度", -1)
@@ -481,7 +481,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   _createElementVNode("div", _hoisted_5, [
                     _createElementVNode("div", _hoisted_6, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-toggle-switch-outline",
+                        icon: "mdi-tune-variant",
                         size: "16",
                         color: "primary"
                       }),
@@ -541,7 +541,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   _createElementVNode("div", _hoisted_11, [
                     _createElementVNode("div", _hoisted_12, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-shield-lock-outline",
+                        icon: "mdi-shield-key-outline",
                         size: "16",
                         color: "primary"
                       }),
@@ -579,7 +579,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                               "onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => config.value.global_exclude_regex = $event),
                               label: "全局排除名称正则（大小写不敏感）",
                               placeholder: "例如：-(HDArea|EPiC|WiKi|FRDS)$",
-                              "prepend-inner-icon": "mdi-regex",
+                              "prepend-inner-icon": "mdi-text-search",
                               variant: "outlined",
                               density: "compact",
                               "hide-details": ""
@@ -599,7 +599,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                               chips: "",
                               "closable-chips": "",
                               label: "全局保护标签（回车添加，命中永不删除）",
-                              "prepend-inner-icon": "mdi-tag-multiple-outline",
+                              "prepend-inner-icon": "mdi-tag-text-outline",
                               variant: "outlined",
                               density: "compact",
                               "hide-details": ""
@@ -676,7 +676,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                                     color: rule.enabled ? "success" : "disabled"
                                   }, {
                                     default: _withCtx(() => [
-                                      _createTextVNode(_toDisplayString(rule.enabled ? "mdi-check-circle" : "mdi-pause-circle"), 1)
+                                      _createTextVNode(_toDisplayString(rule.enabled ? "mdi-check-circle" : "mdi-pause-circle-outline"), 1)
                                     ]),
                                     _: 2
                                   }, 1032, ["color"]),
@@ -915,7 +915,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                                 }, 1024),
                                 _createElementVNode("div", _hoisted_20, [
                                   _createVNode(_component_v_icon, {
-                                    icon: "mdi-regex",
+                                    icon: "mdi-text-search",
                                     size: "16"
                                   }),
                                   _cache[36] || (_cache[36] = _createElementVNode("span", null, "正则匹配条件", -1))
@@ -1255,7 +1255,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                                     color: "error",
                                     variant: "text",
                                     rounded: "lg",
-                                    "prepend-icon": "mdi-delete-outline",
+                                    "prepend-icon": "mdi-trash-can-outline",
                                     onClick: ($event) => removeRule(index)
                                   }, {
                                     default: _withCtx(() => [..._cache[39] || (_cache[39] = [
@@ -1283,7 +1283,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                     _createElementVNode("div", _hoisted_24, [
                       _createElementVNode("div", _hoisted_25, [
                         _createVNode(_component_v_icon, {
-                          icon: "mdi-shield-half-full",
+                          icon: "mdi-shield-outline",
                           color: "warning",
                           size: "20"
                         }),
@@ -1415,7 +1415,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
             size: "small",
             variant: "outlined",
             rounded: "lg",
-            "prepend-icon": "mdi-database-eye-outline",
+            "prepend-icon": "mdi-database-search-outline",
             onClick: _cache[15] || (_cache[15] = ($event) => emit("switch"))
           }, {
             default: _withCtx(() => [..._cache[41] || (_cache[41] = [
@@ -1681,7 +1681,7 @@ const _sfc_main$1 = /* @__PURE__ */ _defineComponent$1({
               ]),
               _createElementVNode$1("span", _hoisted_5$1, [
                 _createVNode$1(_component_v_icon, {
-                  icon: "mdi-database-remove-outline",
+                  icon: "mdi-database-off-outline",
                   size: "14"
                 }),
                 _cache[8] || (_cache[8] = _createTextVNode$1(" 预计释放 ", -1)),
@@ -1696,7 +1696,7 @@ const _sfc_main$1 = /* @__PURE__ */ _defineComponent$1({
               ]),
               __props.lastRunAt ? (_openBlock$1(), _createElementBlock$1("span", _hoisted_7$1, [
                 _createVNode$1(_component_v_icon, {
-                  icon: "mdi-clock-check-outline",
+                  icon: "mdi-clock-outline",
                   size: "13"
                 }),
                 _createTextVNode$1(" " + _toDisplayString$1(_unref$1(formatSingleLineTime)(__props.lastRunAt)), 1)
@@ -1827,7 +1827,7 @@ const _sfc_main$1 = /* @__PURE__ */ _defineComponent$1({
                 ])) : (_openBlock$1(), _createElementBlock$1("div", _hoisted_22$1, [
                   _createVNode$1(_component_v_icon, {
                     size: "34",
-                    icon: "mdi-shield-check",
+                    icon: "mdi-shield-check-outline",
                     color: "success"
                   }),
                   _cache[14] || (_cache[14] = _createElementVNode$1("div", { class: "text-subtitle-2 font-weight-bold" }, "没有种子命中清理条件", -1)),
@@ -1839,7 +1839,7 @@ const _sfc_main$1 = /* @__PURE__ */ _defineComponent$1({
           ])
         ], 64)) : (_openBlock$1(), _createElementBlock$1("div", _hoisted_23$1, [
           _createVNode$1(_component_v_icon, {
-            icon: "mdi-clipboard-search-outline",
+            icon: "mdi-clipboard-list-outline",
             size: "38",
             class: "mb-2 text-primary"
           }),
@@ -1866,7 +1866,7 @@ const _sfc_main$1 = /* @__PURE__ */ _defineComponent$1({
               variant: "outlined",
               rounded: "lg",
               class: "px-4",
-              "prepend-icon": "mdi-tune",
+              "prepend-icon": "mdi-tune-variant",
               onClick: _cache[4] || (_cache[4] = ($event) => emit("open-settings"))
             }, {
               default: _withCtx$1(() => [..._cache[17] || (_cache[17] = [
@@ -2237,10 +2237,10 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
       return Math.max(0, Math.min(100, item.free_space_gb / item.total_space_gb * 100));
     }
     function templateIcon(id) {
-      if (id === "unregistered") return "mdi-alert-octagon";
-      if (id === "cold_large") return "mdi-snowflake";
-      if (id === "official_exclude") return "mdi-shield-crown";
-      return "mdi-medal";
+      if (id === "unregistered") return "mdi-alert-octagon-outline";
+      if (id === "cold_large") return "mdi-shield-outline";
+      if (id === "official_exclude") return "mdi-shield-account-outline";
+      return "mdi-trophy-outline";
     }
     onMounted(refreshAll);
     return (_ctx, _cache) => {
@@ -2276,7 +2276,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   onClick: _cache[0] || (_cache[0] = ($event) => settingsDialog.value = true)
                 }, [
                   _createVNode(_component_v_icon, {
-                    icon: config.value.enabled ? "mdi-clock-check-outline" : "mdi-clock-outline",
+                    icon: config.value.enabled ? "mdi-clock-outline" : "mdi-clock-outline",
                     size: "13"
                   }, null, 8, ["icon"]),
                   _createTextVNode(" " + _toDisplayString(config.value.enabled ? `巡检：${config.value.cron || "已启用"}` : "巡检已关闭"), 1)
@@ -2320,7 +2320,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
               size: "small",
               variant: "outlined",
               rounded: "lg",
-              "prepend-icon": "mdi-tune",
+              "prepend-icon": "mdi-tune-variant",
               onClick: _cache[3] || (_cache[3] = ($event) => settingsDialog.value = true)
             }, {
               default: _withCtx(() => [..._cache[33] || (_cache[33] = [
@@ -2394,7 +2394,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                 onClick: _cache[7] || (_cache[7] = ($event) => openDryRunPage(false))
               }, [
                 _createVNode(_component_v_icon, {
-                  icon: "mdi-test-tube",
+                  icon: "mdi-clipboard-check-outline",
                   size: "15"
                 }),
                 _cache[37] || (_cache[37] = _createElementVNode("span", null, "干跑预览", -1)),
@@ -2415,7 +2415,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
               variant: "tonal",
               rounded: "lg",
               class: "px-3",
-              "prepend-icon": "mdi-regex",
+              "prepend-icon": "mdi-text-search",
               onClick: _cache[8] || (_cache[8] = ($event) => regexDialog.value = true)
             }, {
               default: _withCtx(() => [..._cache[38] || (_cache[38] = [
@@ -2428,7 +2428,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
               variant: "tonal",
               rounded: "lg",
               class: "px-3",
-              "prepend-icon": "mdi-view-grid-plus",
+              "prepend-icon": "mdi-view-grid-plus-outline",
               onClick: _cache[9] || (_cache[9] = ($event) => templatesDialog.value = true)
             }, {
               default: _withCtx(() => [..._cache[39] || (_cache[39] = [
@@ -2484,7 +2484,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                       class: _normalizeClass(["seed-dl-card__avatar", item.type === "qbittorrent" ? "is-qb" : "is-tr"])
                     }, [
                       _createVNode(_component_v_icon, {
-                        icon: item.type === "qbittorrent" ? "mdi-qrcode" : "mdi-transit-connection-variant",
+                        icon: item.type === "qbittorrent" ? "mdi-qrcode-scan" : "mdi-source-branch",
                         size: "19"
                       }, null, 8, ["icon"])
                     ], 2),
@@ -2530,7 +2530,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                       _createElementVNode("span", null, [
                         _createVNode(_component_v_icon, {
                           size: "13",
-                          icon: "mdi-seed"
+                          icon: "mdi-seed-outline"
                         }),
                         _cache[44] || (_cache[44] = _createTextVNode(" 做种 ", -1)),
                         _createElementVNode("b", null, _toDisplayString(item.seeding_count), 1)
@@ -2588,7 +2588,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   variant: "tonal",
                   rounded: "lg",
                   class: "px-3",
-                  "prepend-icon": "mdi-delete-sweep",
+                  "prepend-icon": "mdi-delete-sweep-outline",
                   onClick: _cache[11] || (_cache[11] = ($event) => clearHistoryDialog.value = true)
                 }, {
                   default: _withCtx(() => [..._cache[51] || (_cache[51] = [
@@ -2681,7 +2681,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   default: _withCtx(() => [
                     _createElementVNode("span", _hoisted_41, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-tune",
+                        icon: "mdi-tune-variant",
                         size: "20",
                         color: "primary"
                       }),
@@ -2729,7 +2729,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   default: _withCtx(() => [
                     _createElementVNode("span", _hoisted_42, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-view-grid-plus",
+                        icon: "mdi-view-grid-plus-outline",
                         size: "20",
                         color: "primary"
                       }),
@@ -2870,7 +2870,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                       variant: "flat",
                       rounded: "lg",
                       class: "px-5",
-                      "prepend-icon": "mdi-delete",
+                      "prepend-icon": "mdi-trash-can-outline",
                       onClick: executeCleanup
                     }, {
                       default: _withCtx(() => [..._cache[61] || (_cache[61] = [
@@ -2899,7 +2899,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   default: _withCtx(() => [
                     _createElementVNode("span", _hoisted_48, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-delete-sweep",
+                        icon: "mdi-delete-sweep-outline",
                         size: "20",
                         color: "error"
                       }),
@@ -2968,7 +2968,7 @@ const _sfc_main = /* @__PURE__ */ _defineComponent({
                   default: _withCtx(() => [
                     _createElementVNode("span", _hoisted_49, [
                       _createVNode(_component_v_icon, {
-                        icon: "mdi-regex",
+                        icon: "mdi-text-search",
                         size: "20",
                         color: "primary"
                       }),
@@ -3195,6 +3195,24 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
   const __onMounted = __SDK_VUE.onMounted;
   const __onUnmounted = __SDK_VUE.onUnmounted;
 
+  function __useMobile(breakpoint) {
+    const query = "(max-width: " + (breakpoint || 640) + "px)";
+    const mq = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const mobile = __ref(mq ? mq.matches : false);
+    if (mq) {
+      const onChange = (ev) => { mobile.value = !!ev.matches; };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+      if (typeof __onUnmounted === "function") {
+        __onUnmounted(() => {
+          if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+          else if (mq.removeListener) mq.removeListener(onChange);
+        });
+      }
+    }
+    return mobile;
+  }
+
   function __fmtSpeed(bps) {
     const n = Number(bps || 0);
     if (!n) return "0 B/s";
@@ -3420,41 +3438,49 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
     name: "SeedCleanerFullStatistics",
     props: { context: { type: Object, required: false } },
     setup(props) {
+      const mobile = __useMobile(640);
       const close = () => {
         if (props.context && typeof props.context.close === "function") props.context.close();
       };
-      return () => __h(__ui.Dialog, {
-        "model-value": true,
-        "max-width": 1440,
-        width: "calc(100vw - 32px)",
-        scrollable: true,
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => __h(__ui.Card, {
-          style: {
-            display: "flex", flexDirection: "column", maxHeight: "88dvh", overflow: "hidden",
-            border: "1px solid " + __tokens.border, borderRadius: "16px",
-            background: __tokens.surface, color: __tokens.text, padding: 0,
-          },
+      return () => {
+        const isMobile = mobile.value;
+        return __h(__ui.Dialog, {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1440,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          scrollable: true,
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
-          default: () => [
-            __h("header", {
-              style: {
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                gap: "12px", minHeight: "56px", padding: "12px 20px",
-                borderBottom: "1px solid " + __tokens.border, boxSizing: "border-box", flex: "0 0 auto",
-              },
-            }, [
-              __h("div", { style: { minWidth: 0 } }, [
-                __h("h2", { style: { margin: 0, fontSize: "16px", fontWeight: 600, lineHeight: 1.2, color: __tokens.text } }, "保种删种管家"),
-                __h("div", { style: { marginTop: "3px", fontSize: "12px", color: __tokens.mutedText } }, "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘"),
+          default: () => __h(__ui.Card, {
+            style: {
+              display: "flex", flexDirection: "column",
+              height: isMobile ? "calc(100dvh - 24px)" : undefined,
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              overflow: "hidden",
+              border: "1px solid " + __tokens.border, borderRadius: isMobile ? "14px" : "16px",
+              background: __tokens.surface, color: __tokens.text, padding: 0,
+            },
+          }, {
+            default: () => [
+              __h("header", {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: isMobile ? "8px" : "12px", minHeight: isMobile ? "auto" : "56px",
+                  padding: isMobile ? "10px 12px" : "12px 20px",
+                  borderBottom: "1px solid " + __tokens.border, boxSizing: "border-box", flex: "0 0 auto",
+                },
+              }, [
+                __h("div", { style: { minWidth: 0 } }, [
+                  __h("h2", { style: { margin: 0, fontSize: isMobile ? "15px" : "16px", fontWeight: 600, lineHeight: 1.2, color: __tokens.text } }, "保种删种管家"),
+                  __h("div", { style: { marginTop: "3px", fontSize: isMobile ? "11px" : "12px", color: __tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘"),
+                ]),
+                __h(__ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
               ]),
-              __h(__ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
-            ]),
-            __h("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "16px 20px 20px" } }, [__h(__HostPage, {})]),
-          ],
-        }),
-      });
+              __h("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: isMobile ? "8px 10px 10px" : "16px 20px 20px" } }, [__h(__HostPage, {})]),
+            ],
+          }),
+        });
+      };
     },
   });
 

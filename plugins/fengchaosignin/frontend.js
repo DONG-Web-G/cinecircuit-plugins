@@ -94,6 +94,29 @@ const FENGCHAO_CSS = [
   ".fcs-alert--error { background-color: rgba(var(--v-theme-error), 0.12); color: rgb(var(--v-theme-error)); }",
   ".fcs-empty-tip { font-size: 12px; color: rgba(var(--v-theme-on-surface), 0.6); }",
   ".fcs-loading { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.6); padding: 24px; text-align: center; }",
+  "@media (max-width: 600px) {",
+  "  .fcs-root { gap: 10px; }",
+  "  .fcs-pa3 { padding: 10px; }",
+  "  .fcs-identity-top { gap: 12px; }",
+  "  .fcs-avatar { width: 64px; height: 64px; }",
+  "  .fcs-name { font-size: 20px; }",
+  "  .fcs-radar-wrap { min-height: 170px; }",
+  "  .fcs-radar-panel { top: 0; right: 0; bottom: 0; left: 0; }",
+  "  .fcs-badge-scroll { max-height: 300px; gap: 8px; }",
+  "  .fcs-badge-col { flex-basis: 100%; min-width: 0; }",
+  "  .fcs-section-title { margin-bottom: 6px; }",
+  "  .fcs-stats { gap: 0; }",
+  "  .fcs-stat { padding: 3px; }",
+  "  .fcs-stat-box { padding: 3px; }",
+  "  .fcs-table-head { padding: 10px 12px; }",
+  "  .fcs-table-title { font-size: 15px; }",
+  "  .fcs-table { min-width: 560px; font-size: 13px; }",
+  "  .fcs-table th, .fcs-table td { padding: 8px 10px; font-size: 12.5px; }",
+  "  .fcs-table-scroll { -webkit-overflow-scrolling: touch; }",
+  "  .fcs-cal-panel { padding: 10px; }",
+  "  .fcs-cal-cell { height: 34px; }",
+  "  .fcs-cal-day { width: 28px; height: 31px; }",
+  "}",
 ].join("\n");
 
 function injectFengchaoStyle() {
@@ -486,7 +509,7 @@ export function install(sdk) {
         if (!acc) {
           return h("div", { class: "fcs-glass fcs-pa3 fcs-identity" }, [
             h("div", { class: "fcs-identity-top" }, [
-              h("div", { class: "fcs-avatar fcs-avatar--sm" }, [icon("mdi-hexagon-multiple-outline", 34)]),
+              h("div", { class: "fcs-avatar fcs-avatar--sm" }, [icon("mdi-puzzle-outline", 34)]),
               h("div", null, [
                 h("div", { class: "fcs-name", style: { fontSize: "20px" } }, "蜂巢"),
                 h("div", { class: "fcs-sub" }, "等待 MP 专用 Key 完成首次连接"),
@@ -516,7 +539,7 @@ export function install(sdk) {
             chip("", {
               color: "purple",
               title: "VIP 等级",
-              children: [icon("mdi-crown", 14), h("span", null, "VIP " + vipLevel)],
+              children: [icon("mdi-star", 14), h("span", null, "VIP " + vipLevel)],
             })
           );
         }
@@ -535,9 +558,9 @@ export function install(sdk) {
 
         const infoChips = [
           infoChip("mdi-identifier", "#7c3aed", "UID " + uid, "用户 UID"),
-          infoChip("mdi-calendar-account", "#16a34a", "注册 " + joinedAt, "注册时间"),
+          infoChip("mdi-calendar-check-outline", "#16a34a", "注册 " + joinedAt, "注册时间"),
           infoChip("mdi-clock-outline", "#2563eb", "最后访问 " + lastLogin, "最后访问"),
-          infoChip("mdi-medal-outline", "#ea580c", "勋章 " + badgeItems.value.length, "勋章总数"),
+          infoChip("mdi-trophy-outline", "#ea580c", "勋章 " + badgeItems.value.length, "勋章总数"),
         ];
 
         return h("div", { class: "fcs-glass fcs-pa3 fcs-identity" }, [
@@ -576,12 +599,12 @@ export function install(sdk) {
           return v === undefined || v === null ? "—" : v;
         }
         const cards = [
-          renderStat("mdi-coins", "积分", val("points"), "#0d9488"),
+          renderStat("mdi-star", "积分", val("points"), "#0d9488"),
           renderStat("mdi-file-document-outline", "主题", val("postCount"), "#4f46e5"),
-          renderStat("mdi-message-reply-outline", "回复", val("commentCount"), "#0891b2"),
-          renderStat("mdi-star-outline", "收藏", val("favoriteCount"), "#9333ea"),
-          renderStat("mdi-thumb-up-outline", "获赞", val("likeReceivedCount"), "#db2777"),
-          renderStat("mdi-account-heart-outline", "粉丝", val("followerCount"), "#14b8a6"),
+          renderStat("mdi-message-text-outline", "回复", val("commentCount"), "#0891b2"),
+          renderStat("mdi-star", "收藏", val("favoriteCount"), "#9333ea"),
+          renderStat("mdi-heart-pulse", "获赞", val("likeReceivedCount"), "#db2777"),
+          renderStat("mdi-account-multiple-outline", "粉丝", val("followerCount"), "#14b8a6"),
         ];
         return h("div", { class: "fcs-glass fcs-pa3 fcs-data" }, [
           renderSectionTitle("mdi-chart-box-outline", "论坛数据"),
@@ -597,11 +620,11 @@ export function install(sdk) {
         if (badge.iconText) {
           const iconText = String(badge.iconText);
           if (/^(https?:)?\/\//i.test(iconText)) {
-            return icon("mdi-medal-outline", 32, { color: "rgb(var(--v-theme-primary))" });
+            return icon("mdi-trophy-outline", 32, { color: "rgb(var(--v-theme-primary))" });
           }
           return h("span", { class: "fcs-badge-icon-text" }, iconText);
         }
-        return icon("mdi-medal-outline", 32, { color: "rgb(var(--v-theme-primary))" });
+        return icon("mdi-trophy-outline", 32, { color: "rgb(var(--v-theme-primary))" });
       }
 
       function renderBadges() {
@@ -640,7 +663,7 @@ export function install(sdk) {
 
         return h("div", { class: "fcs-col-8 fcs-pa3" }, [
           renderSectionTitle(
-            "mdi-medal-outline",
+            "mdi-trophy-outline",
             "我的勋章",
             chip(badgeItems.value.length + " 枚", { color: "primary", xsmall: true })
           ),
@@ -710,7 +733,7 @@ export function install(sdk) {
         const stats = [
           renderStat("mdi-upload", "上传", formatBytes(snap.totalUpload !== undefined ? snap.totalUpload : "0"), "#10b981"),
           renderStat("mdi-download", "下载", formatBytes(snap.totalDownload !== undefined ? snap.totalDownload : "0"), "#3b82f6"),
-          renderStat("mdi-swap-vertical-bold", "分享率", snap.ratio !== undefined && snap.ratio !== null ? snap.ratio : "—", "#f59e0b"),
+          renderStat("mdi-swap-vertical", "分享率", snap.ratio !== undefined && snap.ratio !== null ? snap.ratio : "—", "#f59e0b"),
           renderStat("mdi-seed-outline", "做种", snap.totalSeeding !== undefined && snap.totalSeeding !== null ? snap.totalSeeding : 0, "#14b8a6"),
           renderStat("mdi-database-outline", "做种体积", formatBytes(snap.totalSeedingSize !== undefined ? snap.totalSeedingSize : "0"), "#8b5cf6"),
         ];
@@ -875,7 +898,7 @@ export function install(sdk) {
     pluginId: PLUGIN_ID,
     route: "plugin-" + PLUGIN_ID,
     title: "蜂巢签到",
-    icon: "mdi-hexagon-multiple-outline",
+    icon: "mdi-puzzle-outline",
     section: "tools",
     order: 37,
     component: FengchaoSigninPage,

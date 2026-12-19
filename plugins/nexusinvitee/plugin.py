@@ -29,7 +29,7 @@ from .parsing import sanitize_invitees
 from .site_access import classify as classify_site_response, detect_schema
 
 NAMESPACE = "nexusinvitee"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.2"
 DEFAULT_CRON = "0 9 * * *"
 REFRESH_EVENT = "nexusinvitee.refresh"
 REFRESH_STALE_SECONDS = 900

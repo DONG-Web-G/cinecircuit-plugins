@@ -1,7 +1,7 @@
 {
   "id": "seedcleaner",
   "name": "保种删种管家",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
   "icon": "mdi-broom",
   "api_version": 1,
@@ -53,7 +53,7 @@
         "label": "启用定时巡检",
         "description": "按 Cron 周期扫描已启用下载器的做种任务并执行淘汰策略（关闭时页面中的立即清理与干跑仍可手动触发）",
         "default": false,
-        "icon": "mdi-power-plug"
+        "icon": "mdi-power"
       },
       {
         "key": "notification_enabled",
@@ -93,7 +93,7 @@
         "default": "",
         "placeholder": "例如：-(HDArea|EPiC|WiKi|FRDS)$",
         "span": true,
-        "icon": "mdi-regex"
+        "icon": "mdi-text-search"
       },
       {
         "key": "protect_tags",
@@ -103,7 +103,7 @@
         "description": "包含任一标签的种子不会被任何规则或应急保盘清理。",
         "default": "保种,辅种,勿删,keep",
         "span": true,
-        "icon": "mdi-shield-lock-outline"
+        "icon": "mdi-shield-key-outline"
       },
       {
         "key": "rules",

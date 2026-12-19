@@ -1,10 +1,26 @@
 // CineCircuit frontend extension for 后宫管理系统 (nexusinvitee).
 // Port of madrays/MoviePilot-Plugins plugins.v3/nexusinvitee detail page & dashboard.
 export function install(sdk) {
-  const { defineComponent, h, ref, computed, onMounted, resolveComponent } = sdk.vue;
+  const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent } = sdk.vue;
   const PLUGIN_ID = "nexusinvitee";
   const BASE = "/plugins/" + PLUGIN_ID + "/api/";
   const api = (action, options) => sdk.request(BASE + action, options);
+
+  function useMobile(breakpoint) {
+    const query = "(max-width: " + (breakpoint || 640) + "px)";
+    const mq = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const mobile = ref(mq ? mq.matches : false);
+    if (mq) {
+      const onChange = (ev) => { mobile.value = !!ev.matches; };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+      onUnmounted(() => {
+        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+        else if (mq.removeListener) mq.removeListener(onChange);
+      });
+    }
+    return mobile;
+  }
 
   const CSS = `
 .ni-root{display:flex;flex-direction:column;gap:12px}
@@ -47,6 +63,39 @@ export function install(sdk) {
 .ni-fill .ni-scroll::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.38);border-radius:6px;border:2px solid transparent;background-clip:padding-box}
 .ni-dash{display:flex;flex-direction:column;gap:8px;padding:4px 2px}
 @media(max-width:700px){.ni-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .ni-root{gap:8px}
+  .ni-toolbar{gap:6px;align-items:center;flex-wrap:nowrap}
+  .ni-statusline{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.35;color:rgba(var(--v-theme-on-surface),.72);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ni-toolbar .ni-actions{width:auto;flex:0 0 auto;gap:6px;flex-wrap:nowrap}
+  .ni-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .ni-card{border-radius:8px}
+  .ni-card .v-card-text{padding:8px 2px}
+  .ni-card-title{font-size:10.5px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ni-card-value{font-size:18px}
+  .ni-presc{gap:6px}
+  .ni-presc-head{gap:4px 6px}
+  .ni-presc-head strong{font-size:13px!important}
+  .ni-pill{font-size:11px;padding:2px 8px}
+  .ni-site-head{gap:6px}
+  .ni-site-name{font-size:14px}
+  .ni-site .v-card-text{padding:10px}
+  .ni-site-reason{font-size:11.5px}
+  .ni-site-stats{gap:2px 8px;font-size:11.5px;margin-top:2px}
+  .ni-table-wrap{margin-top:4px;overflow-x:visible}
+  .ni-table--invitees{min-width:0!important;width:100%}
+  .ni-table--invitees thead{display:none}
+  .ni-table--invitees,.ni-table--invitees tbody,.ni-table--invitees tr,.ni-table--invitees td{display:block;width:100%}
+  .ni-table--invitees tr{padding:6px 0;border-bottom:1px solid rgba(var(--v-theme-on-surface),.08)}
+  .ni-table--invitees tr:last-child{border-bottom:0}
+  .ni-table--invitees td{display:flex;gap:8px;padding:2px 0;border:0;white-space:normal!important;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+  .ni-table--invitees td::before{content:attr(data-label);flex:0 0 74px;color:rgba(var(--v-theme-on-surface),.58)}
+  .ni-table--presc{min-width:0!important;width:100%}
+  .ni-table--presc td{white-space:normal;overflow-wrap:anywhere}
+  .ni-meta{text-align:left}
+  .ni-empty{padding:16px 10px}
+  .ni-dash{padding:0}
+}
 `;
 
   function ensureStyle() {
@@ -90,22 +139,23 @@ export function install(sdk) {
       const disabled = String(it.enabled || "").toLowerCase() === "no";
       const statusText = disabled ? "已禁用" : textOf(it.status, "正常");
       const profileUrl = safeUrl(it.profile_url);
-      return h("tr", { key: (it.username || "") + "-" + idx }, [
-        h("td", { class: "ni-nowrap" }, profileUrl
+      const cols = [
+        { label: INVITEE_HEADERS[0], class: "ni-nowrap", content: profileUrl
           ? h("a", { href: profileUrl, target: "_blank", rel: "noopener noreferrer", style: { color: "inherit", textDecoration: "underline" } }, textOf(it.username))
-          : textOf(it.username)),
-        h("td", { class: "ni-nowrap" }, textOf(it.email)),
-        h("td", { class: "ni-nowrap" }, textOf(it.uploaded)),
-        h("td", { class: "ni-nowrap" }, textOf(it.downloaded)),
-        h("td", { class: "ni-nowrap " + healthClass(it) }, textOf(it.ratio)),
-        h("td", { class: "ni-nowrap" }, textOf(it.seeding)),
-        h("td", { class: "ni-nowrap" }, textOf(it.seeding_size)),
-        h("td", { class: "ni-nowrap" }, textOf(it.seed_bonus !== undefined ? it.seed_bonus : (it.bonus !== undefined ? it.bonus : it.magic))),
-        h("td", { class: "ni-nowrap" }, textOf(it.last_seed_report !== undefined ? it.last_seed_report : it.last_report)),
-        h("td", { class: "ni-nowrap " + (disabled ? "ni-error" : "ni-green") }, statusText),
-      ]);
+          : textOf(it.username) },
+        { label: INVITEE_HEADERS[1], class: "ni-nowrap", content: textOf(it.email) },
+        { label: INVITEE_HEADERS[2], class: "ni-nowrap", content: textOf(it.uploaded) },
+        { label: INVITEE_HEADERS[3], class: "ni-nowrap", content: textOf(it.downloaded) },
+        { label: INVITEE_HEADERS[4], class: "ni-nowrap " + healthClass(it), content: textOf(it.ratio) },
+        { label: INVITEE_HEADERS[5], class: "ni-nowrap", content: textOf(it.seeding) },
+        { label: INVITEE_HEADERS[6], class: "ni-nowrap", content: textOf(it.seeding_size) },
+        { label: INVITEE_HEADERS[7], class: "ni-nowrap", content: textOf(it.seed_bonus !== undefined ? it.seed_bonus : (it.bonus !== undefined ? it.bonus : it.magic)) },
+        { label: INVITEE_HEADERS[8], class: "ni-nowrap", content: textOf(it.last_seed_report !== undefined ? it.last_seed_report : it.last_report) },
+        { label: INVITEE_HEADERS[9], class: "ni-nowrap " + (disabled ? "ni-error" : "ni-green"), content: statusText },
+      ];
+      return h("tr", { key: (it.username || "") + "-" + idx }, cols.map((col, ci) => h("td", { key: "c" + ci, class: col.class, "data-label": col.label }, col.content)));
     }));
-    return h("div", { class: "ni-table-wrap" }, [h("table", { class: "ni-table" }, [head, body])]);
+    return h("div", { class: "ni-table-wrap" }, [h("table", { class: "ni-table ni-table--invitees" }, [head, body])]);
   }
 
   function statusChip(canInvite, error) {
@@ -162,6 +212,7 @@ export function install(sdk) {
     props: { compact: { type: Boolean, default: false }, scrollBody: { type: Boolean, default: false } },
     setup(props) {
       const RC = resolveComponent;
+      const mobile = useMobile(640);
       const loading = ref(false);
       const refreshing = ref(false);
       const error = ref("");
@@ -284,7 +335,7 @@ export function install(sdk) {
                     h(RC("VBtn"), { size: "x-small", variant: "tonal", prependIcon: "mdi-refresh", loading: refreshing.value, disabled: refreshing.value, onClick: load }, { default: () => ["重新加载"] }),
                   ]),
                   h("div", { class: "ni-table-wrap" }, [
-                    h("table", { class: "ni-table", style: { minWidth: "420px" } }, [
+                    h("table", { class: "ni-table ni-table--presc", style: { minWidth: "420px" } }, [
                       h("thead", null, [h("tr", null, [h("th", null, "站点"), h("th", null, "剩余"), h("th", null, "可购买")])]),
                       h("tbody", null, rows),
                     ]),
@@ -298,20 +349,30 @@ export function install(sdk) {
 
       function headerBlock() {
         const s = summary.value;
+        const refreshBtn = h(RC("VBtn"), { size: "small", variant: "flat", color: "primary", rounded: "lg", prependIcon: "mdi-refresh", loading: refreshing.value || dataRefreshing.value, disabled: refreshing.value || dataRefreshing.value, onClick: doRefresh }, { default: () => ["刷新数据"] });
+        const statusText = "共 " + (s.sites || 0) + " 个站点，最后更新: " + (payload.value.last_update || "未刷新");
         return [
-          h(RC("VCardText"), { style: { flex: "0 0 auto", display: "flex", flexDirection: "column", gap: "10px" } }, {
+          h(RC("VCardText"), { style: { flex: "0 0 auto", display: "flex", flexDirection: "column", gap: mobile.value ? "8px" : "10px", padding: mobile.value ? "8px 10px 0" : undefined } }, {
             default: () => [
-              h("div", { class: "ni-toolbar" }, [
-                h("div", { class: "ni-actions" }, [
-                  h(RC("VAlert"), { type: "info", variant: "tonal", density: "compact", style: { flex: "1 1 auto" } }, {
-                    default: () => ["共 " + (s.sites || 0) + " 个站点，最后更新: " + (payload.value.last_update || "未刷新")],
-                  }),
-                ]),
-                h("div", { class: "ni-actions" }, [
-                  message.value ? h("span", { style: { fontSize: "12px", opacity: .75 } }, message.value) : null,
-                  h(RC("VBtn"), { size: "small", variant: "flat", color: "primary", rounded: "lg", prependIcon: "mdi-refresh", loading: refreshing.value || dataRefreshing.value, disabled: refreshing.value || dataRefreshing.value, onClick: doRefresh }, { default: () => ["刷新数据"] }),
-                ]),
-              ]),
+              mobile.value
+                ? h("div", { class: "ni-toolbar" }, [
+                    h("div", { class: "ni-statusline" }, statusText),
+                    h("div", { class: "ni-actions" }, [
+                      message.value ? h("span", { style: { fontSize: "11px", opacity: .75, whiteSpace: "nowrap" } }, message.value) : null,
+                      refreshBtn,
+                    ]),
+                  ])
+                : h("div", { class: "ni-toolbar" }, [
+                    h("div", { class: "ni-actions" }, [
+                      h(RC("VAlert"), { type: "info", variant: "tonal", density: "compact", style: { flex: "1 1 auto" } }, {
+                        default: () => [statusText],
+                      }),
+                    ]),
+                    h("div", { class: "ni-actions" }, [
+                      message.value ? h("span", { style: { fontSize: "12px", opacity: .75 } }, message.value) : null,
+                      refreshBtn,
+                    ]),
+                  ]),
               renderCards(),
               renderPrescription(),
               error.value ? h(RC("VAlert"), { type: "warning", variant: "tonal", density: "compact" }, { default: () => [error.value] }) : null,
@@ -389,7 +450,7 @@ export function install(sdk) {
           ]),
           error.value ? h("div", { class: "ni-error", style: { fontSize: "12px" } }, error.value) : null,
           details.length ? h("div", { class: "ni-table-wrap" }, [
-            h("table", { class: "ni-table", style: { minWidth: "320px" } }, [
+            h("table", { class: "ni-table ni-table--presc", style: { minWidth: "320px" } }, [
               h("thead", null, [h("tr", null, [h("th", null, "站点"), h("th", null, "剩余"), h("th", null, "可购买")])]),
               h("tbody", null, details.map((d) => h("tr", { key: d.site }, [
                 h("td", null, d.site),
@@ -408,26 +469,54 @@ export function install(sdk) {
     props: { context: { type: Object, required: false } },
     setup(props) {
       const RC = resolveComponent;
+      const mobile = useMobile(640);
       const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => h(RC("VDialog"), {
-        "model-value": true,
-        "max-width": 1280,
-        width: "calc(100vw - 32px)",
-        scrollable: true,
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
-          default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
-              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "后宫管理系统 · 数据统计"),
-              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
-            ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", height: "calc(88dvh - 56px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: "4px" } }, {
-              default: () => [h(NiView, { scrollBody: true })],
-            }),
-          ],
-        }),
-      });
+      return () => {
+        const isMobile = mobile.value;
+        return h(RC("VDialog"), {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1280,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          scrollable: true,
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => h(RC("VCard"), {
+            style: {
+              height: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: isMobile ? "14px" : undefined,
+            },
+          }, {
+            default: () => [
+              h(RC("VCardTitle"), {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto",
+                  padding: isMobile ? "8px 12px 2px" : undefined,
+                },
+              }, [
+                h("span", { style: { fontSize: isMobile ? "15px" : "16px", fontWeight: 600 } }, "后宫管理系统 · 数据统计"),
+                h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+              ]),
+              h(RC("VCardText"), {
+                style: {
+                  flex: "1 1 auto",
+                  height: isMobile ? "calc(100dvh - 64px)" : "calc(88dvh - 56px)",
+                  minHeight: 0,
+                  overflow: isMobile ? "auto" : "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  padding: isMobile ? "2px 10px 10px" : undefined,
+                  paddingTop: isMobile ? "2px" : "4px",
+                },
+              }, {
+                default: () => [h(NiView, { scrollBody: !isMobile })],
+              }),
+            ],
+          }),
+        });
+      };
     },
   });
 

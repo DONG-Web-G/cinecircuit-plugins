@@ -3,10 +3,26 @@
 // Uses the host Vuetify components (VCard / VTable / VChip / VBtn / VSelect / VList)
 // so the page looks and behaves like the MoviePilot original.
 export function install(sdk) {
-  const { defineComponent, h, ref, computed, onMounted, resolveComponent } = sdk.vue;
+  const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent } = sdk.vue;
   const PLUGIN_ID = "ptdepilermp";
   const BASE = "/plugins/" + PLUGIN_ID + "/api/";
   const api = (action, options) => sdk.request(BASE + action, options);
+
+  function useMobile(breakpoint) {
+    const query = "(max-width: " + (breakpoint || 640) + "px)";
+    const mq = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const mobile = ref(mq ? mq.matches : false);
+    if (mq) {
+      const onChange = (ev) => { mobile.value = !!ev.matches; };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+      onUnmounted(() => {
+        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+        else if (mq.removeListener) mq.removeListener(onChange);
+      });
+    }
+    return mobile;
+  }
 
   const CSS = `
 .ptd-root{display:flex;flex-direction:column;gap:12px}
@@ -56,6 +72,33 @@ export function install(sdk) {
 .ptd-fill .ptd-scroll::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.38);border-radius:6px;border:2px solid transparent;background-clip:padding-box}
 .ptd-fill .ptd-scroll::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.55);background-clip:padding-box}
 @media(max-width:700px){.ptd-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ptd-card .v-card-text{font-size:.85rem;padding:10px 2px}}
+@media(max-width:640px){
+  .ptd-root{gap:8px}
+  .ptd-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .ptd-card{border-radius:8px}
+  .ptd-card .v-card-text{padding:8px 2px;font-size:11.5px;white-space:normal;line-height:1.25}
+  .ptd-toolbar{gap:6px;align-items:stretch}
+  .ptd-actions{width:100%;gap:6px}
+  .ptd-actions .v-btn{flex:1 1 auto;min-width:0}
+  .ptd-sort{width:100%;min-width:0;max-width:none}
+  .ptd-table{overflow:visible;border-radius:0}
+  .ptd-table table,.ptd-table tbody{display:block;width:100%;min-width:0}
+  .ptd-table .v-table__wrapper{overflow:visible}
+  .ptd-table thead{display:none}
+  .ptd-row:hover{background:transparent}
+  .ptd-table tbody tr.ptd-row{display:block;border-bottom:1px solid rgba(var(--v-theme-on-surface),.08)}
+  .ptd-table tbody td{padding:0!important;display:block}
+  .ptd-row-cells{display:flex!important;flex-wrap:wrap;gap:4px 8px;min-width:0!important;min-height:0;padding:10px 10px 8px;align-items:flex-start}
+  .ptd-row-cells .ptd-cell{padding:0;min-width:0;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+  .ptd-row-cells .ptd-cell--site{flex:1 1 auto;font-size:14px;font-weight:700;white-space:nowrap}
+  .ptd-row-cells .ptd-cell--status{flex:0 0 auto}
+  .ptd-row-cells .ptd-cell--field{flex:1 1 100%;display:flex;gap:8px;align-items:flex-start}
+  .ptd-row-cells .ptd-cell--field::before{content:attr(data-label);flex:0 0 92px;color:rgba(var(--v-theme-on-surface),.58);font-weight:400}
+  .ptd-detail{padding:6px 10px 10px}
+  .ptd-cur{font-size:12px;padding:2px 4px}
+  .ptd-meta{text-align:left}
+  .ptd-empty{padding:18px 10px}
+}
 `;
 
   function ensureStyle() {
@@ -115,6 +158,7 @@ export function install(sdk) {
     props: { compact: { type: Boolean, default: false }, scrollBody: { type: Boolean, default: false } },
     setup(props) {
       ensureStyle();
+      const mobile = useMobile(640);
       const RC = (name) => resolveComponent(name);
       const loading = ref(true);
       const error = ref("");
@@ -215,9 +259,10 @@ export function install(sdk) {
       }
 
       function cell(row, index) {
-        if (index === 0) return h("div", { class: "ptd-cell ptd-nowrap" }, [siteCell(row)]);
+        const label = HEADERS[index] || "";
+        if (index === 0) return h("div", { class: "ptd-cell ptd-nowrap ptd-cell--site", "data-label": label }, [siteCell(row)]);
         if (index === 1) {
-          return h("div", { class: "ptd-cell ptd-center" }, [
+          return h("div", { class: "ptd-cell ptd-center ptd-cell--status", "data-label": label }, [
             h(RC("VChip"), {
               color: statusColor(row), variant: "tonal", size: "small", class: "ptd-chip-btn",
               title: "展开或收起完整等级规则",
@@ -226,7 +271,7 @@ export function install(sdk) {
           ]);
         }
         const value = [row.current_level, row.retained_level, row.current_data, row.retained_data, row.summary, row.update_text][index - 2];
-        return h("div", { class: "ptd-cell " + (WRAP_COLUMNS[index] ? "ptd-wrap" : "ptd-nowrap") }, value === undefined || value === null ? "" : String(value));
+        return h("div", { class: "ptd-cell ptd-cell--field " + (WRAP_COLUMNS[index] ? "ptd-wrap" : "ptd-nowrap"), "data-label": label }, value === undefined || value === null ? "" : String(value));
       }
 
       function renderDetail(row) {
@@ -262,7 +307,7 @@ export function install(sdk) {
           onClick: () => { activeFilter.value = f.key; },
         }, {
           default: () => [h(RC("VCardText"), null, {
-            default: () => [(selected ? "✓ 当前 · " : "") + f.label + " " + (counts.value[f.key] || 0)],
+            default: () => [(selected && !mobile.value ? "✓ 当前 · " : "") + f.label + " " + (counts.value[f.key] || 0)],
           })],
         });
       }
@@ -326,7 +371,7 @@ export function install(sdk) {
                   "onUpdate:modelValue": (v) => { activeSort.value = v || "retention"; },
                   items: SORTS, itemTitle: "title", itemValue: "value",
                   variant: "outlined", density: "compact", hideDetails: "auto",
-                  prependInnerIcon: "mdi-sort",
+                  prependInnerIcon: "mdi-sort-variant",
                 }),
               ]),
             ]),
@@ -365,7 +410,7 @@ export function install(sdk) {
               "onUpdate:modelValue": (v) => { activeSort.value = v || "retention"; },
               items: SORTS, itemTitle: "title", itemValue: "value",
               variant: "outlined", density: "compact", hideDetails: "auto",
-              prependInnerIcon: "mdi-sort",
+              prependInnerIcon: "mdi-sort-variant",
             }),
           ]),
         ]),
@@ -393,26 +438,54 @@ export function install(sdk) {
     props: { context: { type: Object, required: false } },
     setup(props) {
       const RC = (name) => resolveComponent(name);
+      const mobile = useMobile(640);
       const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => h(RC("VDialog"), {
-        "model-value": true,
-        "max-width": 1280,
-        width: "calc(100vw - 32px)",
-        scrollable: true,
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => h(RC("VCard"), { style: { height: "88dvh", maxHeight: "88dvh", display: "flex", flexDirection: "column" } }, {
-          default: () => [
-            h(RC("VCardTitle"), { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto" } }, [
-              h("span", { style: { fontSize: "16px", fontWeight: 600 } }, "PT 站点保号状态 · 数据统计"),
-              h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
-            ]),
-            h(RC("VCardText"), { style: { flex: "1 1 auto", height: "calc(88dvh - 56px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: "4px" } }, {
-              default: () => [h(PtdView, { scrollBody: true })],
-            }),
-          ],
-        }),
-      });
+      return () => {
+        const isMobile = mobile.value;
+        return h(RC("VDialog"), {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1280,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          scrollable: true,
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => h(RC("VCard"), {
+            style: {
+              height: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: isMobile ? "14px" : undefined,
+            },
+          }, {
+            default: () => [
+              h(RC("VCardTitle"), {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto",
+                  padding: isMobile ? "8px 12px 2px" : undefined,
+                },
+              }, [
+                h("span", { style: { fontSize: isMobile ? "15px" : "16px", fontWeight: 600 } }, "PT 站点保号状态 · 数据统计"),
+                h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+              ]),
+              h(RC("VCardText"), {
+                style: {
+                  flex: "1 1 auto",
+                  height: isMobile ? "calc(100dvh - 64px)" : "calc(88dvh - 56px)",
+                  minHeight: 0,
+                  overflow: isMobile ? "auto" : "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  padding: isMobile ? "2px 10px 10px" : undefined,
+                  paddingTop: isMobile ? "2px" : "4px",
+                },
+              }, {
+                default: () => [h(PtdView, { scrollBody: !isMobile })],
+              }),
+            ],
+          }),
+        });
+      };
     },
   });
 

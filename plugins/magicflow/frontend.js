@@ -190,7 +190,7 @@ try {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>${css}</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
-<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}html{background:rgb(var(--v-theme-background,255,255,255))}body{background:transparent}#app{height:100%}.v-application{background:transparent!important}.magicflow-page--compact{block-size:100%!important;min-block-size:0!important}.mf-loading{padding:24px;font-family:system-ui,sans-serif;color:#666}</style>
+<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}html{background:rgb(var(--v-theme-background,255,255,255))}body{background:transparent}#app{height:100%}.v-application{background:transparent!important}.magicflow-page--compact{block-size:100%!important;min-block-size:0!important}.mf-loading{padding:24px;font-family:system-ui,sans-serif;color:#666}@media(max-width:640px){.magicflow-page{padding-left:10px!important;padding-right:10px!important}.v-overlay__content{max-width:calc(100vw - 8px)!important}}</style>
 </head><body><div id="app"><div class="mf-loading">魔流加载中…</div></div>
 <script>${esc(vueJs)}</script>
 <script>${esc(vuetifyJs)}</script>
@@ -203,6 +203,22 @@ export function install(sdk) {
   const PLUGIN_ID = "magicflow";
   const srcdocCache = {};
   let assetsPromise = null;
+
+  function useMobile(breakpoint) {
+    const query = "(max-width: " + (breakpoint || 640) + "px)";
+    const mq = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const mobile = ref(mq ? mq.matches : false);
+    if (mq) {
+      const onChange = (ev) => { mobile.value = !!ev.matches; };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+      onUnmounted(() => {
+        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+        else if (mq.removeListener) mq.removeListener(onChange);
+      });
+    }
+    return mobile;
+  }
 
   if (typeof window !== "undefined") {
     window.__magicflowRpc = async (payload) => {
@@ -320,44 +336,52 @@ export function install(sdk) {
     setup(props) {
       const ui = (sdk.ui && sdk.ui.components) || {};
       const tokens = (sdk.ui && sdk.ui.tokens) || {};
+      const mobile = useMobile(640);
       const DialogCmp = ui.Dialog || resolveComponent("VDialog");
       const CardCmp = ui.Card || resolveComponent("VCard");
       const BtnCmp = ui.Button || resolveComponent("VBtn");
       const border = tokens.border || "rgba(128,128,128,0.28)";
       const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => h(DialogCmp, {
-        "model-value": true,
-        "max-width": 1440,
-        width: "calc(100vw - 32px)",
-        "onUpdate:modelValue": (open) => { if (!open) close(); },
-      }, {
-        default: () => [h(CardCmp, {
-          style: {
-            display: "flex", flexDirection: "column", height: "88dvh", maxHeight: "88dvh", overflow: "hidden",
-            border: "1px solid " + border, borderRadius: "16px",
-            background: tokens.surface || "transparent", color: tokens.text || "inherit", padding: 0,
-          },
+      return () => {
+        const isMobile = mobile.value;
+        return h(DialogCmp, {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1440,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
-          default: () => [
-            h("header", {
-              style: {
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                gap: "12px", minHeight: "56px", padding: "12px 20px",
-                borderBottom: "1px solid " + border, boxSizing: "border-box", flex: "0 0 auto",
-              },
-            }, [
-              h("div", { style: { minWidth: 0 } }, [
-                h("h2", { style: { margin: 0, fontSize: "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text || "inherit" } }, "魔流"),
-                h("div", { style: { marginTop: "3px", fontSize: "12px", color: tokens.mutedText || "inherit", opacity: 0.82 } }, "PT 自动选种与做种管理：魔力养护 + 刷流双模式"),
+          default: () => [h(CardCmp, {
+            style: {
+              display: "flex", flexDirection: "column",
+              height: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
+              overflow: "hidden",
+              border: "1px solid " + border, borderRadius: isMobile ? "14px" : "16px",
+              background: tokens.surface || "transparent", color: tokens.text || "inherit", padding: 0,
+            },
+          }, {
+            default: () => [
+              h("header", {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: isMobile ? "8px" : "12px", minHeight: isMobile ? "auto" : "56px",
+                  padding: isMobile ? "10px 12px" : "12px 20px",
+                  borderBottom: "1px solid " + border, boxSizing: "border-box", flex: "0 0 auto",
+                },
+              }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("h2", { style: { margin: 0, fontSize: isMobile ? "15px" : "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text || "inherit" } }, "魔流"),
+                  h("div", { style: { marginTop: "3px", fontSize: isMobile ? "11px" : "12px", color: tokens.mutedText || "inherit", opacity: 0.82, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "PT 自动选种与做种管理：魔力养护 + 刷流双模式"),
+                ]),
+                h(BtnCmp, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
               ]),
-              h(BtnCmp, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
-            ]),
-            h("div", {
-              style: { flex: "1 1 auto", height: "calc(88dvh - 60px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: 0, margin: 0 },
-            }, [h(MfFrame, { mode: "page", height: "100%" })]),
-          ],
-        })],
-      });
+              h("div", {
+                style: { flex: "1 1 auto", height: isMobile ? "calc(100dvh - 84px)" : "calc(88dvh - 60px)", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", padding: 0, margin: 0 },
+              }, [h(MfFrame, { mode: "page", height: "100%" })]),
+            ],
+          })],
+        });
+      };
     },
   });
 

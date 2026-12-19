@@ -1,7 +1,7 @@
 {
   "id": "meow-notify",
   "name": "MeoW消息通知（自用）",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
   "icon": "mdi-message-badge-outline",
   "api_version": 1,
@@ -38,7 +38,7 @@
         "input_type": "switch",
         "label": "启用插件",
         "default": false,
-        "icon": "mdi-toggle-switch-outline"
+        "icon": "mdi-tune-variant"
       },
       {
         "key": "include_directed",
@@ -46,7 +46,7 @@
         "label": "同时转发定向通知",
         "description": "转发指定其他渠道/用户的普通通知，私聊消息仍留原渠道",
         "default": false,
-        "icon": "mdi-bell-forward-outline"
+        "icon": "mdi-bell-ring-outline"
       },
       {
         "key": "run_once",

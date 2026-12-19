@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -88,8 +88,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.4-f499bd3a29591a58.zip",
-      "sha256": "f499bd3a29591a58cf9d879eab6a51c351a4185bd42d8d5184062b685a6fead9",
+      "package_url": "packages/qb-upload-cleanup-1.0.5-2d050e772e9d25c9.zip",
+      "sha256": "2d050e772e9d25c9de850f77c368926c39c6338ac691c4e119a89d5779c08526",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
@@ -99,7 +99,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -126,7 +126,7 @@
               "input_type": "switch",
               "label": "启用插件",
               "default": true,
-              "icon": "mdi-power-plug"
+              "icon": "mdi-power"
             },
             {
               "key": "source_url",
@@ -145,7 +145,7 @@
                 "minimum": 5,
                 "maximum": 120
               },
-              "icon": "mdi-timer-outline"
+              "icon": "mdi-clock-outline"
             },
             {
               "key": "cron",
@@ -161,7 +161,7 @@
               "input_type": "switch",
               "label": "默认仅看内站",
               "default": false,
-              "icon": "mdi-home-city-outline"
+              "icon": "mdi-home"
             },
             {
               "key": "notification_enabled",
@@ -175,22 +175,22 @@
               "input_type": "switch",
               "label": "使用代理",
               "default": false,
-              "icon": "mdi-proxy"
+              "icon": "mdi-server-network"
             },
             {
               "key": "use_browser_emulation",
               "input_type": "switch",
               "label": "启用浏览器仿真",
               "default": false,
-              "icon": "mdi-monitor-eye"
+              "icon": "mdi-eye-outline"
             }
           ]
         },
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.7-9b35d993637070d3.zip",
-      "sha256": "9b35d993637070d38ce92f01a8e2f94f83adcae50bb8747ddfbd462ab8a8407e",
+      "package_url": "packages/savept-1.0.8-e1fda95491c9f2f8.zip",
+      "sha256": "e1fda95491c9f2f81f93d49e1327f895468f6f3b0562e02001ec81ea2431a08e",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -200,7 +200,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -232,7 +232,7 @@
               "label": "启用蜂巢",
               "default": true,
               "section": "基础设置",
-              "icon": "mdi-hexagon-multiple-outline"
+              "icon": "mdi-puzzle-outline"
             },
             {
               "key": "mp_push_enabled",
@@ -312,7 +312,7 @@
               "default": true,
               "description": "包含帖子回复、评论回复和私密回复，不包含私信",
               "section": "论坛通知",
-              "icon": "mdi-reply-outline"
+              "icon": "mdi-message-text-outline"
             },
             {
               "key": "webhook_private_message",
@@ -320,7 +320,7 @@
               "label": "私信",
               "default": true,
               "section": "论坛通知",
-              "icon": "mdi-email-outline"
+              "icon": "mdi-message-text-outline"
             },
             {
               "key": "webhook_test_now",
@@ -416,7 +416,7 @@
                 "maximum": 24
               },
               "section": "重试与记录",
-              "icon": "mdi-timer-outline"
+              "icon": "mdi-clock-outline"
             },
             {
               "key": "timed_update_retry_count",
@@ -440,7 +440,7 @@
                 "maximum": 24
               },
               "section": "重试与记录",
-              "icon": "mdi-timer-outline"
+              "icon": "mdi-clock-outline"
             },
             {
               "key": "history_days",
@@ -462,7 +462,7 @@
               "default": false,
               "description": "目前仅支持国内出口 IP；代理通常会增加超时和故障点，建议保持关闭",
               "section": "行为",
-              "icon": "mdi-proxy"
+              "icon": "mdi-server-network"
             },
             {
               "key": "force_refresh",
@@ -471,14 +471,14 @@
               "default": false,
               "description": "保存后立即重新拉取身份、签到与圈子状态，执行后自动复位",
               "section": "行为",
-              "icon": "mdi-cached"
+              "icon": "mdi-refresh"
             }
           ]
         },
         "frontend_module": "frontend.js",
         "navigation": {
           "title": "蜂巢签到",
-          "icon": "mdi-hexagon-multiple-outline",
+          "icon": "mdi-puzzle-outline",
           "section": "tools",
           "order": 37
         },
@@ -494,8 +494,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.5-1767177b0502bb09.zip",
-      "sha256": "1767177b0502bb090ef8548a0396a724d3be855d9c2ff0822ddf7fcdc758d98d",
+      "package_url": "packages/fengchaosignin-1.0.6-7952c359535754a8.zip",
+      "sha256": "7952c359535754a880d49f15cc66da0db293fddb7eb7f80c651baab64926495a",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -505,7 +505,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.14",
+        "version": "1.0.15",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -555,7 +555,7 @@
               "description": "从站点管理中选择当前拥有黄星或捐赠者身份的站点；黄星失效后请及时取消。",
               "default": [],
               "span": true,
-              "icon": "mdi-star-outline",
+              "icon": "mdi-star",
               "section": "recalc"
             }
           ],
@@ -563,7 +563,7 @@
             {
               "key": "recalc",
               "title": "保号重算",
-              "icon": "mdi-shield-refresh-outline",
+              "icon": "mdi-shield-check-outline",
               "description": "首次打开（还没有快照）会实时采集一次各站点账号数据并保存快照；之后打开页面只展示上次快照，不访问站点。手动「重新计算」与定时任务都会通过 CineCircuit 实时采集各站点的等级、注册时间、魔力、做种等账号数据后重算并更新快照；Cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
             }
           ]
@@ -571,8 +571,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.14-d748d24eee4fde41.zip",
-      "sha256": "d748d24eee4fde41432fd34eed8d5446b24b6f61b7bbf43b1280c354c1a23eab",
+      "package_url": "packages/ptdepilermp-1.0.15-6ba1d202804c4325.zip",
+      "sha256": "6ba1d202804c4325234358801c91e0c6d536fd2fdc711c1229e7256f15330d6e",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -582,7 +582,7 @@
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.11",
+        "version": "1.0.12",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -633,7 +633,7 @@
               "label": "启用定时巡检",
               "description": "按 Cron 周期扫描已启用下载器的做种任务并执行淘汰策略（关闭时页面中的立即清理与干跑仍可手动触发）",
               "default": false,
-              "icon": "mdi-power-plug"
+              "icon": "mdi-power"
             },
             {
               "key": "notification_enabled",
@@ -673,7 +673,7 @@
               "default": "",
               "placeholder": "例如：-(HDArea|EPiC|WiKi|FRDS)$",
               "span": true,
-              "icon": "mdi-regex"
+              "icon": "mdi-text-search"
             },
             {
               "key": "protect_tags",
@@ -683,7 +683,7 @@
               "description": "包含任一标签的种子不会被任何规则或应急保盘清理。",
               "default": "保种,辅种,勿删,keep",
               "span": true,
-              "icon": "mdi-shield-lock-outline"
+              "icon": "mdi-shield-key-outline"
             },
             {
               "key": "rules",
@@ -714,8 +714,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.11-ce5128c8a52cf7cc.zip",
-      "sha256": "ce5128c8a52cf7cc559eb4d216895147c86f79526dfd7dee84e3bdfd8de5facc",
+      "package_url": "packages/seedcleaner-1.0.12-b876757699899e10.zip",
+      "sha256": "b876757699899e1008241ffb4d62ed9a7b11a2e6a2d585a523ad54aec5341e0e",
       "documentation": {
         "readme": "plugins/seedcleaner/README.md",
         "changelog": "plugins/seedcleaner/CHANGELOG.md"
@@ -863,7 +863,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.14",
+        "version": "1.0.15",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -966,8 +966,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.14-4b098433f6ee8996.zip",
-      "sha256": "4b098433f6ee8996c1265fa183e52a88ad135f5223ce98f14c11c425e8168d62",
+      "package_url": "packages/sitedailystatistic-1.0.15-60fa1f39cab6eefb.zip",
+      "sha256": "60fa1f39cab6eefb4e0031c37e7c08c833bfe4fc707b6a987dbe9bacd8ee5a55",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -1145,7 +1145,7 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.1.1",
+        "version": "2.1.2",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-message-badge-outline",
         "api_version": 1,
@@ -1178,7 +1178,7 @@
               "input_type": "switch",
               "label": "启用插件",
               "default": false,
-              "icon": "mdi-toggle-switch-outline"
+              "icon": "mdi-tune-variant"
             },
             {
               "key": "include_directed",
@@ -1186,7 +1186,7 @@
               "label": "同时转发定向通知",
               "description": "转发指定其他渠道/用户的普通通知，私聊消息仍留原渠道",
               "default": false,
-              "icon": "mdi-bell-forward-outline"
+              "icon": "mdi-bell-ring-outline"
             },
             {
               "key": "run_once",
@@ -1423,8 +1423,8 @@
           "icon": "mdi-message-badge-outline"
         }
       },
-      "package_url": "packages/meow-notify-2.1.1-8c5c5347342c8960.zip",
-      "sha256": "8c5c5347342c8960e9ba7d8f4221995492855fbcf49baeb4792a002b12d966d1",
+      "package_url": "packages/meow-notify-2.1.2-330b83b86c167d4a.zip",
+      "sha256": "330b83b86c167d4a15e059c267a4df4e98d36f77aa2f264d7dee06425609253c",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"
@@ -1933,7 +1933,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -2020,8 +2020,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.1-e8fc6e02be98ddd6.zip",
-      "sha256": "e8fc6e02be98ddd63455e67e825dc00ae4e8eaffbff96b66519bfb136a75d356",
+      "package_url": "packages/nexusinvitee-1.0.2-88d60e16ca5a860d.zip",
+      "sha256": "88d60e16ca5a860deec9fe32126e3758b111ac1b951dd1519ff9380cfb477855",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"
@@ -2120,7 +2120,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.1.5",
+        "version": "1.1.6",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2149,7 +2149,7 @@
               "label": "调试日志",
               "description": "打开后输出更详细的运行日志，便于排查问题",
               "default": false,
-              "icon": "mdi-bug-outline",
+              "icon": "mdi-alert-circle-outline",
               "section": "basic"
             },
             {
@@ -2158,7 +2158,7 @@
               "label": "紧凑模式",
               "description": "魔流工作台使用更紧凑的界面布局",
               "default": false,
-              "icon": "mdi-view-compact-outline",
+              "icon": "mdi-view-grid-outline",
               "section": "basic"
             },
             {
@@ -2180,7 +2180,7 @@
                 "minimum": 0,
                 "maximum": 1680
               },
-              "icon": "mdi-clock-alert-outline",
+              "icon": "mdi-clock-outline",
               "section": "basic"
             },
             {
@@ -2206,7 +2206,7 @@
                 "minimum": 0,
                 "maximum": 100
               },
-              "icon": "mdi-trending-down",
+              "icon": "mdi-chart-box-outline",
               "section": "basic"
             },
             {
@@ -2224,7 +2224,7 @@
               "label": "每日日报",
               "description": "每天定时推送一次魔流运行日报",
               "default": false,
-              "icon": "mdi-calendar-today-outline",
+              "icon": "mdi-calendar",
               "section": "basic"
             },
             {
@@ -2277,8 +2277,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.1.5-1228df1324a18d32.zip",
-      "sha256": "1228df1324a18d32cbfbfcb0444b3bd02880f12d81347dfa471c06c7b26f2dcf",
+      "package_url": "packages/magicflow-1.1.6-b0f34126ad2873a7.zip",
+      "sha256": "b0f34126ad2873a70f6f4352883a170ebf6edd64895b6a297ff89b55ae598ac1",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"

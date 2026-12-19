@@ -1,5 +1,10 @@
 # 更新日志
 
+## [1.1.6] - 2026-12-20
+
+- 优化手机端显示：统计弹窗贴近全屏并扩大魔流工作台可视高度，标题区收紧，内页左右边距缩小，设置弹层适配手机宽度。
+- 修正部分配置项图标在 CC 中显示为问号的问题。
+
 ## [1.1.5] - 2026-12-20
 
 - 修复兼容响应对象转换时带 `content-encoding: zstd/gzip` 头导致 httpx 二次解压失败、退化为普通 httpx.Response（仍缺 `.ok`）的问题：转换时移除 content-encoding/content-length/transfer-encoding 头

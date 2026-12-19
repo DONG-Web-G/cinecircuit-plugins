@@ -1,7 +1,7 @@
 {
   "id": "magicflow",
   "name": "魔流",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
   "icon": "mdi-lightning-bolt-outline",
   "api_version": 2,
@@ -38,7 +38,7 @@
         "label": "调试日志",
         "description": "打开后输出更详细的运行日志，便于排查问题",
         "default": false,
-        "icon": "mdi-bug-outline",
+        "icon": "mdi-alert-circle-outline",
         "section": "basic"
       },
       {
@@ -47,7 +47,7 @@
         "label": "紧凑模式",
         "description": "魔流工作台使用更紧凑的界面布局",
         "default": false,
-        "icon": "mdi-view-compact-outline",
+        "icon": "mdi-view-grid-outline",
         "section": "basic"
       },
       {
@@ -69,7 +69,7 @@
           "minimum": 0,
           "maximum": 1680
         },
-        "icon": "mdi-clock-alert-outline",
+        "icon": "mdi-clock-outline",
         "section": "basic"
       },
       {
@@ -95,7 +95,7 @@
           "minimum": 0,
           "maximum": 100
         },
-        "icon": "mdi-trending-down",
+        "icon": "mdi-chart-box-outline",
         "section": "basic"
       },
       {
@@ -113,7 +113,7 @@
         "label": "每日日报",
         "description": "每天定时推送一次魔流运行日报",
         "default": false,
-        "icon": "mdi-calendar-today-outline",
+        "icon": "mdi-calendar",
         "section": "basic"
       },
       {
