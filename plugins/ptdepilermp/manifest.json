@@ -1,0 +1,83 @@
+{
+  "id": "ptdepilermp",
+  "name": "PT 站点保号状态",
+  "version": "1.0.3",
+  "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
+  "icon": "mdi-shield-check-outline",
+  "api_version": 1,
+  "entrypoint": "plugin:PtDepilerPlugin",
+  "permissions": [
+    "site:read"
+  ],
+  "capabilities": [
+    "scheduled_task",
+    "plugin_page"
+  ],
+  "events": [],
+  "schedule_seconds": 86400,
+  "frontend_module": "frontend.js",
+  "navigation": {
+    "title": "PT站点保号",
+    "icon": "mdi-shield-check-outline",
+    "section": "tools",
+    "order": 37,
+    "visibility_config_key": "show_in_nav"
+  },
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "fields": [
+      {
+        "key": "show_in_nav",
+        "input_type": "switch",
+        "label": "在左侧导航显示插件页面",
+        "description": "开启后在左侧「工具」导航出现「PT站点保号」入口，点击进入完整插件页面",
+        "default": true,
+        "icon": "mdi-view-dashboard-outline",
+        "section": "recalc"
+      },
+      {
+        "key": "run_once",
+        "input_type": "switch",
+        "label": "立即重新计算一次",
+        "description": "保存配置后立即使用 CineCircuit 已保存的站点快照重算保号结果（不访问 PT 站点）。",
+        "default": false,
+        "icon": "mdi-refresh",
+        "section": "recalc"
+      },
+      {
+        "key": "cron",
+        "input_type": "cron",
+        "label": "保号数据重算周期",
+        "description": "留空时不创建定时重算任务；只读取已保存的站点快照并重新计算，不会连接 PT 站点。",
+        "default": "",
+        "placeholder": "0 8 * * *",
+        "span": true,
+        "icon": "mdi-calendar-clock",
+        "section": "recalc"
+      },
+      {
+        "key": "donor_sites",
+        "input_type": "resource_multi_select",
+        "resource_kind": "site",
+        "label": "黄星/捐赠者特殊保号站点",
+        "description": "从站点管理中选择当前拥有黄星或捐赠者身份的站点；黄星失效后请及时取消。",
+        "default": [],
+        "span": true,
+        "icon": "mdi-star-outline",
+        "section": "recalc"
+      }
+    ],
+    "sections": [
+      {
+        "key": "recalc",
+        "title": "保号重算",
+        "icon": "mdi-shield-refresh-outline",
+        "description": "立即重算和 cron 只读取 CineCircuit 已保存的站点快照并重新计算保号结果，不会连接 PT 站点；cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
+      }
+    ]
+  }
+}

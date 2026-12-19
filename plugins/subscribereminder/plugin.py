@@ -1,0 +1,382 @@
+"""CineCircuit 订阅提醒（移植自 thsrite/MoviePilot-Plugins subscribereminder v2.0.0）。
+
+每个 Cron 周期读取订阅，查询当天播出的剧集与当天上映的电影，
+按每 8 条一批调用 CineCircuit 系统通知推送提醒。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+from app.modules.plugins.contracts import (
+    PluginApiRequest,
+    PluginBase,
+    PluginContext,
+)
+
+from .manifest import manifest
+
+NAMESPACE = "subscribereminder"
+PLUGIN_VERSION = "1.0.3"
+LAST_RUN_KEY = "last_run"
+SUBTYPE_VALUES = {"movie", "tv"}
+MSG_TYPES = ("Plugin", "Manual", "Subscribe", "Download")
+
+DEFAULT_CONFIG: Dict[str, Any] = {
+    "enabled": False,
+    "run_once": False,
+    "onlyonce": False,
+    "cron": "0 9 * * *",
+    "time": 9,
+    "subtype": ["movie", "tv"],
+    "msgtype": "Plugin",
+    "notification_enabled": True,
+}
+
+
+def _to_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in {"1", "true", "yes", "on", "y"}:
+            return True
+        if text in {"0", "false", "no", "off", "n", ""}:
+            return False
+    return default
+
+
+def _normalize_subtype(raw: Any) -> List[str]:
+    if isinstance(raw, str):
+        values = [item.strip().casefold() for item in raw.replace("，", ",").split(",")]
+    elif isinstance(raw, (list, tuple, set)):
+        values = [str(item).strip().casefold() for item in raw]
+    else:
+        values = []
+    result: List[str] = []
+    for value in values:
+        if value in SUBTYPE_VALUES and value not in result:
+            result.append(value)
+    return result or ["movie", "tv"]
+
+
+def _normalize_config(raw: Any) -> Dict[str, Any]:
+    cfg = dict(DEFAULT_CONFIG)
+    if not isinstance(raw, dict):
+        return cfg
+    cfg["enabled"] = _to_bool(raw.get("enabled"), False)
+    cfg["run_once"] = _to_bool(raw.get("run_once"), False)
+    cfg["onlyonce"] = _to_bool(raw.get("onlyonce"), False)
+    cfg["cron"] = str(raw.get("cron") or DEFAULT_CONFIG["cron"]).strip() or DEFAULT_CONFIG["cron"]
+    time_raw = raw.get("time", 9)
+    try:
+        hour = int(str(time_raw).strip())
+    except (TypeError, ValueError):
+        hour = 9
+    cfg["time"] = hour if 0 <= hour <= 23 else 9
+    cfg["subtype"] = _normalize_subtype(raw.get("subtype"))
+    msgtype = str(raw.get("msgtype") or "Plugin").strip()
+    cfg["msgtype"] = msgtype if msgtype else "Plugin"
+    cfg["notification_enabled"] = _to_bool(raw.get("notification_enabled"), True)
+    return cfg
+
+
+def _config_service() -> Any:
+    from app.modules.config.service import ConfigService
+
+    return ConfigService()
+
+
+def _load_subscriptions() -> List[Dict[str, Any]]:
+    """读取全部订阅（跨用户），失败时返回空列表。"""
+    service = _config_service()
+    for getter in (
+        lambda: service.get_subscriptions(),
+        lambda: service.get_subscriptions(None),
+        lambda: service._subscriptions(None),
+    ):
+        try:
+            result = getter()
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(result, list):
+            return [item for item in result if isinstance(item, dict)]
+    return []
+
+
+def _sub_field(item: Dict[str, Any], *keys: Any) -> Any:
+    for key in keys:
+        value = item.get(key)
+        if value not in (None, ""):
+            return value
+    return None
+
+
+def _display_name(item: Dict[str, Any]) -> str:
+    title = str(_sub_field(item, "title", "name", "identity_title_key") or "").strip()
+    year = _sub_field(item, "year", "identity_year")
+    if year:
+        return f"{title} ({year})"
+    return title
+
+
+def _date_part(value: Any) -> str:
+    return str(value or "").strip().split("T", 1)[0]
+
+
+def _extract_episodes(detail: Any, season: int) -> List[Dict[str, Any]]:
+    if not isinstance(detail, dict):
+        return []
+    seasons = detail.get("seasons")
+    if isinstance(seasons, list):
+        for item in seasons:
+            if not isinstance(item, dict):
+                continue
+            try:
+                number = int(item.get("season_number", item.get("season", -1)))
+            except (TypeError, ValueError):
+                continue
+            if number != season:
+                continue
+            episodes = item.get("episodes")
+            if isinstance(episodes, list) and episodes:
+                return [ep for ep in episodes if isinstance(ep, dict)]
+    episodes = detail.get("episodes")
+    if isinstance(episodes, list):
+        matched = []
+        for ep in episodes:
+            if not isinstance(ep, dict):
+                continue
+            sn = ep.get("season_number")
+            if sn is None or str(sn) == str(season):
+                matched.append(ep)
+        if matched:
+            return matched
+    return []
+
+
+class SubscribeReminderPlugin(PluginBase):
+    manifest = manifest
+    disabled_read_actions = ("status",)
+    api_action_timeouts = {"status": 10}
+
+    # ------------------------------------------------------------ helpers
+    @staticmethod
+    def _state(context: PluginContext) -> Any:
+        return context.state.scoped(NAMESPACE)
+
+    async def _tv_reminder(
+        self, context: PluginContext, item: Dict[str, Any], today: str
+    ) -> Optional[Dict[str, Any]]:
+        season_raw = _sub_field(item, "season")
+        if season_raw in (None, ""):
+            return None
+        try:
+            season = int(season_raw)
+        except (TypeError, ValueError):
+            return None
+        source_key = str(_sub_field(item, "source_key", "identity_source_key") or "").strip()
+        source_id = str(_sub_field(item, "source_id", "identity_source_id") or "").strip()
+        title = str(_sub_field(item, "title", "name", "identity_title_key") or "").strip()
+        if not source_key or not (source_id or title):
+            context.logger.warning(f"订阅 {title or source_id} 缺少有效媒体身份，跳过电视剧提醒")
+            return None
+        year = _sub_field(item, "year", "identity_year")
+        payload: Dict[str, Any] = {
+            "source_id": source_id,
+            "title": title,
+            "media_type": "tv",
+            "include_seasons": True,
+        }
+        if year:
+            payload["year"] = str(year)
+        detail = await context.media.detail(source_key, payload)
+        episodes = _extract_episodes(detail, season)
+        numbers = sorted({
+            int(ep.get("episode_number"))
+            for ep in episodes
+            if ep.get("episode_number") is not None
+            and _date_part(ep.get("air_date")) == today
+        })
+        if not numbers:
+            return None
+        episode_text = (
+            f"E{numbers[0]:02d}-E{numbers[-1]:02d}"
+            if len(numbers) > 1
+            else f"E{numbers[0]:02d}"
+        )
+        image = _sub_field(item, "backdrop", "poster") or ""
+        return {
+            "name": _display_name(item),
+            "season": f"S{season:02d}",
+            "episode": episode_text,
+            "image": image,
+        }
+
+    async def _movie_reminder(
+        self, context: PluginContext, item: Dict[str, Any], today: str
+    ) -> Optional[Dict[str, Any]]:
+        source_key = str(_sub_field(item, "source_key", "identity_source_key") or "").strip()
+        source_id = str(_sub_field(item, "source_id", "identity_source_id") or "").strip()
+        title = str(_sub_field(item, "title", "name", "identity_title_key") or "").strip()
+        if not source_key or not (source_id or title):
+            context.logger.warning(f"订阅 {title or source_id} 缺少有效媒体身份，跳过电影提醒")
+            return None
+        year = _sub_field(item, "year", "identity_year")
+        payload: Dict[str, Any] = {
+            "source_id": source_id,
+            "title": title,
+            "media_type": "movie",
+        }
+        if year:
+            payload["year"] = str(year)
+        detail = await context.media.detail(source_key, payload)
+        if not isinstance(detail, dict):
+            return None
+        release = _date_part(
+            detail.get("release_date") or detail.get("air_date") or detail.get("premiere_date")
+        )
+        if release != today:
+            return None
+        image = _sub_field(item, "backdrop", "poster") or ""
+        return {"name": _display_name(item), "image": image}
+
+    async def _send_batches(
+        self,
+        context: PluginContext,
+        items: List[Dict[str, Any]],
+        title: str,
+        prefix: str,
+        include_episodes: bool = False,
+    ) -> Dict[str, Any]:
+        sent = 0
+        skipped = 0
+        last_error = ""
+        for offset in range(0, len(items), 8):
+            batch = items[offset : offset + 8]
+            if include_episodes:
+                text = "".join(
+                    f"{prefix}{item['name']} {item['season']}{item['episode']}\n"
+                    for item in batch
+                )
+            else:
+                text = "".join(f"{prefix}{item['name']}\n" for item in batch)
+            try:
+                result = await context.notifications.send(title, text)
+                if isinstance(result, dict) and result.get("skipped"):
+                    skipped += 1
+                    last_error = str(result.get("reason") or "skipped")
+                else:
+                    sent += 1
+                context.logger.info(f"推送{title}：{text}")
+            except Exception as error:  # noqa: BLE001
+                last_error = str(error)
+                context.logger.error(f"推送{title}失败：{error}")
+        return {"sent": sent, "skipped": skipped, "error": last_error}
+
+    # ------------------------------------------------------------ run
+    async def run(self, context: PluginContext) -> Dict[str, Any]:
+        cfg = _normalize_config(dict(context.config or {}))
+        trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
+        now = datetime.now()
+        if trigger == "scheduled" and not cfg["enabled"]:
+            return {"status": "skipped", "reason": "disabled"}
+        today = now.date().isoformat()
+        selected = set(cfg["subtype"])
+        if not selected:
+            return {"status": "skipped", "reason": "empty_subtype"}
+
+        subscriptions = _load_subscriptions()
+        tv_items: List[Dict[str, Any]] = []
+        movie_items: List[Dict[str, Any]] = []
+        failures = 0
+        for item in subscriptions:
+            if _to_bool(item.get("enabled", True), True) is False:
+                continue
+            media_type = str(_sub_field(item, "media_type", "type") or "").strip().lower()
+            try:
+                if media_type == "tv" and "tv" in selected:
+                    result = await self._tv_reminder(context, item, today)
+                    if result:
+                        tv_items.append(result)
+                elif media_type == "movie" and "movie" in selected:
+                    result = await self._movie_reminder(context, item, today)
+                    if result:
+                        movie_items.append(result)
+            except Exception as error:  # noqa: BLE001
+                failures += 1
+                context.logger.error(
+                    f"订阅 {_sub_field(item, 'title', 'name') or '未知'} 更新查询失败：{error}"
+                )
+
+        summary: Dict[str, Any] = {
+            "today": today,
+            "subscriptions": len(subscriptions),
+            "tv_count": len(tv_items),
+            "movie_count": len(movie_items),
+            "failures": failures,
+            "tv_items": [f"{it['name']} {it['season']}{it['episode']}" for it in tv_items[:50]],
+            "movie_items": [it["name"] for it in movie_items[:50]],
+            "sent": 0,
+            "skipped": 0,
+            "error": "",
+        }
+        if tv_items:
+            res = await self._send_batches(
+                context, tv_items, "电视剧更新", "📺︎", include_episodes=True
+            )
+            summary["sent"] += res["sent"]
+            summary["skipped"] += res["skipped"]
+            summary["error"] = summary["error"] or res["error"]
+        if movie_items:
+            res = await self._send_batches(context, movie_items, "电影更新", "📽︎")
+            summary["sent"] += res["sent"]
+            summary["skipped"] += res["skipped"]
+            summary["error"] = summary["error"] or res["error"]
+
+        if not tv_items and not movie_items:
+            context.logger.info(f"订阅提醒：{today} 没有当天更新的订阅内容")
+        elif summary["skipped"] and not summary["sent"]:
+            context.logger.warning(
+                f"订阅提醒：通知未发送（{summary['error']}），请开启插件“通知发送”并配置系统通知渠道"
+            )
+        record = {
+            "time": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "trigger": trigger,
+            **{k: summary[k] for k in ("today", "subscriptions", "tv_count", "movie_count", "failures", "sent", "skipped", "error")},
+        }
+        try:
+            self._state(context).set(LAST_RUN_KEY, record)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"status": "completed", **summary}
+
+    # ------------------------------------------------------------ API
+    async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
+        action = str(request.action or "").strip().lower()
+        if action == "status":
+            cfg = _normalize_config(dict(context.config or {}))
+            last_run = None
+            try:
+                last_run = self._state(context).get(LAST_RUN_KEY)
+            except Exception:  # noqa: BLE001
+                last_run = None
+            try:
+                count = len(_load_subscriptions())
+            except Exception:  # noqa: BLE001
+                count = 0
+            today = datetime.now().date().isoformat()
+            return {
+                "success": True,
+                "message": "",
+                "data": {
+                    "config": cfg,
+                    "last_run": last_run if isinstance(last_run, dict) else None,
+                    "today": today,
+                    "subscription_count": count,
+                },
+            }
+        raise KeyError(f"未知操作：{action}")

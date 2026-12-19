@@ -1,0 +1,496 @@
+"""CineCircuit 站点每日数据统计（移植自 xiangt920/MoviePilot-Plugins sitedailystatistic v4.0）。
+
+每天按 Cron（默认 23:59）读取 CineCircuit 已保存的 PT 站点快照，保存当天站点数据，
+生成今日上传/下载占比与站点明细，并按配置口径推送「站点数据统计」系统通知。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+
+from app.modules.plugins.contracts import (
+    PluginApiRequest,
+    PluginBase,
+    PluginContext,
+)
+
+from .manifest import manifest
+
+NAMESPACE = "sitedailystatistic"
+PLUGIN_VERSION = "1.0.3"
+DAYS_KEY = "days"
+MAX_DAYS = 60
+NOTIFY_TYPES = {"", "inc", "all"}
+DASHBOARD_TYPES = {"today", "total", "all"}
+
+DEFAULT_CONFIG: Dict[str, Any] = {
+    "enabled": False,
+    "run_once": False,
+    "onlyonce": False,
+    "cron": "59 23 * * *",
+    "dashboard_type": "today",
+    "notify_type": "",
+    "notification_enabled": True,
+}
+
+SIZE_UNITS = {
+    "B": 1.0,
+    "K": 1024.0,
+    "KB": 1024.0,
+    "M": 1024.0**2,
+    "MB": 1024.0**2,
+    "G": 1024.0**3,
+    "GB": 1024.0**3,
+    "T": 1024.0**4,
+    "TB": 1024.0**4,
+    "P": 1024.0**5,
+    "PB": 1024.0**5,
+    "E": 1024.0**6,
+    "EB": 1024.0**6,
+}
+_SIZE_RE = re.compile(r"^([0-9]*\.?[0-9]+)\s*([A-Za-z]*)$")
+
+
+def _to_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in {"1", "true", "yes", "on", "y"}:
+            return True
+        if text in {"0", "false", "no", "off", "n", ""}:
+            return False
+    return default
+
+
+def _parse_number(value: Any) -> float:
+    if value is None or isinstance(value, bool):
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip().replace(",", "")
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _parse_size(value: Any) -> float:
+    if value is None or isinstance(value, bool):
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return 0.0
+    match = _SIZE_RE.match(text)
+    if not match:
+        return 0.0
+    number = float(match.group(1))
+    unit = (match.group(2) or "B").upper()
+    return number * SIZE_UNITS.get(unit, 1.0)
+
+
+def _fmt_size(value: Any) -> str:
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        number = 0.0
+    if number < 0:
+        number = 0.0
+    for unit in ("B", "KB", "MB", "GB", "TB", "PB"):
+        if number < 1024.0 or unit == "PB":
+            if unit == "B":
+                return f"{int(number)} B"
+            return f"{number:.2f} {unit}"
+        number /= 1024.0
+    return f"{number:.2f} PB"
+
+
+def _gb(value: Any) -> float:
+    return round(float(value or 0) / 1024.0 / 1024.0 / 1024.0, 1)
+
+
+def _gb2(value: Any) -> float:
+    return round(float(value or 0) / 1024.0 / 1024.0 / 1024.0, 2)
+
+
+def _format_bonus(value: Any) -> str:
+    try:
+        return f"{float(value):,.1f}"
+    except (TypeError, ValueError):
+        return "0.0"
+
+
+def _normalize_config(raw: Any) -> Dict[str, Any]:
+    cfg = dict(DEFAULT_CONFIG)
+    if not isinstance(raw, dict):
+        return cfg
+    cfg["enabled"] = _to_bool(raw.get("enabled"), False)
+    cfg["run_once"] = _to_bool(raw.get("run_once"), False)
+    cfg["onlyonce"] = _to_bool(raw.get("onlyonce"), False)
+    cfg["cron"] = str(raw.get("cron") or DEFAULT_CONFIG["cron"]).strip() or DEFAULT_CONFIG["cron"]
+    dashboard_type = str(raw.get("dashboard_type") or "today").strip().lower()
+    cfg["dashboard_type"] = dashboard_type if dashboard_type in DASHBOARD_TYPES else "today"
+    notify_type = str(raw.get("notify_type") or "").strip().lower()
+    cfg["notify_type"] = notify_type if notify_type in NOTIFY_TYPES else ""
+    cfg["notification_enabled"] = _to_bool(raw.get("notification_enabled"), True)
+    return cfg
+
+
+def _config_service() -> Any:
+    from app.modules.config.service import ConfigService
+
+    return ConfigService()
+
+
+def _state(context: PluginContext) -> Any:
+    return context.state.scoped(NAMESPACE)
+
+
+def _state_get(context: PluginContext, key: str, default: Any = None) -> Any:
+    try:
+        value = _state(context).get(key)
+    except Exception:  # noqa: BLE001
+        return default
+    return default if value is None else value
+
+
+def _state_set(context: PluginContext, key: str, value: Any) -> None:
+    try:
+        _state(context).set(key, value)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load_days(context: PluginContext) -> List[str]:
+    days = _state_get(context, DAYS_KEY, [])
+    if not isinstance(days, list):
+        return []
+    return sorted({str(day) for day in days if isinstance(day, str)})
+
+
+def _load_day(context: PluginContext, date: str) -> Optional[Dict[str, Any]]:
+    doc = _state_get(context, f"day:{date}", None)
+    if isinstance(doc, dict) and isinstance(doc.get("sites"), list):
+        return doc
+    return None
+
+
+def _latest_day_before(context: PluginContext, date: str) -> Optional[Dict[str, Any]]:
+    for day in reversed(_load_days(context)):
+        if day < date:
+            doc = _load_day(context, day)
+            if doc is not None:
+                return doc
+    return None
+
+
+def _save_day(context: PluginContext, date: str, sites: List[Dict[str, Any]]) -> None:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    doc = {"date": date, "saved_at": now, "sites": sites}
+    _state_set(context, f"day:{date}", doc)
+    days = [d for d in _load_days(context) if d != date]
+    days.append(date)
+    days.sort()
+    for stale in days[:-MAX_DAYS]:
+        try:
+            _state(context).delete(f"day:{stale}")
+        except Exception:  # noqa: BLE001
+            pass
+    days = days[-MAX_DAYS:]
+    _state_set(context, DAYS_KEY, days)
+
+
+def _safe_int(value: Any) -> int:
+    try:
+        return int(float(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+class SiteDailyStatisticPlugin(PluginBase):
+    manifest = manifest
+    disabled_read_actions = ("page",)
+    api_action_timeouts = {"page": 15, "refresh": 30}
+
+    # ------------------------------------------------------------ data
+    def _collect_sites(self, context: PluginContext) -> List[Dict[str, Any]]:
+        """读取 CineCircuit 已保存的 PT 站点快照并标准化为站点数据列表。"""
+        try:
+            rows = _config_service().get_source_instances(provider="pt", redact=False)
+        except Exception as error:  # noqa: BLE001
+            raise RuntimeError(f"读取站点快照失败：{error}") from error
+        today = datetime.now().date().isoformat()
+        sites: List[Dict[str, Any]] = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or row.get("enabled") is False:
+                continue
+            cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
+            last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
+            data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
+            updated_day = today
+            checked_at = last_check.get("checked_at")
+            if checked_at:
+                try:
+                    updated_day = datetime.fromtimestamp(float(checked_at)).date().isoformat()
+                except (TypeError, ValueError, OSError, OverflowError):
+                    updated_day = today
+            hostname = ""
+            try:
+                hostname = urlparse(str(cfg.get("base_url") or "")).hostname or ""
+            except ValueError:
+                hostname = ""
+            sites.append({
+                "site_name": str(row.get("name") or row.get("uid") or "未知站点"),
+                "domain": hostname,
+                "username": str(data.get("username") or data.get("user_name") or ""),
+                "user_level": str(
+                    data.get("user_level") or data.get("level") or data.get("userLevel") or ""
+                ),
+                "upload": int(_parse_size(data.get("uploaded", data.get("upload")))),
+                "download": int(_parse_size(data.get("downloaded", data.get("download")))),
+                "ratio": _parse_number(data.get("ratio")),
+                "bonus": _parse_number(data.get("bonus")),
+                "seeding": _safe_int(data.get("seeding", data.get("seeding_count"))),
+                "seeding_size": int(
+                    _parse_size(data.get("seeding_size", data.get("seedingSize")))
+                ),
+                "updated_day": updated_day,
+                "check_ok": bool(last_check.get("ok", bool(data))),
+                "raw": {
+                    "uploaded": data.get("uploaded"),
+                    "downloaded": data.get("downloaded"),
+                    "ratio": data.get("ratio"),
+                    "bonus": data.get("bonus"),
+                },
+            })
+        sites.sort(key=lambda item: item.get("upload") or 0, reverse=True)
+        return sites
+
+    @staticmethod
+    def _fill_missing(sites: List[Dict[str, Any]], previous: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """对缺少数据的站点，沿用最近一次快照的数值（对应原版“以昨日数据填充今日”）。"""
+        if not previous:
+            return sites
+        prev_map = {
+            str(item.get("site_name")): item
+            for item in previous.get("sites", [])
+            if isinstance(item, dict)
+        }
+        filled: List[Dict[str, Any]] = []
+        for site in sites:
+            prev = prev_map.get(str(site.get("site_name")))
+            item = dict(site)
+            if prev:
+                has_data = bool(item.get("check_ok")) and bool(
+                    item.get("upload") or item.get("download")
+                )
+                if not has_data:
+                    for key in ("upload", "download", "ratio", "bonus", "seeding", "seeding_size"):
+                        item[key] = prev.get(key, item.get(key)) or 0
+                    if not item.get("username"):
+                        item["username"] = prev.get("username") or ""
+                    if not item.get("user_level"):
+                        item["user_level"] = prev.get("user_level") or ""
+                    item["updated_day"] = prev.get("updated_day") or item.get("updated_day")
+                    item["filled_from"] = prev.get("updated_day") or ""
+                else:
+                    for key in ("username", "user_level", "seeding", "seeding_size"):
+                        if item.get(key) in (None, ""):
+                            item[key] = prev.get(key) or item.get(key) or ("" if key in {"username", "user_level"} else 0)
+            filled.append(item)
+        filled.sort(key=lambda item: item.get("upload") or 0, reverse=True)
+        return filled
+
+    @staticmethod
+    def _build_notify(today_sites: List[Dict[str, Any]], yesterday_sites: List[Dict[str, Any]], today: str, notify_type: str) -> Tuple[str, str]:
+        """按原版口径组装「站点数据统计」通知文本，返回 (title, text)。"""
+        y_map = {
+            str(site.get("site_name")): site
+            for site in yesterday_sites
+            if isinstance(site, dict)
+        }
+        messages: Dict[float, str] = {}
+        inc_uploads = 0
+        inc_downloads = 0
+        for index, site in enumerate(today_sites):
+            name = str(site.get("site_name") or "未知站点")
+            upload = int(site.get("upload") or 0)
+            download = int(site.get("download") or 0)
+            updated_date = str(site.get("updated_day") or "")
+            if notify_type == "inc" and y_map.get(name):
+                upload -= int(y_map[name].get("upload") or 0)
+                download -= int(y_map[name].get("download") or 0)
+            if updated_date and updated_date != today:
+                updated_text = f"（{updated_date}）"
+            else:
+                updated_text = ""
+            if upload > 0 or download > 0:
+                inc_uploads += upload
+                inc_downloads += download
+                messages[upload + (index / 1000)] = (
+                    f"【{name}】{updated_text}\n"
+                    + f"上传量：{_fmt_size(upload)}\n"
+                    + f"下载量：{_fmt_size(download)}\n"
+                    + "————————————"
+                )
+        if not inc_uploads and not inc_downloads:
+            return "", ""
+        sorted_messages = [messages[key] for key in sorted(messages.keys(), reverse=True)]
+        sorted_messages.insert(
+            0,
+            "【汇总】\n"
+            f"总上传：{_fmt_size(inc_uploads)}\n"
+            f"总下载：{_fmt_size(inc_downloads)}\n"
+            "————————————",
+        )
+        return "站点数据统计", "\n".join(sorted_messages)
+
+    # ------------------------------------------------------------ run
+    async def run(self, context: PluginContext) -> Dict[str, Any]:
+        cfg = _normalize_config(dict(context.config or {}))
+        trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
+        if trigger == "scheduled" and not cfg["enabled"]:
+            return {"status": "skipped", "reason": "disabled"}
+
+        today = datetime.now().date().isoformat()
+        previous = _latest_day_before(context, today)
+        try:
+            sites = self._collect_sites(context)
+        except Exception as error:  # noqa: BLE001
+            context.logger.error(f"站点每日数据统计：{error}")
+            return {"status": "failed", "reason": str(error)}
+        if not sites:
+            context.logger.warning("站点每日数据统计：未读取到已启用的 PT 站点快照")
+            return {"status": "skipped", "reason": "no_sites"}
+        sites = self._fill_missing(sites, previous)
+        _save_day(context, today, sites)
+
+        result: Dict[str, Any] = {
+            "status": "completed",
+            "today": today,
+            "sites": len(sites),
+            "upload_total": sum(int(s.get("upload") or 0) for s in sites),
+            "download_total": sum(int(s.get("download") or 0) for s in sites),
+            "notified": False,
+        }
+        notify_type = cfg.get("notify_type") or ""
+        if notify_type:
+            yesterday_doc = _load_day(context, (datetime.now().date() - timedelta(days=1)).isoformat())
+            yesterday_sites = (yesterday_doc or {}).get("sites") or []
+            title, text = self._build_notify(sites, yesterday_sites, today, notify_type)
+            if title and text:
+                try:
+                    res = await context.notifications.send(title, text)
+                    if isinstance(res, dict) and res.get("skipped"):
+                        result["notified"] = False
+                        result["notify_skipped"] = res.get("reason") or "skipped"
+                        context.logger.warning(
+                            "站点每日数据统计：通知未发送，请开启插件“通知发送”并配置系统通知渠道"
+                        )
+                    else:
+                        result["notified"] = True
+                except Exception as error:  # noqa: BLE001
+                    context.logger.error(f"站点每日数据统计通知发送失败：{error}")
+            else:
+                context.logger.info(f"站点每日数据统计：{today} 没有可推送的上传/下载数据")
+        return result
+
+    # ------------------------------------------------------------ page data
+    def _build_page(self, context: PluginContext) -> Dict[str, Any]:
+        cfg = _normalize_config(dict(context.config or {}))
+        days = _load_days(context)
+        latest_date = days[-1] if days else ""
+        latest = _load_day(context, latest_date) if latest_date else None
+        sites = (latest or {}).get("sites") or []
+        yesterday = _load_day(
+            context, (datetime.strptime(latest_date, "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
+        ) if latest_date else None
+        yesterday_sites = (yesterday or {}).get("sites") or []
+        y_map = {str(s.get("site_name")): s for s in yesterday_sites if isinstance(s, dict)}
+
+        total_upload = sum(int(s.get("upload") or 0) for s in sites)
+        total_download = sum(int(s.get("download") or 0) for s in sites)
+        total_seed = sum(int(s.get("seeding") or 0) for s in sites)
+        total_seed_size = sum(int(s.get("seeding_size") or 0) for s in sites)
+
+        upload_items: List[Dict[str, Any]] = []
+        download_items: List[Dict[str, Any]] = []
+        table_rows: List[Dict[str, Any]] = []
+        for site in sites:
+            name = str(site.get("site_name") or "")
+            prev = y_map.get(name)
+            inc_upload = int(site.get("upload") or 0) - (int(prev.get("upload") or 0) if prev else 0)
+            inc_download = int(site.get("download") or 0) - (int(prev.get("download") or 0) if prev else 0)
+            inc_upload = max(0, inc_upload)
+            inc_download = max(0, inc_download)
+            if inc_upload > 0:
+                upload_items.append({"name": name, "value_gb": _gb2(inc_upload)})
+            if inc_download > 0:
+                download_items.append({"name": name, "value_gb": _gb2(inc_download)})
+            table_rows.append({
+                "site_name": name,
+                "domain": site.get("domain") or "",
+                "username": site.get("username") or "—",
+                "user_level": site.get("user_level") or "—",
+                "upload": _fmt_size(site.get("upload")),
+                "download": _fmt_size(site.get("download")),
+                "ratio": f"{_parse_number(site.get('ratio')):.3f}",
+                "bonus": _format_bonus(site.get("bonus") or 0),
+                "seeding": _safe_int(site.get("seeding")),
+                "seeding_size": _fmt_size(site.get("seeding_size")),
+                "updated_day": site.get("updated_day") or "",
+            })
+        upload_items.sort(key=lambda item: item["value_gb"], reverse=True)
+        download_items.sort(key=lambda item: item["value_gb"], reverse=True)
+        return {
+            "config": cfg,
+            "today": latest_date,
+            "saved_at": (latest or {}).get("saved_at") or "",
+            "has_data": bool(sites),
+            "days": len(days),
+            "total": {
+                "upload": _fmt_size(total_upload),
+                "download": _fmt_size(total_download),
+                "seeding": f"{total_seed:,}",
+                "seeding_size": _fmt_size(total_seed_size),
+                "upload_bytes": total_upload,
+                "download_bytes": total_download,
+            },
+            "today_upload": {
+                "total_gb": round(sum(i["value_gb"] for i in upload_items), 2),
+                "items": upload_items,
+            },
+            "today_download": {
+                "total_gb": round(sum(i["value_gb"] for i in download_items), 2),
+                "items": download_items,
+            },
+            "sites": table_rows,
+        }
+
+    # ------------------------------------------------------------ API
+    async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
+        action = str(request.action or "").strip().lower()
+        if action == "page":
+            return {"success": True, "message": "", "data": self._build_page(context)}
+        if action == "refresh":
+            cfg = _normalize_config(dict(context.config or {}))
+            today = datetime.now().date().isoformat()
+            previous = _latest_day_before(context, today)
+            try:
+                sites = self._collect_sites(context)
+            except Exception as error:  # noqa: BLE001
+                return {"success": False, "message": str(error)}
+            if not sites:
+                return {"success": False, "message": "未读取到已启用的 PT 站点快照，请先在站点管理中检查站点配置"}
+            sites = self._fill_missing(sites, previous)
+            _save_day(context, today, sites)
+            return {"success": True, "message": f"已刷新 {len(sites)} 个站点快照", "data": self._build_page(context)}
+        raise KeyError(f"未知操作：{action}")

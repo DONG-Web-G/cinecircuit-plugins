@@ -1,0 +1,27 @@
+{
+  "id": "embyusermanager",
+  "name": "Emby用户管理",
+  "version": "1.0.3",
+  "description": "管理 Emby 媒体服务器账号增删改查、登录准入、黑白名单及订阅审批。",
+  "icon": "mdi-account-group-outline",
+  "api_version": 1,
+  "entrypoint": "plugin:EmbyUserManagerPlugin",
+  "permissions": [
+    "media_server:read",
+    "subscription:create",
+    "subscription:read"
+  ],
+  "capabilities": [
+    "plugin_page"
+  ],
+  "events": [],
+  "schedule_seconds": 0,
+  "frontend_module": "frontend.js",
+  "navigation": {
+    "title": "Emby用户管理",
+    "icon": "mdi-account-group-outline",
+    "section": "tools",
+    "order": 39
+  },
+  "config_schema": {}
+}

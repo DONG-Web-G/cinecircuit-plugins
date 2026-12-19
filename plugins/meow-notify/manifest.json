@@ -1,0 +1,275 @@
+{
+  "id": "meow-notify",
+  "name": "MeoW消息通知（自用）",
+  "version": "2.0.4",
+  "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
+  "icon": "mdi-cellphone-message",
+  "api_version": 1,
+  "entrypoint": "plugin:MeowNotifyPlugin",
+  "permissions": [],
+  "capabilities": [
+    "event_consumer",
+    "statistics_page"
+  ],
+  "events": [
+    "organizer.completed",
+    "sync.completed",
+    "subscription.created",
+    "metadata.scrape.completed",
+    "storage.acquired"
+  ],
+  "schedule_seconds": 0,
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "editor_width": 900,
+    "fields": [
+      {
+        "key": "enabled",
+        "input_type": "switch",
+        "label": "启用插件",
+        "default": false,
+        "icon": "mdi-toggle-switch-outline"
+      },
+      {
+        "key": "include_directed",
+        "input_type": "switch",
+        "label": "同时转发定向通知",
+        "description": "转发指定其他渠道/用户的普通通知，私聊消息仍留原渠道",
+        "default": false,
+        "icon": "mdi-bell-forward-outline"
+      },
+      {
+        "key": "run_once",
+        "input_type": "switch",
+        "label": "保存后发送图文测试",
+        "description": "保存后立即推送测试卡片并自动复位",
+        "default": false,
+        "icon": "mdi-send-check-outline"
+      },
+      {
+        "key": "server",
+        "input_type": "text",
+        "label": "MeoW 服务器地址",
+        "description": "官方服务默认 https://api.chuckfang.com",
+        "default": "https://api.chuckfang.com",
+        "placeholder": "https://api.chuckfang.com",
+        "icon": "mdi-server-network"
+      },
+      {
+        "key": "nickname",
+        "input_type": "text",
+        "label": "MeoW 昵称",
+        "description": "不支持包含斜杠 /",
+        "default": "",
+        "placeholder": "填写 MeoW App 绑定昵称",
+        "icon": "mdi-account-outline"
+      },
+      {
+        "key": "msgtypes",
+        "input_type": "select",
+        "label": "接收的通知类型（留空接收全部）",
+        "description": "未标明类型的通知按「其它」筛选",
+        "default": [],
+        "multiple": true,
+        "span": true,
+        "options": [
+          {
+            "value": "Download",
+            "label": "资源下载"
+          },
+          {
+            "value": "Organize",
+            "label": "整理入库"
+          },
+          {
+            "value": "Scrape",
+            "label": "刮削"
+          },
+          {
+            "value": "Storage",
+            "label": "存储获取"
+          },
+          {
+            "value": "Subscribe",
+            "label": "订阅"
+          },
+          {
+            "value": "SiteMessage",
+            "label": "站点"
+          },
+          {
+            "value": "MediaServer",
+            "label": "媒体服务器"
+          },
+          {
+            "value": "Manual",
+            "label": "手动处理"
+          },
+          {
+            "value": "Plugin",
+            "label": "插件"
+          },
+          {
+            "value": "Agent",
+            "label": "智能体"
+          },
+          {
+            "value": "Other",
+            "label": "其它"
+          }
+        ]
+      },
+      {
+        "key": "render_mode",
+        "input_type": "select",
+        "label": "消息排版模式",
+        "description": "智能适配自动识别富文本、图文和纯文本。富文本优先还会转换普通字段表格。强制 HTML 卡片对无图普通消息也使用卡片。始终纯文本只发原生文字",
+        "default": "rich",
+        "options": [
+          {
+            "value": "auto",
+            "label": "智能适配（富文本 / 图文 / 纯文本）"
+          },
+          {
+            "value": "rich",
+            "label": "富文本优先（普通字段转表格）"
+          },
+          {
+            "value": "html",
+            "label": "强制 HTML 卡片"
+          },
+          {
+            "value": "text",
+            "label": "始终纯文本（原生自适应）"
+          }
+        ]
+      },
+      {
+        "key": "layout_mode",
+        "input_type": "select",
+        "label": "海报图文布局",
+        "description": "自动将竖图放左侧、横图放上方，也可指定统一布局",
+        "default": "auto",
+        "options": [
+          {
+            "value": "auto",
+            "label": "智能双布局（竖图在左 / 横图在上）"
+          },
+          {
+            "value": "portrait",
+            "label": "统一左图右文（影院紧凑卡片）"
+          },
+          {
+            "value": "landscape",
+            "label": "统一上图下文（宽幅海报卡片）"
+          }
+        ]
+      },
+      {
+        "key": "image_priority",
+        "input_type": "select",
+        "label": "多图优先展示",
+        "description": "海报优先 / 剧照或原图优先；主副图可在卡片内一键互换",
+        "default": "poster",
+        "options": [
+          {
+            "value": "poster",
+            "label": "海报优先（副图支持原位切换）"
+          },
+          {
+            "value": "image",
+            "label": "剧照/原图优先（副图支持原位切换）"
+          }
+        ]
+      },
+      {
+        "key": "body_font_size",
+        "input_type": "number",
+        "label": "详情正文字号（px）",
+        "description": "图文卡片按校准宽度显示 9–20 px，可按 1 px 微调",
+        "default": 11,
+        "placeholder": "11"
+      },
+      {
+        "key": "card_width",
+        "input_type": "number",
+        "label": "卡片宽度校准（vp）",
+        "description": "用于估算自动高度与字号，图文比例随通知正文的显示宽度变化",
+        "default": 260,
+        "placeholder": "260"
+      },
+      {
+        "key": "rich_width",
+        "input_type": "number",
+        "label": "富文本宽度（%）",
+        "description": "只影响富文本，默认留出右侧链接图标的空间，范围 70–100",
+        "default": 89,
+        "placeholder": "89"
+      },
+      {
+        "key": "html_height",
+        "input_type": "number",
+        "label": "HTML 固定高度（px）",
+        "description": "填 0 时按主图、正文与按钮估算高度；正数指定固定高度",
+        "default": 0,
+        "placeholder": "0"
+      },
+      {
+        "key": "icon_url",
+        "input_type": "url",
+        "label": "通知图标 URL（可选）",
+        "description": "留空默认使用 CC 图标",
+        "default": "",
+        "placeholder": "https://cinecircuit-icon.app.workbuddy.host/cc-icon.png?sharecode=VTE3TKJUFF",
+        "span": true
+      },
+      {
+        "key": "agent_enabled",
+        "input_type": "switch",
+        "label": "启用手机可回复",
+        "default": true
+      },
+      {
+        "key": "auto_notify",
+        "input_type": "switch",
+        "label": "CC 通知也走可回复",
+        "default": true
+      },
+      {
+        "key": "reply_category",
+        "input_type": "text",
+        "label": "可回复消息分类",
+        "default": "CC通知",
+        "placeholder": "CC通知"
+      },
+      {
+        "key": "session_id",
+        "input_type": "text",
+        "label": "默认 AI 会话 ID",
+        "default": "meow-agent",
+        "placeholder": "meow-agent"
+      },
+      {
+        "key": "api_key",
+        "input_type": "password",
+        "label": "MeoW Agent API Key",
+        "default": "",
+        "secret": true,
+        "placeholder": "mw_ 开头；留空则仅做普通推送"
+      },
+      {
+        "key": "manage_server",
+        "input_type": "url",
+        "label": "MeoW 管理服务地址",
+        "default": "https://api.chuckfang.com:12500",
+        "placeholder": "https://api.chuckfang.com:12500"
+      }
+    ]
+  },
+  "frontend_module": "frontend.js",
+  "navigation": {}
+}

@@ -1,0 +1,1482 @@
+{
+  "plugins": [
+    {
+      "manifest": {
+        "id": "qb-upload-cleanup",
+        "name": "qB 上传联动清理",
+        "version": "1.0.3",
+        "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
+        "icon": "mdi-delete-sweep-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:QbUploadCleanupPlugin",
+        "permissions": [
+          "downloader:read",
+          "downloader:delete_task",
+          "notification:send"
+        ],
+        "capabilities": [
+          "event_consumer",
+          "statistics_page"
+        ],
+        "events": [
+          "organizer.completed"
+        ],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "description_display": "hidden",
+          "editor_width": 820,
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用上传后联动清理",
+              "default": false
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "清理后发送通知",
+              "default": false
+            },
+            {
+              "key": "downloader_id",
+              "input_type": "resource_select",
+              "resource_kind": "downloader",
+              "required_capabilities": [
+                "read"
+              ],
+              "label": "qBittorrent 下载器",
+              "default": "",
+              "span": true
+            },
+            {
+              "key": "required_tags",
+              "input_type": "text",
+              "label": "仅处理包含标签的任务",
+              "default": "CineCircuit",
+              "placeholder": "多个标签用逗号分隔，留空表示不限制"
+            },
+            {
+              "key": "exclude_tags",
+              "input_type": "text",
+              "label": "排除标签",
+              "default": "转移做种",
+              "placeholder": "多个标签用逗号分隔"
+            },
+            {
+              "key": "scan_roots",
+              "input_type": "textarea",
+              "label": "清理范围目录",
+              "default": "/media1/downloads/115",
+              "placeholder": "支持多个目录，每行一个（也可用逗号分隔）；仅处理保存路径位于这些目录下的任务",
+              "rows": 2,
+              "span": true
+            },
+            {
+              "key": "dry_run",
+              "input_type": "switch",
+              "label": "仅预演不实际删除",
+              "default": false
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
+      },
+      "package_url": "packages/qb-upload-cleanup-1.0.3-89aa1b06aae26e88.zip",
+      "sha256": "89aa1b06aae26e88a453b0a1552b9a964164fa059995fabc06e3fc3400417bac"
+    },
+    {
+      "manifest": {
+        "id": "savept",
+        "name": "Vue-PT监护室",
+        "version": "1.0.3",
+        "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
+        "icon": "mdi-heart-pulse",
+        "api_version": 1,
+        "entrypoint": "plugin:SaveptPlugin",
+        "permissions": [
+          "notification:send",
+          "site:read"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "fields": [
+            {
+              "key": "show_in_nav",
+              "input_type": "switch",
+              "label": "在左侧导航显示插件页面",
+              "description": "开启后在左侧「工具」导航出现「PT监护室」入口，点击进入完整插件页面",
+              "default": true,
+              "icon": "mdi-view-dashboard-outline"
+            },
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": true,
+              "icon": "mdi-power-plug"
+            },
+            {
+              "key": "source_url",
+              "input_type": "url",
+              "label": "源站地址",
+              "default": "https://savept.icu/",
+              "placeholder": "https://savept.icu/",
+              "icon": "mdi-web"
+            },
+            {
+              "key": "request_timeout",
+              "input_type": "number",
+              "label": "超时时间（秒）",
+              "default": 15,
+              "validation": {
+                "minimum": 5,
+                "maximum": 120
+              },
+              "icon": "mdi-timer-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "Cron表达式",
+              "description": "默认每天早 8 点执行，例如：0 8 * * *",
+              "default": "0 8 * * *",
+              "placeholder": "0 8 * * *",
+              "icon": "mdi-calendar-clock"
+            },
+            {
+              "key": "default_internal_only",
+              "input_type": "switch",
+              "label": "默认仅看内站",
+              "default": false,
+              "icon": "mdi-home-city-outline"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "通知发送",
+              "default": true,
+              "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "use_proxy",
+              "input_type": "switch",
+              "label": "使用代理",
+              "default": false,
+              "icon": "mdi-proxy"
+            },
+            {
+              "key": "use_browser_emulation",
+              "input_type": "switch",
+              "label": "启用浏览器仿真",
+              "default": false,
+              "icon": "mdi-monitor-eye"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "PT监护室",
+          "icon": "mdi-heart-pulse",
+          "section": "tools",
+          "order": 36,
+          "visibility_config_key": "show_in_nav"
+        }
+      },
+      "package_url": "packages/savept-1.0.3-f426d63788f8d2e1.zip",
+      "sha256": "f426d63788f8d2e19119a0398dbbf345df415fbe29fab128688135aee36cc651"
+    },
+    {
+      "manifest": {
+        "id": "fengchaosignin",
+        "name": "蜂巢论坛签到",
+        "version": "1.0.3",
+        "description": "蜂巢论坛签到。",
+        "icon": "mdi-hexagon-multiple-outline",
+        "api_version": 2,
+        "entrypoint": "plugin:FengchaoSigninPlugin",
+        "permissions": [
+          "notification:send",
+          "http:public",
+          "site:read"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page",
+          "event_consumer"
+        ],
+        "events": [
+          "fengchaosignin.tick"
+        ],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "fields": [
+            {
+              "key": "show_in_nav",
+              "input_type": "switch",
+              "label": "在左侧导航显示插件页面",
+              "description": "开启后在左侧「工具」导航出现「蜂巢签到」入口，点击进入完整插件页面",
+              "default": true,
+              "icon": "mdi-view-dashboard-outline",
+              "section": "基础设置"
+            },
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用蜂巢",
+              "default": true,
+              "section": "基础设置",
+              "icon": "mdi-hexagon-multiple-outline"
+            },
+            {
+              "key": "mp_push_enabled",
+              "input_type": "switch",
+              "label": "同步 PT 人生",
+              "default": true,
+              "section": "基础设置",
+              "icon": "mdi-chart-box-outline"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "发送结果通知",
+              "default": true,
+              "section": "基础设置",
+              "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "onlyonce",
+              "input_type": "switch",
+              "label": "立即签到一次",
+              "default": false,
+              "section": "基础设置",
+              "icon": "mdi-calendar-check-outline"
+            },
+            {
+              "key": "update_info_now",
+              "input_type": "switch",
+              "label": "立即同步一次",
+              "default": false,
+              "section": "基础设置",
+              "icon": "mdi-sync"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "保存后立即执行一次性任务",
+              "default": false,
+              "description": "CineCircuit 保存配置不会主动唤醒插件：勾选后保存，将立即处理本次勾选的“立即签到一次 / 立即同步一次 / 强制刷新 / 发送测试通知”以及论坛通知配置变更；执行后自动复位。",
+              "section": "基础设置",
+              "span": true,
+              "icon": "mdi-play-circle-outline"
+            },
+            {
+              "key": "api_key",
+              "input_type": "password",
+              "label": "MP 专用 API Key",
+              "default": "",
+              "secret": true,
+              "placeholder": "粘贴论坛「隐秘的角落」生成的 Key",
+              "description": "首次生成：论坛「隐秘的角落」；后续轮换：论坛「PT 人生」。Key 仅用于接口鉴权，不含登录密码，泄露后请及时轮换。",
+              "section": "API 接入",
+              "span": true,
+              "icon": "mdi-key-variant"
+            },
+            {
+              "key": "webhook_enabled",
+              "input_type": "switch",
+              "label": "接收论坛通知",
+              "default": false,
+              "description": "保存后自动在论坛启用或关闭，无需手动填写 Webhook",
+              "section": "论坛通知",
+              "icon": "mdi-bell-outline"
+            },
+            {
+              "key": "webhook_system_notification",
+              "input_type": "switch",
+              "label": "系统通知",
+              "default": true,
+              "section": "论坛通知",
+              "icon": "mdi-message-text-outline"
+            },
+            {
+              "key": "webhook_reply_notification",
+              "input_type": "switch",
+              "label": "帖子与评论回复",
+              "default": true,
+              "description": "包含帖子回复、评论回复和私密回复，不包含私信",
+              "section": "论坛通知",
+              "icon": "mdi-reply-outline"
+            },
+            {
+              "key": "webhook_private_message",
+              "input_type": "switch",
+              "label": "私信",
+              "default": true,
+              "section": "论坛通知",
+              "icon": "mdi-email-outline"
+            },
+            {
+              "key": "webhook_test_now",
+              "input_type": "switch",
+              "label": "发送测试通知",
+              "default": false,
+              "description": "保存后测试一次并自动复位",
+              "section": "论坛通知",
+              "icon": "mdi-send-check-outline"
+            },
+            {
+              "key": "webhook_public_url",
+              "input_type": "url",
+              "label": "公网地址（CineCircuit 外网访问地址）",
+              "default": "",
+              "placeholder": "https://mp.example.com:端口",
+              "description": "仅支持可解析到 IPv4 的 HTTPS 地址；支持显式非 443 端口和固定路径前缀。当前论坛服务器仅支持 IPv4 回连，纯 IPv6 地址无法接通。",
+              "section": "论坛通知",
+              "icon": "mdi-web"
+            },
+            {
+              "key": "webhook_mp_api_key",
+              "input_type": "password",
+              "label": "Webhook 派生密钥（原 MoviePilot APIKEY）",
+              "default": "",
+              "secret": true,
+              "placeholder": "填写 16-512 位任意密钥字符串",
+              "description": "仅保存在本机，用于派生当前实例的 Webhook 密钥，不会发送给论坛",
+              "section": "论坛通知",
+              "icon": "mdi-shield-key-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "签到时间",
+              "default": "30 8 * * *",
+              "placeholder": "30 8 * * *",
+              "description": "默认每日 08:30",
+              "section": "定时任务",
+              "icon": "mdi-calendar-month-outline"
+            },
+            {
+              "key": "timed_update_cron",
+              "input_type": "cron",
+              "label": "PT 人生同步时间",
+              "default": "0 3 * * *",
+              "placeholder": "0 3 * * *",
+              "description": "默认每日 03:00",
+              "section": "定时任务",
+              "icon": "mdi-calendar-month-outline"
+            },
+            {
+              "key": "mp_push_interval",
+              "input_type": "number",
+              "label": "PT 人生推送间隔（天）",
+              "default": 1,
+              "validation": {
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "PT 人生数据推送间隔：1-7 天，默认每 1 天推送一次。",
+              "section": "定时任务",
+              "icon": "mdi-sync"
+            },
+            {
+              "key": "timed_update_enabled",
+              "input_type": "switch",
+              "label": "独立同步任务",
+              "default": true,
+              "description": "关闭后仅在签到时同步",
+              "section": "定时任务",
+              "icon": "mdi-timer-sync-outline"
+            },
+            {
+              "key": "retry_count",
+              "input_type": "number",
+              "label": "签到重试次数",
+              "default": 1,
+              "validation": {
+                "minimum": 0,
+                "maximum": 10
+              },
+              "section": "重试与记录",
+              "icon": "mdi-refresh"
+            },
+            {
+              "key": "retry_interval",
+              "input_type": "number",
+              "label": "签到重试间隔（小时）",
+              "default": 2,
+              "validation": {
+                "minimum": 1,
+                "maximum": 24
+              },
+              "section": "重试与记录",
+              "icon": "mdi-timer-outline"
+            },
+            {
+              "key": "timed_update_retry_count",
+              "input_type": "number",
+              "label": "同步重试次数",
+              "default": 1,
+              "validation": {
+                "minimum": 0,
+                "maximum": 10
+              },
+              "section": "重试与记录",
+              "icon": "mdi-refresh"
+            },
+            {
+              "key": "timed_update_retry_interval",
+              "input_type": "number",
+              "label": "同步重试间隔（小时）",
+              "default": 2,
+              "validation": {
+                "minimum": 1,
+                "maximum": 24
+              },
+              "section": "重试与记录",
+              "icon": "mdi-timer-outline"
+            },
+            {
+              "key": "history_days",
+              "input_type": "number",
+              "label": "签到记录保留天数",
+              "default": 30,
+              "validation": {
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "description": "签到记录会展示在详情页的签到日历与历史列表中；超出保留天数的历史记录会被自动清理。",
+              "section": "重试与记录",
+              "icon": "mdi-calendar-check-outline"
+            },
+            {
+              "key": "use_proxy",
+              "input_type": "switch",
+              "label": "使用系统代理",
+              "default": false,
+              "description": "目前仅支持国内出口 IP；代理通常会增加超时和故障点，建议保持关闭",
+              "section": "行为",
+              "icon": "mdi-proxy"
+            },
+            {
+              "key": "force_refresh",
+              "input_type": "switch",
+              "label": "强制刷新论坛信息（一次性）",
+              "default": false,
+              "description": "保存后立即重新拉取身份、签到与圈子状态，执行后自动复位",
+              "section": "行为",
+              "icon": "mdi-cached"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "蜂巢签到",
+          "icon": "mdi-hexagon-multiple-outline",
+          "section": "tools",
+          "order": 37,
+          "visibility_config_key": "show_in_nav"
+        },
+        "jobs": [
+          {
+            "name": "tick",
+            "interval_seconds": 3600,
+            "cron": "",
+            "events": [],
+            "manual": true,
+            "timeout_seconds": 600,
+            "coalesce": true
+          }
+        ]
+      },
+      "package_url": "packages/fengchaosignin-1.0.3-186a1a285eb22818.zip",
+      "sha256": "186a1a285eb228187729e60f1e869957830ab092f05285f01fb6676044b739bc"
+    },
+    {
+      "manifest": {
+        "id": "ptdepilermp",
+        "name": "PT 站点保号状态",
+        "version": "1.0.3",
+        "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
+        "icon": "mdi-shield-check-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:PtDepilerPlugin",
+        "permissions": [
+          "site:read"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "fields": [
+            {
+              "key": "show_in_nav",
+              "input_type": "switch",
+              "label": "在左侧导航显示插件页面",
+              "description": "开启后在左侧「工具」导航出现「PT站点保号」入口，点击进入完整插件页面",
+              "default": true,
+              "icon": "mdi-view-dashboard-outline",
+              "section": "recalc"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "立即重新计算一次",
+              "description": "保存配置后立即使用 CineCircuit 已保存的站点快照重算保号结果（不访问 PT 站点）。",
+              "default": false,
+              "icon": "mdi-refresh",
+              "section": "recalc"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "保号数据重算周期",
+              "description": "留空时不创建定时重算任务；只读取已保存的站点快照并重新计算，不会连接 PT 站点。",
+              "default": "",
+              "placeholder": "0 8 * * *",
+              "span": true,
+              "icon": "mdi-calendar-clock",
+              "section": "recalc"
+            },
+            {
+              "key": "donor_sites",
+              "input_type": "resource_multi_select",
+              "resource_kind": "site",
+              "label": "黄星/捐赠者特殊保号站点",
+              "description": "从站点管理中选择当前拥有黄星或捐赠者身份的站点；黄星失效后请及时取消。",
+              "default": [],
+              "span": true,
+              "icon": "mdi-star-outline",
+              "section": "recalc"
+            }
+          ],
+          "sections": [
+            {
+              "key": "recalc",
+              "title": "保号重算",
+              "icon": "mdi-shield-refresh-outline",
+              "description": "立即重算和 cron 只读取 CineCircuit 已保存的站点快照并重新计算保号结果，不会连接 PT 站点；cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "PT站点保号",
+          "icon": "mdi-shield-check-outline",
+          "section": "tools",
+          "order": 37,
+          "visibility_config_key": "show_in_nav"
+        }
+      },
+      "package_url": "packages/ptdepilermp-1.0.3-84dfde5813f132b9.zip",
+      "sha256": "84dfde5813f132b9f2f4f56d25be53e54ae5c203ab434485983cbefaadd209ba"
+    },
+    {
+      "manifest": {
+        "id": "seedcleaner",
+        "name": "保种删种管家",
+        "version": "1.0.8",
+        "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
+        "icon": "mdi-broom",
+        "api_version": 1,
+        "entrypoint": "plugin:SeedCleanerPlugin",
+        "permissions": [
+          "downloader:read",
+          "downloader:delete_task",
+          "downloader:delete_files",
+          "notification:send"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page",
+          "configuration_only"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 1,
+            "row_gap": 12,
+            "column_gap": 12
+          },
+          "sections": [
+            {
+              "key": "general",
+              "title": "全局与调度",
+              "icon": "mdi-tune-variant",
+              "description": "默认强制校验「已完成 + 已入库」，保护标签与全局排除始终优先生效；修改规则后建议先执行干跑预览。"
+            },
+            {
+              "key": "rules",
+              "title": "清理规则",
+              "icon": "mdi-format-list-checks",
+              "description": "规则自上而下匹配，同一种子只命中一次；数值条件支持 AND / OR 切换。详细规则编辑请在插件页面「规则配置」中进行，下方也可直接粘贴 JSON 规则数组。"
+            },
+            {
+              "key": "guard",
+              "title": "低水位保盘",
+              "icon": "mdi-harddisk",
+              "description": "仅在剩余空间低于阈值时启动，仍强制校验已完成、已入库、无保护标签与最低保护时长。"
+            }
+          ],
+          "fields": [
+            {
+              "key": "show_in_nav",
+              "input_type": "switch",
+              "section": "general",
+              "label": "在左侧导航显示插件页面",
+              "description": "开启后在左侧「工具」导航出现「保种管家」入口，点击进入完整插件页面",
+              "default": true,
+              "icon": "mdi-view-dashboard-outline"
+            },
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "section": "general",
+              "label": "启用定时巡检",
+              "description": "按 Cron 周期扫描已启用下载器的做种任务并执行淘汰策略（关闭时页面中的立即清理与干跑仍可手动触发）",
+              "default": false,
+              "icon": "mdi-power-plug"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "section": "general",
+              "label": "清理汇总通知",
+              "description": "有种子被移除时通过系统通知渠道推送统计报告",
+              "default": true,
+              "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "only_completed",
+              "input_type": "switch",
+              "section": "general",
+              "label": "仅清理已完成",
+              "description": "强制跳过下载中或未完成进度 100% 的种子",
+              "default": true,
+              "icon": "mdi-check-circle-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "section": "general",
+              "label": "巡检 Cron（例如 */30 * * * *）",
+              "description": "调度与全局保护：默认每 30 分钟检查一次。",
+              "default": "*/30 * * * *",
+              "placeholder": "*/30 * * * *",
+              "span": true,
+              "icon": "mdi-calendar-clock"
+            },
+            {
+              "key": "global_exclude_regex",
+              "input_type": "text",
+              "section": "general",
+              "label": "全局排除名称正则（大小写不敏感）",
+              "description": "匹配种子名称的种子不会被清理。",
+              "default": "",
+              "placeholder": "例如：-(HDArea|EPiC|WiKi|FRDS)$",
+              "span": true,
+              "icon": "mdi-regex"
+            },
+            {
+              "key": "protect_tags",
+              "input_type": "text",
+              "section": "general",
+              "label": "全局保护标签（逗号分隔，命中永不删除）",
+              "description": "包含任一标签的种子不会被任何规则或应急保盘清理。",
+              "default": "保种,辅种,勿删,keep",
+              "span": true,
+              "icon": "mdi-shield-lock-outline"
+            },
+            {
+              "key": "rules",
+              "input_type": "textarea",
+              "section": "rules",
+              "label": "清理规则（JSON 数组，可留空）",
+              "description": "留空表示使用插件内保存的规则（在插件页面「规则配置」中编辑保存）；也可直接在此粘贴 JSON 数组。",
+              "default": "",
+              "placeholder": "[{\"id\":\"rule_1\",\"name\":\"达标清理\",\"enabled\":true,\"min_ratio\":2,\"states\":[\"seeding\",\"paused\",\"stalled\"]}]",
+              "rows": 5,
+              "span": true,
+              "icon": "mdi-format-list-checks"
+            },
+            {
+              "key": "disk_guard",
+              "input_type": "textarea",
+              "section": "guard",
+              "label": "磁盘低水位应急保盘（JSON 对象，可留空）",
+              "description": "留空使用插件内保存的设置；可填写 {\"enabled\":false,\"free_space_threshold_gb\":50,\"target_free_space_gb\":100,\"min_protect_hours\":72,\"sort_by\":\"oldest_seeding\",\"delete_files\":true}。",
+              "default": "",
+              "placeholder": "{\"enabled\":false,\"free_space_threshold_gb\":50,\"target_free_space_gb\":100,\"min_protect_hours\":72,\"sort_by\":\"oldest_seeding\",\"delete_files\":true}",
+              "rows": 3,
+              "span": true,
+              "icon": "mdi-harddisk"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "保种管家",
+          "icon": "mdi-broom",
+          "section": "tools",
+          "order": 38,
+          "visibility_config_key": "show_in_nav"
+        }
+      },
+      "package_url": "packages/seedcleaner-1.0.8-c7acebc906f041ee.zip",
+      "sha256": "c7acebc906f041eefb39ae99308ff3b25c4fe138a988d0b40f1bb2a2e54d0c38"
+    },
+    {
+      "manifest": {
+        "id": "embyusermanager",
+        "name": "Emby用户管理",
+        "version": "1.0.3",
+        "description": "管理 Emby 媒体服务器账号增删改查、登录准入、黑白名单及订阅审批。",
+        "icon": "mdi-account-group-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:EmbyUserManagerPlugin",
+        "permissions": [
+          "media_server:read",
+          "subscription:create",
+          "subscription:read"
+        ],
+        "capabilities": [
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 0,
+        "config_schema": {},
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "Emby用户管理",
+          "icon": "mdi-account-group-outline",
+          "section": "tools",
+          "order": 39
+        }
+      },
+      "package_url": "packages/embyusermanager-1.0.3-7d4cf2be505f457e.zip",
+      "sha256": "7d4cf2be505f457ef5e8ece8525667217d419c436002bf2dac36b325c572fe14"
+    },
+    {
+      "manifest": {
+        "id": "subscribereminder",
+        "name": "订阅提醒",
+        "version": "1.0.3",
+        "description": "推送当天订阅更新内容。",
+        "icon": "mdi-bell-ring-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:SubscribeReminderPlugin",
+        "permissions": [
+          "subscription:read",
+          "media:discover",
+          "notification:send"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 3600,
+        "config_schema": {
+          "layout": {
+            "columns": 3,
+            "row_gap": 12,
+            "column_gap": 12
+          },
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false,
+              "icon": "mdi-power"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "立即运行一次",
+              "description": "保存配置后立即执行一次订阅提醒推送",
+              "default": false,
+              "icon": "mdi-play-circle-outline"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "通知发送",
+              "description": "默认每天9点推送，需开启（订阅）通知类型；同时需在 CineCircuit 系统通知中启用可用渠道。",
+              "default": true,
+              "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "推送时间",
+              "description": "原版“时间”字段（默认9点）在此对应每日 Cron 表达式，默认 0 9 * * * 即每天 09:00 推送。",
+              "default": "0 9 * * *",
+              "placeholder": "0 9 * * *",
+              "icon": "mdi-clock-outline"
+            },
+            {
+              "key": "subtype",
+              "input_type": "select",
+              "label": "订阅类型",
+              "description": "选择需要推送的订阅类型，可多选。",
+              "default": [
+                "movie",
+                "tv"
+              ],
+              "multiple": true,
+              "options": [
+                {
+                  "value": "movie",
+                  "label": "电影"
+                },
+                {
+                  "value": "tv",
+                  "label": "电视剧"
+                }
+              ],
+              "icon": "mdi-filter-variant"
+            },
+            {
+              "key": "msgtype",
+              "input_type": "select",
+              "label": "消息类型",
+              "description": "保留原插件配置项；CineCircuit 统一通过系统通知渠道发送。",
+              "default": "Plugin",
+              "options": [
+                {
+                  "value": "Plugin",
+                  "label": "Plugin"
+                },
+                {
+                  "value": "Manual",
+                  "label": "Manual"
+                },
+                {
+                  "value": "Subscribe",
+                  "label": "Subscribe"
+                },
+                {
+                  "value": "Download",
+                  "label": "Download"
+                }
+              ],
+              "icon": "mdi-message-text-outline"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "订阅提醒",
+          "icon": "mdi-bell-ring-outline",
+          "section": "tools",
+          "order": 40
+        }
+      },
+      "package_url": "packages/subscribereminder-1.0.3-745e12dbf3a741e1.zip",
+      "sha256": "745e12dbf3a741e1f899a47a969811801dd2a1179083f7114b12ca1ae48b89c3"
+    },
+    {
+      "manifest": {
+        "id": "sitedailystatistic",
+        "name": "站点每日数据统计",
+        "version": "1.0.3",
+        "description": "站点统计数据图表及当天累计站点数据通知",
+        "icon": "mdi-chart-donut",
+        "api_version": 1,
+        "entrypoint": "plugin:SiteDailyStatisticPlugin",
+        "permissions": [
+          "site:read",
+          "notification:send"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 2,
+            "row_gap": 12,
+            "column_gap": 12
+          },
+          "fields": [
+            {
+              "key": "show_in_nav",
+              "input_type": "switch",
+              "label": "在左侧导航显示插件页面",
+              "description": "开启后在左侧「工具」导航出现「站点每日数据统计」入口，点击进入完整插件页面",
+              "default": true,
+              "icon": "mdi-view-dashboard-outline"
+            },
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false,
+              "icon": "mdi-power"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "立即运行一次",
+              "description": "保存配置后立即统计并保存今日站点快照",
+              "default": false,
+              "icon": "mdi-play-circle-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "统计时间（Cron）",
+              "description": "原版固定每日 23:59 统计：59 23 * * *（每天 23:59 保存当天站点快照并发送通知）",
+              "default": "59 23 * * *",
+              "placeholder": "59 23 * * *",
+              "icon": "mdi-clock-outline"
+            },
+            {
+              "key": "dashboard_type",
+              "input_type": "select",
+              "label": "仪表板组件",
+              "default": "today",
+              "options": [
+                {
+                  "value": "today",
+                  "label": "今日数据"
+                },
+                {
+                  "value": "total",
+                  "label": "汇总数据"
+                },
+                {
+                  "value": "all",
+                  "label": "所有数据"
+                }
+              ],
+              "icon": "mdi-view-dashboard-outline"
+            },
+            {
+              "key": "notify_type",
+              "input_type": "select",
+              "label": "数据刷新时发送通知",
+              "description": "原版在站点数据刷新事件后按所选口径推送「站点数据统计」；CineCircuit 在每次统计保存后推送。",
+              "default": "",
+              "options": [
+                {
+                  "value": "",
+                  "label": "不发送"
+                },
+                {
+                  "value": "inc",
+                  "label": "今日增量数据"
+                },
+                {
+                  "value": "all",
+                  "label": "累计全量数据"
+                }
+              ],
+              "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "通知发送",
+              "description": "开启「数据刷新时发送通知」后，还需开启本开关并在 CineCircuit 系统通知中配置可用渠道。",
+              "default": true,
+              "icon": "mdi-bell-outline"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "站点每日数据统计",
+          "icon": "mdi-chart-donut",
+          "section": "tools",
+          "order": 41,
+          "visibility_config_key": "show_in_nav"
+        }
+      },
+      "package_url": "packages/sitedailystatistic-1.0.3-03708213a275c190.zip",
+      "sha256": "03708213a275c1902aa05723b446495fb1d45ef90f0ac306d327f4c4e5324029"
+    },
+    {
+      "manifest": {
+        "id": "downloadsitetag",
+        "name": "下载任务分类与标签",
+        "version": "1.0.3",
+        "description": "自动给下载任务分类与打站点标签、剧集名称标签",
+        "icon": "mdi-tag-multiple-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:DownloadSiteTagPlugin",
+        "permissions": [
+          "downloader:read"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "plugin_page"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 4,
+            "row_gap": 12,
+            "column_gap": 12
+          },
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false,
+              "icon": "mdi-power"
+            },
+            {
+              "key": "enabled_tag",
+              "input_type": "switch",
+              "label": "自动站点标签",
+              "default": true,
+              "icon": "mdi-tag-outline"
+            },
+            {
+              "key": "enabled_media_tag",
+              "input_type": "switch",
+              "label": "自动剧名标签",
+              "default": false,
+              "icon": "mdi-movie-open-outline"
+            },
+            {
+              "key": "enabled_category",
+              "input_type": "switch",
+              "label": "自动设置分类",
+              "default": false,
+              "icon": "mdi-folder-outline"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "补全下载历史的标签与分类(一次性任务)",
+              "description": "保存配置后立即执行一次补全任务",
+              "default": false,
+              "span": 2,
+              "icon": "mdi-play-circle-outline"
+            },
+            {
+              "key": "enabled_del_tags",
+              "input_type": "switch",
+              "label": "自动删除未使用标签",
+              "default": false,
+              "span": 2,
+              "icon": "mdi-tag-remove-outline"
+            },
+            {
+              "key": "site_prefix",
+              "input_type": "text",
+              "label": "站点标签前缀",
+              "placeholder": "留空表示不使用前缀，自动识别历史标签并更新",
+              "default": "",
+              "span": 2,
+              "icon": "mdi-tag-text-outline"
+            },
+            {
+              "key": "media_prefix",
+              "input_type": "text",
+              "label": "剧名标签前缀",
+              "placeholder": "留空表示不使用前缀，自动识别历史标签并更新",
+              "default": "",
+              "span": 2,
+              "icon": "mdi-tag-text-outline"
+            },
+            {
+              "key": "downloaders",
+              "input_type": "resource_multi_select",
+              "resource_kind": "downloader",
+              "label": "下载器",
+              "description": "留空表示全部已启用的下载器；可多选。",
+              "default": [],
+              "span": true,
+              "icon": "mdi-download-network-outline"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "定时任务",
+              "description": "定时任务：支持计划任务与固定间隔（原版另有“禁用”）。CineCircuit 用 Cron 表达：留空=禁用（仅手动/立即运行生效）；填写 Cron 即按计划执行（如 5 4 * * * 每天 04:05，或 */30 * * * * 每 30 分钟）。主要针对辅种刷流等种子补全站点信息。",
+              "default": "5 4 * * *",
+              "placeholder": "5 4 * * *",
+              "span": 2,
+              "icon": "mdi-calendar-clock"
+            },
+            {
+              "key": "category_movie",
+              "input_type": "text",
+              "label": "电影分类名称(默认: 电影)",
+              "description": "请填写下载器里已创建的电影分类名称",
+              "placeholder": "电影",
+              "default": "电影",
+              "span": 2,
+              "icon": "mdi-movie-outline"
+            },
+            {
+              "key": "category_tv",
+              "input_type": "text",
+              "label": "电视分类名称(默认: 电视)",
+              "description": "请填写下载器里已创建的电视分类名称",
+              "placeholder": "电视",
+              "default": "电视",
+              "span": 2,
+              "icon": "mdi-television-classic"
+            },
+            {
+              "key": "category_anime",
+              "input_type": "text",
+              "label": "动漫分类名称(默认: 动漫)",
+              "description": "请填写下载器里已创建的动漫分类名称",
+              "placeholder": "动漫",
+              "default": "动漫",
+              "span": 2,
+              "icon": "mdi-animation-outline"
+            },
+            {
+              "key": "use_default_mappings",
+              "input_type": "switch",
+              "label": "使用内置默认映射规则（关闭后清空文本框即可彻底禁用映射）",
+              "default": true,
+              "span": 3,
+              "icon": "mdi-map-outline"
+            },
+            {
+              "key": "tracker_mappings_str",
+              "input_type": "textarea",
+              "label": "Tracker域名映射规则",
+              "description": "以下为tracker映射规则，您可以根据需要修改或添加新的规则。每行一个映射，格式：tracker域名 -> 映射域名；支持的分隔符：->, →, :, ：，空格。",
+              "placeholder": "每行一个映射，格式：tracker域名 -> 映射域名\n例如：chdbits.xyz -> ptchdbits.co",
+              "default": "chdbits.xyz -> ptchdbits.co\nagsvpt.trackers.work -> agsvpt.com\ntracker.cinefiles.info -> audiences.me\n# 格式说明：tracker域名 -> 映射域名\n# 使用 -> 作为分隔符\n# 每行一个映射规则，空行和以#开头的行会被忽略\n# 站点管理中必须存在对应的域名才能生效",
+              "rows": 8,
+              "span": true,
+              "icon": "mdi-map-marker-path"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "下载任务分类与标签",
+          "icon": "mdi-tag-multiple-outline",
+          "section": "tools",
+          "order": 42
+        }
+      },
+      "package_url": "packages/downloadsitetag-1.0.3-04c18429ddf543ab.zip",
+      "sha256": "04c18429ddf543ab719938ce4f861724e1e3a9f46706f281732786035bf7ee81"
+    },
+    {
+      "manifest": {
+        "id": "meow-notify",
+        "name": "MeoW消息通知（自用）",
+        "version": "2.0.4",
+        "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
+        "icon": "mdi-cellphone-message",
+        "api_version": 1,
+        "entrypoint": "plugin:MeowNotifyPlugin",
+        "permissions": [],
+        "capabilities": [
+          "event_consumer",
+          "statistics_page"
+        ],
+        "events": [
+          "organizer.completed",
+          "sync.completed",
+          "subscription.created",
+          "metadata.scrape.completed",
+          "storage.acquired"
+        ],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "layout": {
+            "columns": 2,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "editor_width": 900,
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false,
+              "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "include_directed",
+              "input_type": "switch",
+              "label": "同时转发定向通知",
+              "description": "转发指定其他渠道/用户的普通通知，私聊消息仍留原渠道",
+              "default": false,
+              "icon": "mdi-bell-forward-outline"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "保存后发送图文测试",
+              "description": "保存后立即推送测试卡片并自动复位",
+              "default": false,
+              "icon": "mdi-send-check-outline"
+            },
+            {
+              "key": "server",
+              "input_type": "text",
+              "label": "MeoW 服务器地址",
+              "description": "官方服务默认 https://api.chuckfang.com",
+              "default": "https://api.chuckfang.com",
+              "placeholder": "https://api.chuckfang.com",
+              "icon": "mdi-server-network"
+            },
+            {
+              "key": "nickname",
+              "input_type": "text",
+              "label": "MeoW 昵称",
+              "description": "不支持包含斜杠 /",
+              "default": "",
+              "placeholder": "填写 MeoW App 绑定昵称",
+              "icon": "mdi-account-outline"
+            },
+            {
+              "key": "msgtypes",
+              "input_type": "select",
+              "label": "接收的通知类型（留空接收全部）",
+              "description": "未标明类型的通知按「其它」筛选",
+              "default": [],
+              "multiple": true,
+              "span": true,
+              "options": [
+                {
+                  "value": "Download",
+                  "label": "资源下载"
+                },
+                {
+                  "value": "Organize",
+                  "label": "整理入库"
+                },
+                {
+                  "value": "Scrape",
+                  "label": "刮削"
+                },
+                {
+                  "value": "Storage",
+                  "label": "存储获取"
+                },
+                {
+                  "value": "Subscribe",
+                  "label": "订阅"
+                },
+                {
+                  "value": "SiteMessage",
+                  "label": "站点"
+                },
+                {
+                  "value": "MediaServer",
+                  "label": "媒体服务器"
+                },
+                {
+                  "value": "Manual",
+                  "label": "手动处理"
+                },
+                {
+                  "value": "Plugin",
+                  "label": "插件"
+                },
+                {
+                  "value": "Agent",
+                  "label": "智能体"
+                },
+                {
+                  "value": "Other",
+                  "label": "其它"
+                }
+              ]
+            },
+            {
+              "key": "render_mode",
+              "input_type": "select",
+              "label": "消息排版模式",
+              "description": "智能适配自动识别富文本、图文和纯文本。富文本优先还会转换普通字段表格。强制 HTML 卡片对无图普通消息也使用卡片。始终纯文本只发原生文字",
+              "default": "rich",
+              "options": [
+                {
+                  "value": "auto",
+                  "label": "智能适配（富文本 / 图文 / 纯文本）"
+                },
+                {
+                  "value": "rich",
+                  "label": "富文本优先（普通字段转表格）"
+                },
+                {
+                  "value": "html",
+                  "label": "强制 HTML 卡片"
+                },
+                {
+                  "value": "text",
+                  "label": "始终纯文本（原生自适应）"
+                }
+              ]
+            },
+            {
+              "key": "layout_mode",
+              "input_type": "select",
+              "label": "海报图文布局",
+              "description": "自动将竖图放左侧、横图放上方，也可指定统一布局",
+              "default": "auto",
+              "options": [
+                {
+                  "value": "auto",
+                  "label": "智能双布局（竖图在左 / 横图在上）"
+                },
+                {
+                  "value": "portrait",
+                  "label": "统一左图右文（影院紧凑卡片）"
+                },
+                {
+                  "value": "landscape",
+                  "label": "统一上图下文（宽幅海报卡片）"
+                }
+              ]
+            },
+            {
+              "key": "image_priority",
+              "input_type": "select",
+              "label": "多图优先展示",
+              "description": "海报优先 / 剧照或原图优先；主副图可在卡片内一键互换",
+              "default": "poster",
+              "options": [
+                {
+                  "value": "poster",
+                  "label": "海报优先（副图支持原位切换）"
+                },
+                {
+                  "value": "image",
+                  "label": "剧照/原图优先（副图支持原位切换）"
+                }
+              ]
+            },
+            {
+              "key": "body_font_size",
+              "input_type": "number",
+              "label": "详情正文字号（px）",
+              "description": "图文卡片按校准宽度显示 9–20 px，可按 1 px 微调",
+              "default": 11,
+              "placeholder": "11"
+            },
+            {
+              "key": "card_width",
+              "input_type": "number",
+              "label": "卡片宽度校准（vp）",
+              "description": "用于估算自动高度与字号，图文比例随通知正文的显示宽度变化",
+              "default": 260,
+              "placeholder": "260"
+            },
+            {
+              "key": "rich_width",
+              "input_type": "number",
+              "label": "富文本宽度（%）",
+              "description": "只影响富文本，默认留出右侧链接图标的空间，范围 70–100",
+              "default": 89,
+              "placeholder": "89"
+            },
+            {
+              "key": "html_height",
+              "input_type": "number",
+              "label": "HTML 固定高度（px）",
+              "description": "填 0 时按主图、正文与按钮估算高度；正数指定固定高度",
+              "default": 0,
+              "placeholder": "0"
+            },
+            {
+              "key": "icon_url",
+              "input_type": "url",
+              "label": "通知图标 URL（可选）",
+              "description": "留空默认使用 CC 图标",
+              "default": "",
+              "placeholder": "https://cinecircuit-icon.app.workbuddy.host/cc-icon.png?sharecode=VTE3TKJUFF",
+              "span": true
+            },
+            {
+              "key": "agent_enabled",
+              "input_type": "switch",
+              "label": "启用手机可回复",
+              "default": true
+            },
+            {
+              "key": "auto_notify",
+              "input_type": "switch",
+              "label": "CC 通知也走可回复",
+              "default": true
+            },
+            {
+              "key": "reply_category",
+              "input_type": "text",
+              "label": "可回复消息分类",
+              "default": "CC通知",
+              "placeholder": "CC通知"
+            },
+            {
+              "key": "session_id",
+              "input_type": "text",
+              "label": "默认 AI 会话 ID",
+              "default": "meow-agent",
+              "placeholder": "meow-agent"
+            },
+            {
+              "key": "api_key",
+              "input_type": "password",
+              "label": "MeoW Agent API Key",
+              "default": "",
+              "secret": true,
+              "placeholder": "mw_ 开头；留空则仅做普通推送"
+            },
+            {
+              "key": "manage_server",
+              "input_type": "url",
+              "label": "MeoW 管理服务地址",
+              "default": "https://api.chuckfang.com:12500",
+              "placeholder": "https://api.chuckfang.com:12500"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
+      },
+      "package_url": "packages/meow-notify-2.0.4-e7961157e3cabc83.zip",
+      "sha256": "e7961157e3cabc835809badf353a6e1fcd812ab4e257503a1745a6f01c1ad29f"
+    }
+  ]
+}
