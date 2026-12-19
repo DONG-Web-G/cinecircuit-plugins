@@ -3414,23 +3414,57 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
     },
   });
 
-  __ensureStyle();
-
-  sdk.registerPage({
-    pluginId: __CC_PLUGIN_ID,
-    route: "plugin-" + __CC_PLUGIN_ID,
-    title: __CC_META.title,
-    icon: __CC_META.icon,
-    section: "tools",
-    order: __CC_META.order,
-    component: __HostPage,
+  // 数据统计弹窗：点插件卡片「查看数据统计」时展示完整插件页面（原左侧导航页内容）。
+  // 宿主用 plugin.statistics slot 提供 context.close()，用 ui.Dialog 承载完整页面。
+  const __FullPageStatistics = __defineComponent({
+    name: "SeedCleanerFullStatistics",
+    props: { context: { type: Object, required: false } },
+    setup(props) {
+      const close = () => {
+        if (props.context && typeof props.context.close === "function") props.context.close();
+      };
+      return () => __h(__ui.Dialog, {
+        "model-value": true,
+        "max-width": 1440,
+        width: "calc(100vw - 32px)",
+        scrollable: true,
+        "onUpdate:modelValue": (open) => { if (!open) close(); },
+      }, {
+        default: () => __h(__ui.Card, {
+          style: {
+            display: "flex", flexDirection: "column", maxHeight: "88dvh", overflow: "hidden",
+            border: "1px solid " + __tokens.border, borderRadius: "16px",
+            background: __tokens.surface, color: __tokens.text, padding: 0,
+          },
+        }, {
+          default: () => [
+            __h("header", {
+              style: {
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+                gap: "12px", minHeight: "56px", padding: "12px 20px",
+                borderBottom: "1px solid " + __tokens.border, boxSizing: "border-box", flex: "0 0 auto",
+              },
+            }, [
+              __h("div", { style: { minWidth: 0 } }, [
+                __h("h2", { style: { margin: 0, fontSize: "16px", fontWeight: 600, lineHeight: 1.2, color: __tokens.text } }, "保种删种管家"),
+                __h("div", { style: { marginTop: "3px", fontSize: "12px", color: __tokens.mutedText } }, "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘"),
+              ]),
+              __h(__ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
+            ]),
+            __h("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "16px 20px 20px" } }, [__h(__HostPage, {})]),
+          ],
+        }),
+      });
+    },
   });
+
+  __ensureStyle();
 
   sdk.registerContribution({
     pluginId: __CC_PLUGIN_ID,
     slot: "plugin.statistics",
-    key: "seedcleaner-overview",
+    key: "seedcleaner-statistics",
     order: __CC_META.order,
-    component: __StatisticsPanel,
+    component: __FullPageStatistics,
   });
 }
