@@ -1,5 +1,17 @@
 # 更新日志
 
+## [1.1.0] - 2026-12-20
+
+- 补齐 MoviePilot 能力在 CineCircuit 中的真实数据来源（原兼容桩返回空导致部分功能退化）：
+  - 影视库识别（MediaServerOper / MediaServerChain）改读 CineCircuit 媒体库同步数据，推荐甄别可正确判断「已在影视库」
+  - 订阅（SubscribeOper / SubscribeChain）接入 CineCircuit 订阅：已订阅列表、整季订阅、退订均可用
+  - 整理历史（TransferHistoryOper）接入 CineCircuit 整理记录（按 info_hash），音乐入库后可识别已整理状态与目标目录
+  - 下载历史（DownloadHistoryOper）接入整理记录与下载任务元数据，标签模型可识别 CineCircuit 自己下载的资源
+  - 多源元数据识别（MediaChain）实现 TMDB（复用 CineCircuit 的 TMDB 配置）与 Bangumi 搜索/详情（含季集分布），死种补源/多源刮削可用
+  - 豆瓣榜单（DoubanChain）实装（Top250 / 正在热映 / 热门 / 剧集），推荐甄别可按榜单与热映判断
+  - 媒体服务器刷新（MediaServerHelper）接入 CineCircuit 媒体服务器刷新（Emby / 飞牛影视等）
+  - 验证码 OCR（OcrHelper）接入 OCR 服务（OCR_HOST /captcha/image），天空等站点 OCR 签到可用
+
 ## [1.0.12] - 2026-12-20
 
 - 修复弹窗内容区改为自适应后高度塌陷的问题：恢复内容区固定高度（88dvh - 60px）并保持无边距，工作台完整显示且底部无多余黑边

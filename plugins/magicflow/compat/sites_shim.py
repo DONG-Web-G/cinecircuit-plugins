@@ -425,60 +425,171 @@ class _OperBase:
         return []
 
 
+def _sub_dto(sub: Dict[str, Any]) -> _DirObj:
+    """CC 订阅 dict → 魔流期望的订阅对象（带 tmdb/douban/imdb 标识与季号）。"""
+    from . import ccdata
+
+    source_key = str(sub.get("source_key") or "").strip().lower()
+    source_id = str(sub.get("source_id") or "").strip()
+    return _DirObj(
+        id=ccdata.subscription_numeric_id(sub.get("id")),
+        sub_id=str(sub.get("id") or ""),
+        name=str(sub.get("title") or sub.get("name") or ""),
+        title=str(sub.get("title") or sub.get("name") or ""),
+        year=str(sub.get("year") or ""),
+        season=ccdata.subscription_season_number(sub.get("season")),
+        tmdbid=source_id if source_key in ("tmdb", "themoviedb") else "",
+        tmdb_id=source_id if source_key in ("tmdb", "themoviedb") else "",
+        douban_id=source_id if source_key == "douban" else "",
+        imdb_id=str(sub.get("imdb_id") or ""),
+        media_source=source_key,
+        media_id=source_id,
+        media_type=str(sub.get("media_type") or ""),
+        state=str(sub.get("state") or ""),
+        enabled=bool(sub.get("enabled", True)),
+        total_episode=int(sub.get("total_episode") or 0),
+        raw=sub,
+    )
+
+
 class SubscribeOper(_OperBase):
+    """CineCircuit 订阅表适配（读 CC 的 subscriptions，退订走 ConfigService）。"""
+
     def list(self, *args: Any, **kwargs: Any) -> List[Any]:
         out: List[Any] = []
         try:
-            subs = rt.config_service().get_subscriptions() or []
-            if isinstance(subs, dict):
-                subs = subs.get("items") or []
-            for sub in subs:
+            from . import ccdata
+
+            for sub in ccdata.subscriptions():
                 if not isinstance(sub, dict):
                     continue
-                out.append(_DirObj(
-                    id=sub.get("id") or sub.get("uid") or 0,
-                    name=sub.get("title") or sub.get("name") or "",
-                    title=sub.get("title") or sub.get("name") or "",
-                    season=sub.get("season") or 0,
-                    year=sub.get("year") or "",
-                    tmdbid=sub.get("tmdb_id") or sub.get("media_id") or "",
-                    media_type=sub.get("media_type") or sub.get("type") or "",
-                    state=sub.get("state") or "",
-                ))
-        except Exception:
-            pass
+                out.append(_sub_dto(sub))
+        except Exception as err:  # noqa: BLE001
+            try:
+                LOGGER.debug(f"读取 CC 订阅失败: {err}")
+            except Exception:
+                pass
         return out
 
     def get(self, sid: Any) -> Optional[Any]:
+        key = str(sid or "")
+        if not key:
+            return None
         for item in self.list():
-            if str(getattr(item, "id", "")) == str(sid):
+            if str(getattr(item, "id", "")) == key or str(getattr(item, "sub_id", "")) == key:
                 return item
         return None
 
     def delete(self, sid: Any) -> bool:
-        return True
+        item = self.get(sid)
+        sub_uuid = str(getattr(item, "sub_id", "") or "") if item is not None else ""
+        if not sub_uuid and sid and not str(sid).isdigit():
+            sub_uuid = str(sid)
+        if not sub_uuid:
+            return False
+        try:
+            from .chains_shim import _cc_delete_subscription
+
+            return bool(_cc_delete_subscription(sub_uuid))
+        except Exception:  # noqa: BLE001
+            return False
 
 
 class TransferHistoryOper(_OperBase):
+    """整理历史适配（CC ``organizer_history``，按 info_hash 查）。"""
+
+    def _row_dto(self, row: Dict[str, Any]) -> _DirObj:
+        status_text = str(row.get("status") or "").strip().lower()
+        ok = status_text in ("success", "done", "completed", "ok", "finished")
+        dest = str(row.get("destination") or "")
+        name = str(row.get("item_name") or "")
+        return _DirObj(
+            hash=str(row.get("info_hash") or ""),
+            info_hash=str(row.get("info_hash") or ""),
+            status=ok,
+            dest=dest,
+            destination=dest,
+            title=name,
+            file_name=name,
+            source=str(row.get("source") or ""),
+            media_type=str(row.get("media_type") or ""),
+            created_at=str(row.get("created_at") or ""),
+            detail=str(row.get("detail") or ""),
+        )
+
     def list_by_hash(self, hash_string: str) -> List[Any]:
-        del hash_string
-        return []
+        try:
+            from . import ccdata
+
+            return [self._row_dto(r) for r in ccdata.organizer_history_by_hash(hash_string)]
+        except Exception as err:  # noqa: BLE001
+            try:
+                LOGGER.debug(f"读取整理历史失败: {err}")
+            except Exception:
+                pass
+            return []
 
     def get_by_hash(self, hash_string: str) -> Optional[Any]:
-        del hash_string
-        return None
+        rows = self.list_by_hash(hash_string)
+        return rows[-1] if rows else None
+
+    def list(self, *args: Any, **kwargs: Any) -> List[Any]:
+        try:
+            from . import ccdata
+
+            return [self._row_dto(r) for r in ccdata.organizer_history_recent(200)]
+        except Exception:  # noqa: BLE001
+            return []
 
 
 class DownloadHistoryOper(_OperBase):
+    """下载历史适配（CC 整理历史 info_hash + 下载任务元数据 resource_key 里的 hash）。"""
+
     def get_by_hashes(self, hashes: Any) -> Dict[str, Any]:
-        del hashes
-        return {}
+        out: Dict[str, Any] = {}
+        try:
+            from . import ccdata
+
+            for h in ccdata.download_history_hashes(hashes or []):
+                out[h] = _DirObj(
+                    download_hash=h,
+                    hash=h,
+                    info_hash=h,
+                    status="completed",
+                    source="cinecircuit",
+                )
+        except Exception as err:  # noqa: BLE001
+            try:
+                LOGGER.debug(f"读取下载历史失败: {err}")
+            except Exception:
+                pass
+        return out
 
     def list_by_hash(self, hash_string: str) -> List[Any]:
-        del hash_string
-        return []
+        h = str(hash_string or "").strip().lower()
+        if not h:
+            return []
+        rec = self.get_by_hashes([h]).get(h)
+        return [rec] if rec is not None else []
 
 
 class MediaServerOper(_OperBase):
-    def exists(self, *args: Any, **kwargs: Any) -> bool:
-        return False
+    """媒体库存在性判断（CC 已同步的媒体库快照：movie / series 条目）。"""
+
+    def exists(self, *args: Any, **kwargs: Any) -> Optional[Any]:
+        title = kwargs.get("title")
+        if not title and args:
+            for value in args:
+                if isinstance(value, str) and value.strip():
+                    title = value
+                    break
+        try:
+            from . import ccdata
+
+            return ccdata.library_exists(
+                title=title,
+                year=kwargs.get("year"),
+                mtype=kwargs.get("mtype") or kwargs.get("media_type"),
+            )
+        except Exception:  # noqa: BLE001
+            return None

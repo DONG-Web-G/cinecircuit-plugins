@@ -1,7 +1,7 @@
 # 魔流（MagicFlow）· CineCircuit 完整移植版
 
 > 完整移植自 `GuanAllen/MoviePilot-Plugins` 的魔流插件（v19.17.69，1:1 功能移植）。
-> 当前版本：**1.0.12**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
+> 当前版本：**1.1.0**（1:1 移植自魔流 19.17.69）｜ 原作者：`GuanAllen`
 
 ## CineCircuit 使用说明（先读这段）
 
@@ -11,7 +11,7 @@
 4. **首次使用**：进入「设置」保存一次（会自动补齐配置并落库到 CineCircuit 插件配置），然后到「任务」中新建魔力任务或刷流任务；保存目录必填（例如 `/media2/downloads/seed`）。
 5. **定时任务**：魔流自带的各功能定时（任务刷流/检查、静默托管、H&R 保种、站点规则刷新、推荐甄别等）由插件内部调度器按配置的间隔/Cron 自动运行，无需到 CineCircuit 另配 Cron。
 6. **搜索与取种**：站点搜索/最新种使用 CineCircuit 自带的 PT 搜索引擎（NexusPHP / M-Team API / HTML 等）；NexusPHP 主列表直连抓取与 M-Team API 由魔流自身实现。
-7. **MP 专属能力说明**：MoviePilot 的「整理入库（TransferChain）」「订阅（SubscribeChain）」「元数据识别（MediaChain）」「AI Agent/MCP 工具」在 CineCircuit 中对应功能由 CineCircuit 自身负责，魔流中相关按钮会提示不可用或退化处理，不影响魔力养护/刷流/站点权益/H&R 等核心功能。
+7. **MP 专属能力说明**：订阅（查看 / 整季订阅 / 退订）、媒体库存在性识别、整理历史与下载历史、多源元数据识别（TMDB / Bangumi）、豆瓣榜单、媒体服务器刷新、验证码 OCR 已接入 CineCircuit 自身数据与服务；「整理入库（TransferChain）」与「AI Agent/MCP 工具」仍由 CineCircuit 自身负责（整理请在 CineCircuit 媒体库完成），不影响魔力养护 / 刷流 / 站点权益 / H&R 等核心功能。
 8. 部分图标依赖外部 MDI 字体（浏览器联网加载），断网时图标可能不显示但不影响使用。
 
 ---
