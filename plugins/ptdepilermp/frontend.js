@@ -45,7 +45,9 @@ export function install(sdk) {
 .ptd-meta{font-size:12px;opacity:.65;text-align:right}
 .ptd-fill{height:100%;min-height:0}
 .ptd-fill .ptd-fixed{flex:0 0 auto;display:flex;flex-direction:column;gap:12px}
-.ptd-fill .ptd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.ptd-fill .ptd-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.ptd-fill .ptd-scroll > *{flex:0 0 auto}
+.ptd-fill .ptd-scroll .ptd-table{overflow:visible}
 .ptd-fill .ptd-scroll .v-table__wrapper{overflow:visible}
 .ptd-fill .ptd-scroll thead th{position:sticky;top:0;z-index:2;background:rgb(var(--v-theme-surface))}
 .ptd-fill .ptd-scroll{scrollbar-width:thin;scrollbar-color:rgba(var(--v-theme-on-surface),.38) transparent}
