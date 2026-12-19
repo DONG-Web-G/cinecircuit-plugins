@@ -162,11 +162,17 @@ def main():
             raise SystemExit(f"missing manifest.json: {src_dir}")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         pkg_name, version, digest = build_package(src_dir, manifest, packages_dir)
-        plugins_index.append({
+        entry = {
             "manifest": normalize_manifest(manifest),
             "package_url": f"packages/{pkg_name}",
             "sha256": digest,
-        })
+        }
+        if (src_dir / "README.md").exists() or (src_dir / "CHANGELOG.md").exists():
+            entry["documentation"] = {
+                "readme": f"plugins/{pid}/README.md",
+                "changelog": f"plugins/{pid}/CHANGELOG.md",
+            }
+        plugins_index.append(entry)
         print(f"[{pid}] {version} -> {pkg_name}  sha256={digest[:16]}...")
 
     catalog = {"plugins": plugins_index}

@@ -89,7 +89,11 @@
         "navigation": {}
       },
       "package_url": "packages/qb-upload-cleanup-1.0.4-f499bd3a29591a58.zip",
-      "sha256": "f499bd3a29591a58cf9d879eab6a51c351a4185bd42d8d5184062b685a6fead9"
+      "sha256": "f499bd3a29591a58cf9d879eab6a51c351a4185bd42d8d5184062b685a6fead9",
+      "documentation": {
+        "readme": "plugins/qb-upload-cleanup/README.md",
+        "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -186,7 +190,11 @@
         "navigation": {}
       },
       "package_url": "packages/savept-1.0.7-9b35d993637070d3.zip",
-      "sha256": "9b35d993637070d38ce92f01a8e2f94f83adcae50bb8747ddfbd462ab8a8407e"
+      "sha256": "9b35d993637070d38ce92f01a8e2f94f83adcae50bb8747ddfbd462ab8a8407e",
+      "documentation": {
+        "readme": "plugins/savept/README.md",
+        "changelog": "plugins/savept/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -487,7 +495,11 @@
         ]
       },
       "package_url": "packages/fengchaosignin-1.0.5-1767177b0502bb09.zip",
-      "sha256": "1767177b0502bb090ef8548a0396a724d3be855d9c2ff0822ddf7fcdc758d98d"
+      "sha256": "1767177b0502bb090ef8548a0396a724d3be855d9c2ff0822ddf7fcdc758d98d",
+      "documentation": {
+        "readme": "plugins/fengchaosignin/README.md",
+        "changelog": "plugins/fengchaosignin/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -703,7 +715,11 @@
         "navigation": {}
       },
       "package_url": "packages/seedcleaner-1.0.11-ce5128c8a52cf7cc.zip",
-      "sha256": "ce5128c8a52cf7cc559eb4d216895147c86f79526dfd7dee84e3bdfd8de5facc"
+      "sha256": "ce5128c8a52cf7cc559eb4d216895147c86f79526dfd7dee84e3bdfd8de5facc",
+      "documentation": {
+        "readme": "plugins/seedcleaner/README.md",
+        "changelog": "plugins/seedcleaner/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -837,7 +853,11 @@
         "navigation": {}
       },
       "package_url": "packages/subscribereminder-1.0.6-ed67de2ab0e09b40.zip",
-      "sha256": "ed67de2ab0e09b40cc2aaaed63d58f57518876dea5575adf1c0fd2beea3e623c"
+      "sha256": "ed67de2ab0e09b40cc2aaaed63d58f57518876dea5575adf1c0fd2beea3e623c",
+      "documentation": {
+        "readme": "plugins/subscribereminder/README.md",
+        "changelog": "plugins/subscribereminder/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1115,7 +1135,11 @@
         "navigation": {}
       },
       "package_url": "packages/downloadsitetag-1.0.6-60b1585d661e52f8.zip",
-      "sha256": "60b1585d661e52f8bd30ba9891e8f06018320d3c880fcfed0efc75f6bfdc6e8b"
+      "sha256": "60b1585d661e52f8bd30ba9891e8f06018320d3c880fcfed0efc75f6bfdc6e8b",
+      "documentation": {
+        "readme": "plugins/downloadsitetag/README.md",
+        "changelog": "plugins/downloadsitetag/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1400,7 +1424,11 @@
         }
       },
       "package_url": "packages/meow-notify-2.1.1-8c5c5347342c8960.zip",
-      "sha256": "8c5c5347342c8960e9ba7d8f4221995492855fbcf49baeb4792a002b12d966d1"
+      "sha256": "8c5c5347342c8960e9ba7d8f4221995492855fbcf49baeb4792a002b12d966d1",
+      "documentation": {
+        "readme": "plugins/meow-notify/README.md",
+        "changelog": "plugins/meow-notify/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1580,7 +1608,11 @@
         "navigation": {}
       },
       "package_url": "packages/emby-meta-refresh-1.2.3-cf1253b3707d4c06.zip",
-      "sha256": "cf1253b3707d4c06ac5bfa38d061aa036a350a63cfe34be91bcf96aefaffb8c6"
+      "sha256": "cf1253b3707d4c06ac5bfa38d061aa036a350a63cfe34be91bcf96aefaffb8c6",
+      "documentation": {
+        "readme": "plugins/emby-meta-refresh/README.md",
+        "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1699,7 +1731,11 @@
         "navigation": {}
       },
       "package_url": "packages/media-library-scraper-1.2.3-2501b92fdf892e0f.zip",
-      "sha256": "2501b92fdf892e0f804becd2337542cc95e59451d66bfbb7866470f54afa79a1"
+      "sha256": "2501b92fdf892e0f804becd2337542cc95e59451d66bfbb7866470f54afa79a1",
+      "documentation": {
+        "readme": "plugins/media-library-scraper/README.md",
+        "changelog": "plugins/media-library-scraper/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1766,7 +1802,11 @@
         "navigation": {}
       },
       "package_url": "packages/media-server-refresh-1.1.3-d4229afda83ffbc8.zip",
-      "sha256": "d4229afda83ffbc8d6194249dafe306afeb015d27be5c6cab69ded4a9dbaadde"
+      "sha256": "d4229afda83ffbc8d6194249dafe306afeb015d27be5c6cab69ded4a9dbaadde",
+      "documentation": {
+        "readme": "plugins/media-server-refresh/README.md",
+        "changelog": "plugins/media-server-refresh/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1883,7 +1923,11 @@
         "navigation": {}
       },
       "package_url": "packages/person-meta-1.1.4-5cd06234691ce41a.zip",
-      "sha256": "5cd06234691ce41a7607da088fd1d1f9f4b805becb6c37c98b54af8d3b75f44b"
+      "sha256": "5cd06234691ce41a7607da088fd1d1f9f4b805becb6c37c98b54af8d3b75f44b",
+      "documentation": {
+        "readme": "plugins/person-meta/README.md",
+        "changelog": "plugins/person-meta/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -1977,7 +2021,11 @@
         "navigation": {}
       },
       "package_url": "packages/nexusinvitee-1.0.0-2de5f32d79ecd8dd.zip",
-      "sha256": "2de5f32d79ecd8dd2fbf93ea0dad745788fc838c8d0ec8e58bafca118ab13cf8"
+      "sha256": "2de5f32d79ecd8dd2fbf93ea0dad745788fc838c8d0ec8e58bafca118ab13cf8",
+      "documentation": {
+        "readme": "plugins/nexusinvitee/README.md",
+        "changelog": "plugins/nexusinvitee/CHANGELOG.md"
+      }
     },
     {
       "manifest": {
@@ -2062,7 +2110,11 @@
         ]
       },
       "package_url": "packages/bilibili-explore-1.0.0-7c3bd1f66616c9a5.zip",
-      "sha256": "7c3bd1f66616c9a551bb17504073017ade6d35b389179481db85c4dc3fba5801"
+      "sha256": "7c3bd1f66616c9a551bb17504073017ade6d35b389179481db85c4dc3fba5801",
+      "documentation": {
+        "readme": "plugins/bilibili-explore/README.md",
+        "changelog": "plugins/bilibili-explore/CHANGELOG.md"
+      }
     }
   ]
 }
