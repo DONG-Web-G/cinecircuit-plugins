@@ -99,7 +99,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -189,8 +189,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.8-e1fda95491c9f2f8.zip",
-      "sha256": "e1fda95491c9f2f81f93d49e1327f895468f6f3b0562e02001ec81ea2431a08e",
+      "package_url": "packages/savept-1.0.9-d87f705bf3c33853.zip",
+      "sha256": "d87f705bf3c33853d078a9da018bf10b842b84571bda8ad7a44a58538bb09310",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -200,7 +200,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -494,8 +494,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.6-7952c359535754a8.zip",
-      "sha256": "7952c359535754a880d49f15cc66da0db293fddb7eb7f80c651baab64926495a",
+      "package_url": "packages/fengchaosignin-1.0.7-7e528b5205c474bd.zip",
+      "sha256": "7e528b5205c474bde6fc66db7b4bb3e2baf30dcf81a152106b97e30d118f3f67",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -505,7 +505,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.15",
+        "version": "1.0.16",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -571,8 +571,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.15-6ba1d202804c4325.zip",
-      "sha256": "6ba1d202804c4325234358801c91e0c6d536fd2fdc711c1229e7256f15330d6e",
+      "package_url": "packages/ptdepilermp-1.0.16-ab9dfe3df6c57e17.zip",
+      "sha256": "ab9dfe3df6c57e17d84f9f6d08a40add26ac226b83abe0c7dddc9c1cd2425772",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -863,7 +863,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.15",
+        "version": "1.0.16",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -966,8 +966,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.15-60fa1f39cab6eefb.zip",
-      "sha256": "60fa1f39cab6eefb4e0031c37e7c08c833bfe4fc707b6a987dbe9bacd8ee5a55",
+      "package_url": "packages/sitedailystatistic-1.0.16-3c83a9d4e0905b98.zip",
+      "sha256": "3c83a9d4e0905b985d62a5b6aad41412181128ac81f38eb2bc2416fddc8ebf11",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -1933,7 +1933,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -2020,8 +2020,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.2-88d60e16ca5a860d.zip",
-      "sha256": "88d60e16ca5a860deec9fe32126e3758b111ac1b951dd1519ff9380cfb477855",
+      "package_url": "packages/nexusinvitee-1.0.3-d7e7baa26b6e2de7.zip",
+      "sha256": "d7e7baa26b6e2de7d2b43c151b27bbd6441a4a5b62b5d33e073d149d6a7bbfd1",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"

@@ -90,8 +90,11 @@ export function install(sdk) {
   .ni-table--invitees tr:last-child{border-bottom:0}
   .ni-table--invitees td{display:flex;gap:8px;padding:2px 0;border:0;white-space:normal!important;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
   .ni-table--invitees td::before{content:attr(data-label);flex:0 0 74px;color:rgba(var(--v-theme-on-surface),.58)}
-  .ni-table--presc{min-width:0!important;width:100%}
-  .ni-table--presc td{white-space:normal;overflow-wrap:anywhere}
+  .ni-table--presc{min-width:0!important;width:100%;table-layout:fixed}
+  .ni-table--presc td{white-space:normal!important;overflow-wrap:anywhere;padding:5px 6px}
+  .ni-table--presc td:first-child{width:36%}
+  .ni-table--presc td:nth-child(2){width:20%}
+  .ni-table--presc td:nth-child(3){width:44%}
   .ni-meta{text-align:left}
   .ni-empty{padding:16px 10px}
   .ni-dash{padding:0}

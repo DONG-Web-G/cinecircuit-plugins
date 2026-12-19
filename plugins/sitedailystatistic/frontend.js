@@ -84,10 +84,10 @@ export function install(sdk) {
   .sd-root{gap:10px;padding:0}
   .sd-topbar{gap:8px;align-items:flex-start}
   .sd-topbar__icon,.sd-title-row h2,.sd-subtitle{display:none}
-  .sd-topbar__left{flex:1 1 100%;min-width:0}
+  .sd-topbar__left{flex:1 1 auto;min-width:0}
   .sd-title-row{gap:4px 6px}
   .sd-topbar .v-chip{height:24px;font-size:11px;padding:0 8px}
-  .sd-actions{width:100%;justify-content:flex-end}
+  .sd-actions{width:auto;flex:0 0 auto;justify-content:flex-end}
   .sd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .sd-card .v-card-text{padding:10px 10px}
   .sd-card__icon{width:32px;height:32px;margin-right:8px}
@@ -99,7 +99,7 @@ export function install(sdk) {
   .sd-chart-flex{gap:12px;justify-content:center}
   .sd-donut{width:128px;height:128px}
   .sd-donut__hole{inset:24px;font-size:11px}
-  .sd-legend{flex:1 1 120px;max-height:150px;gap:4px}
+  .sd-legend{flex:1 1 120px;max-height:none;overflow:visible;gap:4px}
   .sd-legend__row{font-size:11.5px}
   .sd-table-card table{min-width:780px}
   .sd-table-card th,.sd-table-card td{padding:8px 10px;font-size:12px}

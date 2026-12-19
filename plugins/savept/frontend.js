@@ -841,7 +841,10 @@ export function install(sdk) {
         const sections = noticeSections.value || [];
         const active = sections.filter((section) => section.items && section.items.length);
         const summary = active.length
-          ? active.map((section) => String(section.title || "").replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, "") + " " + section.items.length).join(" · ")
+          ? active.map((section) => {
+              const count = section.items.reduce((n, item) => n + String(item).split("|").filter((part) => part.trim()).length, 0);
+              return String(section.title || "").replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, "") + " " + count;
+            }).join(" · ")
           : "暂无通知公告";
         return h("div", { class: "spt-notices spt-notices--compact" }, [
           h("button", {

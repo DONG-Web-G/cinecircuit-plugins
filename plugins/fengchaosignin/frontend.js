@@ -101,6 +101,7 @@ const FENGCHAO_CSS = [
   "  .fcs-avatar { width: 64px; height: 64px; }",
   "  .fcs-name { font-size: 20px; }",
   "  .fcs-radar-wrap { min-height: 170px; }",
+  "  .fcs-radar-wrap--empty { min-height: 104px; }",
   "  .fcs-radar-panel { top: 0; right: 0; bottom: 0; left: 0; }",
   "  .fcs-badge-scroll { max-height: 300px; gap: 8px; }",
   "  .fcs-badge-col { flex-basis: 100%; min-width: 0; }",
@@ -577,7 +578,7 @@ export function install(sdk) {
       }
 
       function renderRadar() {
-        return h("div", { class: "fcs-radar-wrap" }, [
+        return h("div", { class: "fcs-radar-wrap" + (radarImg.value ? "" : " fcs-radar-wrap--empty") }, [
           h("div", { class: "fcs-glass fcs-radar-panel" }, [
             h("div", { class: "fcs-radar-badge" }, [
               icon("mdi-radar", "small", { color: "rgb(var(--v-theme-primary))" }),

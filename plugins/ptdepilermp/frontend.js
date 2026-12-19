@@ -86,8 +86,9 @@ export function install(sdk) {
   .ptd-table .v-table__wrapper{overflow:visible}
   .ptd-table thead{display:none}
   .ptd-row:hover{background:transparent}
-  .ptd-table tbody tr.ptd-row{display:block;border-bottom:1px solid rgba(var(--v-theme-on-surface),.08)}
-  .ptd-table tbody td{padding:0!important;display:block}
+  .ptd-table table{height:auto!important}
+  .ptd-table tbody tr.ptd-row{display:block;height:auto!important;border-bottom:1px solid rgba(var(--v-theme-on-surface),.08)}
+  .ptd-table tbody td{padding:0!important;display:block;height:auto!important}
   .ptd-row-cells{display:flex!important;flex-wrap:wrap;gap:4px 8px;min-width:0!important;min-height:0;padding:10px 10px 8px;align-items:flex-start}
   .ptd-row-cells .ptd-cell{padding:0;min-width:0;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
   .ptd-row-cells .ptd-cell--site{flex:1 1 auto;font-size:14px;font-weight:700;white-space:nowrap}

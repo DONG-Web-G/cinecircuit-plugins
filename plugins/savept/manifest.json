@@ -1,7 +1,7 @@
 {
   "id": "savept",
   "name": "Vue-PT监护室",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
   "icon": "mdi-heart-pulse",
   "api_version": 1,
