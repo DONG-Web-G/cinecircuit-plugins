@@ -142,12 +142,38 @@ class PtDepilerPlugin(PluginBase):
                 continue
             sites.append(
                 {
+                    "uid": str(item.get("uid") or "").strip(),
                     "name": name,
                     "url": str(cfg.get("base_url") or cfg.get("url") or "").strip(),
                     "config": cfg,
                 }
             )
         return sites
+
+    @staticmethod
+    def _account_values(config: Dict[str, Any]) -> Dict[str, Any]:
+        """读取站点账号统计（含等级/注册时间）。
+
+        CineCircuit 新版把账号统计写入 last_check.account_statistics.values，
+        而连通性快照 last_check.data 只保留上传/下载/分享率/魔力四项。
+        这里同时兼容 values 结构、扁平结构和旧的 data 结构。
+        """
+        last_check = config.get("last_check")
+        if not isinstance(last_check, dict):
+            return {}
+        account = last_check.get("account_statistics")
+        if isinstance(account, dict):
+            values = account.get("values")
+            if isinstance(values, dict) and values:
+                return dict(values)
+            # 扁平结构（probe 直接返回、尚未持久化时）
+            flat = {
+                k: v for k, v in account.items()
+                if k not in {"values", "field_updated_at", "attempted_at", "attempted_ok"}
+            }
+            if flat:
+                return flat
+        return {}
 
     @staticmethod
     def _snapshot_user(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -158,6 +184,8 @@ class PtDepilerPlugin(PluginBase):
         data = last_check.get("data")
         if not isinstance(data, dict):
             data = {}
+        # 账号统计（等级/注册时间）优先，上传下载等以连通性快照为准、缺失时回退账号统计
+        account = PtDepilerPlugin._account_values(config)
         updated_day = None
         updated_time = None
         checked_at = _to_number(last_check.get("checked_at"))
@@ -177,22 +205,33 @@ class PtDepilerPlugin(PluginBase):
             err_msg = str(last_check.get("message") or "站点数据刷新失败")
         elif not data:
             err_msg = str(last_check.get("message") or "尚未获取站点数据")
-        uploaded = parse_size(data.get("uploaded")) if data.get("uploaded") not in (None, "") else None
-        downloaded = parse_size(data.get("downloaded")) if data.get("downloaded") not in (None, "") else None
-        ratio = _to_number(data.get("ratio"))
-        bonus = _to_number(data.get("bonus"))
+        def _pick(key: str, *aliases: str) -> Any:
+            for src in (data, account):
+                for name in (key, *aliases):
+                    value = src.get(name)
+                    if value not in (None, ""):
+                        return value
+            return None
+
+        uploaded = parse_size(_pick("uploaded", "upload"))
+        downloaded = parse_size(_pick("downloaded", "download"))
+        ratio = _to_number(_pick("ratio", "shareRatio"))
+        bonus = _to_number(_pick("bonus"))
+        user_level = _pick("user_level", "userLevel", "user_class", "level")
+        join_at = _pick("join_at", "joined_at", "joinAt", "registered")
+        seeding = _to_number(_pick("seeding", "seedingCount", "seeders"))
+        leeching = _to_number(_pick("leeching", "leechingCount", "leechers"))
+        seeding_size = parse_size(_pick("seeding_size", "seedingSize"))
         return {
-            "user_level": data.get("user_level") or None,
-            "join_at": data.get("join_at") or None,
+            "user_level": str(user_level) if user_level is not None else None,
+            "join_at": join_at,
             "upload": uploaded,
             "download": downloaded,
             "ratio": ratio,
             "bonus": bonus,
-            "seeding": _to_number(data.get("seeding")),
-            "leeching": _to_number(data.get("leeching")),
-            "seeding_size": parse_size(data.get("seeding_size"))
-            if data.get("seeding_size") not in (None, "")
-            else None,
+            "seeding": seeding,
+            "leeching": leeching,
+            "seeding_size": seeding_size,
             "updated_day": updated_day,
             "updated_time": updated_time,
             "err_msg": err_msg,
@@ -230,11 +269,74 @@ class PtDepilerPlugin(PluginBase):
         return today - snapshot_day > timedelta(days=7)
 
     # --------------------------------------------------------------- 计算
-    def _calculate_rows(self, donor_sites: List[str]) -> List[Dict[str, Any]]:
+    async def _enrich_account_stats(
+        self, context: PluginContext, sites: List[Dict[str, Any]], refresh: bool
+    ) -> None:
+        """用 CineCircuit 站点账号统计补齐等级/注册时间。
+
+        CC 的连通性快照不含 user_level/join_at，账号统计单独存在
+        last_check.account_statistics。这里通过站点统计网关补齐，直接写回
+        站点 config 的 last_check，供 _snapshot_user 统一读取。
+        """
+        sites_api = getattr(context, "sites", None)
+        if sites_api is None:
+            return
+        for site in sites:
+            uid = str(site.get("uid") or "").strip()
+            if not uid:
+                continue
+            try:
+                stats = await sites_api.statistics(uid, refresh=refresh)
+            except Exception as err:  # noqa: BLE001
+                context.logger.warning(
+                    "[PT站点保号] 读取站点账号统计失败：%s - %s", site.get("name"), err
+                )
+                continue
+            if not isinstance(stats, dict):
+                continue
+            # 只保留建站账号统计相关字段，等级为空时不强写
+            values = {
+                key: stats.get(key)
+                for key in ("user_level", "joined_at", "join_at", "username")
+                if stats.get(key) not in (None, "")
+            }
+            if values:
+                cfg = site.setdefault("config", {})
+                last_check = cfg.get("last_check")
+                if not isinstance(last_check, dict):
+                    last_check = {}
+                    cfg["last_check"] = last_check
+                account = last_check.get("account_statistics")
+                if not isinstance(account, dict):
+                    account = {}
+                    last_check["account_statistics"] = account
+                merged = dict(account.get("values") or {})
+                merged.update(values)
+                account["values"] = merged
+            # 用账号统计里更完整的数值字段补充上传/下载/分享率
+            cfg = site.setdefault("config", {})
+            last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
+            data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
+            for src_key, dst_key in (
+                ("uploaded", "uploaded"),
+                ("downloaded", "downloaded"),
+                ("ratio", "ratio"),
+                ("bonus", "bonus"),
+            ):
+                if data.get(src_key) in (None, "") and stats.get(dst_key) not in (None, ""):
+                    data[src_key] = stats.get(dst_key)
+            if data:
+                last_check["data"] = data
+
+    async def _calculate_rows(
+        self, context: PluginContext, donor_sites: List[str], refresh: bool = False
+    ) -> List[Dict[str, Any]]:
         self._repository.reload()
         donor_keys = {name.casefold() for name in donor_sites}
         rows: List[Dict[str, Any]] = []
-        for site in self._load_sites():
+        sites = self._load_sites()
+        await self._enrich_account_stats(context, sites, refresh)
+        for site in sites:
             site_name = str(site.get("name") or "")
             site_key = site_name.strip().casefold()
             user = self._snapshot_user(site.get("config") or {})
@@ -536,9 +638,11 @@ class PtDepilerPlugin(PluginBase):
             "ratio": user.get("ratio"),
         }
 
-    def _page_payload(self, config: Dict[str, Any]) -> Dict[str, Any]:
+    async def _page_payload(
+        self, context: PluginContext, config: Dict[str, Any], refresh: bool = False
+    ) -> Dict[str, Any]:
         settings = self._settings(config)
-        rows = self._calculate_rows(settings["donor_sites"])
+        rows = await self._calculate_rows(context, settings["donor_sites"], refresh=refresh)
         payload_rows = [self._row_payload(row) for row in rows]
         summary = {
             "all": len(payload_rows),
@@ -565,7 +669,7 @@ class PtDepilerPlugin(PluginBase):
         settings = self._settings(dict(context.config or {}))
         if trigger == "scheduled" and not settings["cron"]:
             return {"status": "skipped", "reason": "no_cron"}
-        payload = self._page_payload(dict(context.config or {}))
+        payload = await self._page_payload(context, dict(context.config or {}), refresh=True)
         try:
             context.state.scoped(NAMESPACE).set(
                 "last_snapshot",
@@ -597,8 +701,9 @@ class PtDepilerPlugin(PluginBase):
         action = str(request.action or "").strip().lower()
         config = dict(context.config or {})
         if action == "page":
-            return {"success": True, "message": "", "data": self._page_payload(config)}
+            payload = await self._page_payload(context, config)
+            return {"success": True, "message": "", "data": payload}
         if action == "refresh":
-            payload = self._page_payload(config)
+            payload = await self._page_payload(context, config, refresh=True)
             return {"success": True, "message": "已重新计算", "data": payload}
         raise KeyError(f"未知操作：{action}")

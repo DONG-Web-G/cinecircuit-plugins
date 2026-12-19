@@ -1,13 +1,14 @@
 {
   "id": "ptdepilermp",
   "name": "PT 站点保号状态",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
   "icon": "mdi-shield-check-outline",
   "api_version": 1,
   "entrypoint": "plugin:PtDepilerPlugin",
   "permissions": [
-    "site:read"
+    "site:read",
+    "site:statistics_read"
   ],
   "capabilities": [
     "scheduled_task",
