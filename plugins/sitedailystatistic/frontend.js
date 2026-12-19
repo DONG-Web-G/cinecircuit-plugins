@@ -51,7 +51,9 @@ export function install(sdk) {
 .sd-meta{font-size:12px;color:rgba(var(--v-theme-on-surface),0.55);text-align:right}
 .sd-fill{height:100%;min-height:0;gap:0}
 .sd-fill .sd-fixed{flex:0 0 auto;display:flex;flex-direction:column;gap:12px}
-.sd-fill .sd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:12px}
+.sd-fill .sd-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.sd-fill .sd-scroll > *{flex:0 0 auto}
+.sd-fill .sd-scroll .sd-table-card{overflow:visible}
 .sd-fill .sd-scroll .v-table__wrapper{overflow:visible}
 .sd-fill .sd-scroll thead th{position:sticky;top:0;z-index:2;background:rgb(var(--v-theme-surface))}
 .sd-fill .sd-scroll{scrollbar-width:thin;scrollbar-color:rgba(var(--v-theme-on-surface),.38) transparent}
@@ -228,7 +230,8 @@ export function install(sdk) {
       function renderTable() {
         const rows = (data.value && data.value.sites) || [];
         const headers = ["站点", "用户名", "用户等级", "上传量", "下载量", "分享率", "魔力值", "做种数", "做种体积"];
-        return h(RC("VCard"), { variant: "outlined", rounded: "lg", class: "sd-table-card", style: { padding: 0, overflowX: "auto" } }, {
+        const cardStyle = props.scrollBody ? { padding: 0 } : { padding: 0, overflowX: "auto" };
+        return h(RC("VCard"), { variant: "outlined", rounded: "lg", class: "sd-table-card", style: cardStyle }, {
           default: () => [
             h(RC("VTable"), { hover: true, density: "compact" }, {
               default: () => [

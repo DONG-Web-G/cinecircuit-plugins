@@ -21,7 +21,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.8"
+PLUGIN_VERSION = "1.0.9"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -221,8 +221,66 @@ class SiteDailyStatisticPlugin(PluginBase):
     api_action_timeouts = {"page": 15, "refresh": 30}
 
     # ------------------------------------------------------------ data
-    def _collect_sites(self, context: PluginContext) -> List[Dict[str, Any]]:
-        """读取 CineCircuit 已保存的 PT 站点快照并标准化为站点数据列表。"""
+    @staticmethod
+    def _normalize_gateway_item(item: Dict[str, Any], today: str) -> Optional[Dict[str, Any]]:
+        """把官方站点网关 list_statistics 返回的条目转换为站点数据行。"""
+        if not isinstance(item, dict):
+            return None
+        if item.get("enabled") is False:
+            return None
+        updated_day = today
+        stamp = item.get("updated_at") or item.get("checked_at")
+        if stamp:
+            try:
+                updated_day = datetime.fromtimestamp(float(stamp)).date().isoformat()
+            except (TypeError, ValueError, OSError, OverflowError):
+                updated_day = today
+        upload = int(_parse_size(item.get("uploaded")))
+        download = int(_parse_size(item.get("downloaded")))
+        return {
+            "site_name": str(item.get("site_name") or item.get("site_id") or "未知站点"),
+            "domain": "",
+            "username": str(item.get("username") or ""),
+            "user_level": str(item.get("user_level") or ""),
+            "upload": upload,
+            "download": download,
+            "ratio": _parse_number(item.get("ratio")),
+            "bonus": _parse_number(item.get("bonus")),
+            "seeding": _safe_int(item.get("seeding_count")),
+            "seeding_size": int(_parse_size(item.get("seeding_size"))),
+            "updated_day": updated_day,
+            "check_ok": bool(upload or download) and str(item.get("status") or "") not in {"unavailable", "pending"},
+            "raw": {
+                "uploaded": item.get("uploaded"),
+                "downloaded": item.get("downloaded"),
+                "ratio": item.get("ratio"),
+                "bonus": item.get("bonus"),
+            },
+        }
+
+    async def _collect_gateway_sites(self, context: PluginContext) -> List[Dict[str, Any]]:
+        """通过 CC 官方插件网关读取已保存的站点账号统计（版本稳定、权限受控）。"""
+        sites_api = getattr(context, "sites", None)
+        if sites_api is None or not hasattr(sites_api, "list_statistics"):
+            return []
+        try:
+            result = await sites_api.list_statistics()
+        except Exception:  # noqa: BLE001
+            return []
+        items = result.get("items") if isinstance(result, dict) else result
+        if not isinstance(items, list):
+            return []
+        today = datetime.now().date().isoformat()
+        sites: List[Dict[str, Any]] = []
+        for item in items:
+            row = self._normalize_gateway_item(item, today)
+            if row is not None:
+                sites.append(row)
+        sites.sort(key=lambda item: item.get("upload") or 0, reverse=True)
+        return sites
+
+    def _collect_config_sites(self) -> List[Dict[str, Any]]:
+        """兼容旧版：直接读取 ConfigService 中保存的 PT 站点快照。"""
         try:
             rows = _config_service().get_source_instances(provider="pt", redact=False)
         except Exception as error:  # noqa: BLE001
@@ -296,6 +354,13 @@ class SiteDailyStatisticPlugin(PluginBase):
             })
         sites.sort(key=lambda item: item.get("upload") or 0, reverse=True)
         return sites
+
+    async def _collect_sites(self, context: PluginContext) -> List[Dict[str, Any]]:
+        """读取站点数据：优先官方网关，失败时回退本地 ConfigService 解析。"""
+        sites = await self._collect_gateway_sites(context)
+        if sites:
+            return sites
+        return self._collect_config_sites()
 
     @staticmethod
     def _fill_missing(sites: List[Dict[str, Any]], previous: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -386,7 +451,7 @@ class SiteDailyStatisticPlugin(PluginBase):
         today = datetime.now().date().isoformat()
         previous = _latest_day_before(context, today)
         try:
-            sites = self._collect_sites(context)
+            sites = await self._collect_sites(context)
         except Exception as error:  # noqa: BLE001
             context.logger.error(f"站点每日数据统计：{error}")
             return {"status": "failed", "reason": str(error)}
@@ -430,20 +495,25 @@ class SiteDailyStatisticPlugin(PluginBase):
         return result
 
     # ------------------------------------------------------------ page data
-    def _build_page(self, context: PluginContext) -> Dict[str, Any]:
+    async def _build_page(self, context: PluginContext) -> Dict[str, Any]:
         cfg = _normalize_config(dict(context.config or {}))
         days = _load_days(context)
         latest_date = days[-1] if days else ""
         latest = _load_day(context, latest_date) if latest_date else None
         sites = (latest or {}).get("sites") or []
         # 历史快照可能由旧版本保存，缺少账号统计字段（用户名/等级/做种）。
-        # 展示时用当前站点快照按站点名补充这些字段，无需用户手动刷新。
+        # 同时，全新安装还没有保存过快照时，直接用当前站点统计展示，
+        # 不再显示“暂无数据”，这样任何用户装完打开统计页即可看到数据。
         live_map: Dict[str, Dict[str, Any]] = {}
         try:
-            for live in self._collect_sites(context):
+            for live in await self._collect_sites(context):
                 live_map[str(live.get("site_name"))] = live
         except Exception:  # noqa: BLE001
             live_map = {}
+        if not sites and live_map:
+            sites = list(live_map.values())
+            if not latest_date:
+                latest_date = datetime.now().date().isoformat()
         if live_map:
             enriched: List[Dict[str, Any]] = []
             for site in sites:
@@ -524,18 +594,18 @@ class SiteDailyStatisticPlugin(PluginBase):
     async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
         action = str(request.action or "").strip().lower()
         if action == "page":
-            return {"success": True, "message": "", "data": self._build_page(context)}
+            return {"success": True, "message": "", "data": await self._build_page(context)}
         if action == "refresh":
             cfg = _normalize_config(dict(context.config or {}))
             today = datetime.now().date().isoformat()
             previous = _latest_day_before(context, today)
             try:
-                sites = self._collect_sites(context)
+                sites = await self._collect_sites(context)
             except Exception as error:  # noqa: BLE001
                 return {"success": False, "message": str(error)}
             if not sites:
                 return {"success": False, "message": "未读取到已启用的 PT 站点快照，请先在站点管理中检查站点配置"}
             sites = self._fill_missing(sites, previous)
             _save_day(context, today, sites)
-            return {"success": True, "message": f"已刷新 {len(sites)} 个站点快照", "data": self._build_page(context)}
+            return {"success": True, "message": f"已刷新 {len(sites)} 个站点快照", "data": await self._build_page(context)}
         raise KeyError(f"未知操作：{action}")

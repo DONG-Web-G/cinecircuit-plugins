@@ -493,7 +493,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -559,8 +559,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.7-7fe088e776c00a3f.zip",
-      "sha256": "7fe088e776c00a3f35c8becc238bf45d9e2f386fd857dcca72147e8ab5d154d2"
+      "package_url": "packages/ptdepilermp-1.0.8-91482032da5e078e.zip",
+      "sha256": "91482032da5e078e439e679dd4eef14003fabc7792b4745c4a4de217a74e11d9"
     },
     {
       "manifest": {
@@ -839,13 +839,14 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-donut",
         "api_version": 1,
         "entrypoint": "plugin:SiteDailyStatisticPlugin",
         "permissions": [
           "site:read",
+          "site:statistics_read",
           "notification:send"
         ],
         "capabilities": [
@@ -941,8 +942,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.8-26456b675753e3d5.zip",
-      "sha256": "26456b675753e3d577bdb474fe4fc0db32b6f32111e423d652d811d3a952b75f"
+      "package_url": "packages/sitedailystatistic-1.0.9-b8c25a032a77d8aa.zip",
+      "sha256": "b8c25a032a77d8aafcdb6b434fc0f996816ac08078d2768bbb481eac99252046"
     },
     {
       "manifest": {

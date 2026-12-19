@@ -117,10 +117,85 @@ class PtDepilerPlugin(PluginBase):
         raw_donors = _split_lines(config.get("donor_sites"))
         return {
             "cron": str(config.get("cron") or "").strip(),
-            "donor_sites": _resolve_donor_site_names(raw_donors),
+            "donor_sites": raw_donors,
         }
 
     # ------------------------------------------------------------- 数据来源
+    @staticmethod
+    def _gateway_site(config: Dict[str, Any], item: Dict[str, Any], url: str) -> Dict[str, Any]:
+        """将官方站点网关返回的归一化统计转换为站点 config 快照。"""
+        values: Dict[str, Any] = {}
+        for src_key, dst_key in (
+            ("username", "username"),
+            ("user_level", "user_level"),
+            ("uploaded", "uploaded"),
+            ("downloaded", "downloaded"),
+            ("ratio", "ratio"),
+            ("bonus", "bonus"),
+            ("seeding_count", "seeding_count"),
+            ("seeding_size", "seeding_size"),
+            ("joined_at", "joined_at"),
+            ("joined_at", "join_at"),
+        ):
+            value = item.get(src_key)
+            if value not in (None, ""):
+                values[dst_key] = value
+        data = {
+            key: values.get(key)
+            for key in ("uploaded", "downloaded", "ratio", "bonus")
+            if key in values
+        }
+        checked_at = item.get("updated_at") or item.get("checked_at")
+        last_check = {
+            "ok": bool(data) and str(item.get("status") or "") not in {"unavailable", "pending"},
+            "checked_at": checked_at,
+            "data": data,
+            "account_statistics": {"values": values},
+        }
+        return {
+            "uid": str(item.get("site_id") or "").strip(),
+            "name": str(item.get("site_name") or "").strip(),
+            "url": url,
+            "config": {"base_url": url, "last_check": last_check},
+        }
+
+    async def _gateway_sites(self, context: PluginContext) -> List[Dict[str, Any]]:
+        """通过 CC 官方插件网关读取全部启用站点的归一化统计。"""
+        sites_api = getattr(context, "sites", None)
+        if sites_api is None or not hasattr(sites_api, "list_statistics"):
+            return []
+        try:
+            result = await sites_api.list_statistics()
+        except Exception:  # noqa: BLE001
+            return []
+        items = result.get("items") if isinstance(result, dict) else result
+        if not isinstance(items, list):
+            return []
+        # 站点地址只用于“打开站点”按钮，尽量从本地站点配置补充；失败不影响统计。
+        url_map: Dict[str, str] = {}
+        try:
+            from app.modules.config.service import ConfigService
+
+            for row in ConfigService().get_source_instances(provider="pt", redact=False) or []:
+                if not isinstance(row, dict):
+                    continue
+                cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
+                url = str(cfg.get("base_url") or cfg.get("url") or "").strip()
+                uid = str(row.get("uid") or "").strip()
+                if uid and url:
+                    url_map[uid] = url
+        except Exception:  # noqa: BLE001
+            url_map = {}
+        sites: List[Dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict) or item.get("enabled") is False:
+                continue
+            if not str(item.get("site_name") or "").strip():
+                continue
+            uid = str(item.get("site_id") or "").strip()
+            sites.append(self._gateway_site(item, item, url_map.get(uid, "")))
+        return sites
+
     @staticmethod
     def _load_sites() -> List[Dict[str, Any]]:
         """读取 CineCircuit 已启用的 PT 站点及其最新快照。"""
@@ -285,6 +360,16 @@ class PtDepilerPlugin(PluginBase):
             uid = str(site.get("uid") or "").strip()
             if not uid:
                 continue
+            # 页面读取（非刷新）时，若网关已返回完整的等级/注册时间就无需再逐站请求
+            if not refresh:
+                cfg = site.get("config") if isinstance(site.get("config"), dict) else {}
+                last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
+                account = last_check.get("account_statistics")
+                values = account.get("values") if isinstance(account, dict) else {}
+                if isinstance(values, dict) and values.get("user_level") and (
+                    values.get("joined_at") or values.get("join_at")
+                ):
+                    continue
             try:
                 stats = await sites_api.statistics(uid, refresh=refresh)
             except Exception as err:  # noqa: BLE001
@@ -332,9 +417,22 @@ class PtDepilerPlugin(PluginBase):
         self, context: PluginContext, donor_sites: List[str], refresh: bool = False
     ) -> List[Dict[str, Any]]:
         self._repository.reload()
-        donor_keys = {name.casefold() for name in donor_sites}
         rows: List[Dict[str, Any]] = []
-        sites = self._load_sites()
+        sites = await self._gateway_sites(context)
+        if not sites:
+            sites = self._load_sites()
+        # 黄星/捐赠站点配置可能保存的是站点 uid，也可能是站点名称；用实际站点列表解析
+        uid_to_name = {
+            str(site.get("uid") or "").strip(): str(site.get("name") or "")
+            for site in sites
+            if str(site.get("uid") or "").strip()
+        }
+        donor_names = [
+            uid_to_name.get(str(value).strip(), str(value).strip())
+            for value in (donor_sites or [])
+            if str(value).strip()
+        ]
+        donor_keys = {name.casefold() for name in donor_names}
         await self._enrich_account_stats(context, sites, refresh)
         for site in sites:
             site_name = str(site.get("name") or "")
