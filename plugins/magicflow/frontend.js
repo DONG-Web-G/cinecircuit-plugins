@@ -190,7 +190,7 @@ try {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>${css}</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
-<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}body{background:transparent}#app{height:100%}.v-application{background:transparent!important}.mf-loading{padding:24px;font-family:system-ui,sans-serif;color:#666}</style>
+<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}html{background:rgb(var(--v-theme-background,255,255,255))}body{background:transparent}#app{height:100%}.v-application{background:transparent!important}.magicflow-page--compact{block-size:100%!important;min-block-size:0!important}.mf-loading{padding:24px;font-family:system-ui,sans-serif;color:#666}</style>
 </head><body><div id="app"><div class="mf-loading">魔流加载中…</div></div>
 <script>${esc(vueJs)}</script>
 <script>${esc(vuetifyJs)}</script>
