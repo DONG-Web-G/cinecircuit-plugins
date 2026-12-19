@@ -1,5 +1,9 @@
 # 更新日志
 
+## [1.1.2] - 2026-12-20
+
+- 提升兼容层版本号，确保升级后兼容层重新注入、HTTP 请求层返回 httpx 兼容对象（修复「站庆看板」抓取报 `'Response' object has no attribute 'ok'`）
+
 ## [1.1.1] - 2026-12-20
 
 - 修复 HTTP 请求层在 curl_cffi 分支返回的响应缺少 `.ok` 等 httpx 属性，导致「站庆看板」抓取等处报 `'Response' object has no attribute 'ok'` 的问题（统一转为 httpx.Response 兼容对象）
