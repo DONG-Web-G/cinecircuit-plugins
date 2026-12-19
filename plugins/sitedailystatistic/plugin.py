@@ -22,7 +22,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.10"
+PLUGIN_VERSION = "1.0.11"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -242,8 +242,6 @@ class SiteDailyStatisticPlugin(PluginBase):
         missing: List[str] = []
         if item.get("user_level") in (None, ""):
             missing.append("user_level")
-        if item.get("username") in (None, ""):
-            missing.append("username")
         if item.get("seeding_count") is None or item.get("seeding_size") is None:
             missing.append("seeding")
         if item.get("bonus") in (None, ""):

@@ -1,7 +1,7 @@
 {
   "id": "sitedailystatistic",
   "name": "站点每日数据统计",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "站点统计数据图表及当天累计站点数据通知",
   "icon": "mdi-chart-donut",
   "api_version": 1,
