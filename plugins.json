@@ -88,8 +88,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.3-6c74c41f4a6167c6.zip",
-      "sha256": "6c74c41f4a6167c65c4d85cf76a2344250451c7e138484ed3bf283f1b3dc833f"
+      "package_url": "packages/qb-upload-cleanup-1.0.3-4fed882cd710e827.zip",
+      "sha256": "4fed882cd710e82728547fafe91555fac0ba7bc5fb19e7cb8ca427d943952757"
     },
     {
       "manifest": {
@@ -110,7 +110,6 @@
         ],
         "events": [],
         "schedule_seconds": 86400,
-        "frontend_module": "frontend.js",
         "config_schema": {
           "layout": {
             "columns": 2,
@@ -182,7 +181,9 @@
               "icon": "mdi-monitor-eye"
             }
           ]
-        }
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
       },
       "package_url": "packages/savept-1.0.6-8fd91f84a9863dc8.zip",
       "sha256": "8fd91f84a9863dc807e08fbaedd0792263606f21b258bfba8c48e5f358ec45a0"
@@ -485,8 +486,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.4-e0e326808e064246.zip",
-      "sha256": "e0e326808e064246d0af7511eafd37efdf0658b09abd67dc5a176b21798f51fc"
+      "package_url": "packages/fengchaosignin-1.0.4-0cf8e98df9aeeb6a.zip",
+      "sha256": "0cf8e98df9aeeb6a75cd9a7c29e0d5f43f484facd98e714646a854f79b1e9bc6"
     },
     {
       "manifest": {
@@ -507,7 +508,6 @@
         ],
         "events": [],
         "schedule_seconds": 86400,
-        "frontend_module": "frontend.js",
         "config_schema": {
           "layout": {
             "columns": 2,
@@ -555,7 +555,9 @@
               "description": "立即重算和 cron 只读取 CineCircuit 已保存的站点快照并重新计算保号结果，不会连接 PT 站点；cron 留空时不创建定时任务。等级配置来自插件 site_rules 目录；黄星失效后请及时取消对应站点。"
             }
           ]
-        }
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
       },
       "package_url": "packages/ptdepilermp-1.0.7-7fe088e776c00a3f.zip",
       "sha256": "7fe088e776c00a3f35c8becc238bf45d9e2f386fd857dcca72147e8ab5d154d2"
@@ -581,7 +583,6 @@
         ],
         "events": [],
         "schedule_seconds": 86400,
-        "frontend_module": "frontend.js",
         "config_schema": {
           "layout": {
             "columns": 1,
@@ -693,7 +694,9 @@
               "icon": "mdi-harddisk"
             }
           ]
-        }
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
       },
       "package_url": "packages/seedcleaner-1.0.10-bcab2aad9ae26962.zip",
       "sha256": "bcab2aad9ae269624018c429b5293ce50089ece5314d4c7d9d41f685fabfbb47"
@@ -829,8 +832,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.4-685035144255c046.zip",
-      "sha256": "685035144255c046f86241bebf9cde7ced3afc4a7aaffa911343c451d55a0ad3"
+      "package_url": "packages/subscribereminder-1.0.4-fa6445bf726eff72.zip",
+      "sha256": "fa6445bf726eff72815b56d5ca639e23cb0e5cd309e7ebcb713b7bd93c22384c"
     },
     {
       "manifest": {
@@ -938,8 +941,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.7-7aae07567fbf2309.zip",
-      "sha256": "7aae07567fbf2309c42d319c21ad4ad1cf4c4a6cf4339505dbce75536e28a438"
+      "package_url": "packages/sitedailystatistic-1.0.7-50a4b62ae32d3161.zip",
+      "sha256": "50a4b62ae32d3161940f5816defa18fd74fdcf468e8e4360a257d51697ef2ef4"
     },
     {
       "manifest": {
@@ -1098,7 +1101,9 @@
               "icon": "mdi-map-marker-path"
             }
           ]
-        }
+        },
+        "frontend_module": "",
+        "navigation": {}
       },
       "package_url": "packages/downloadsitetag-1.0.4-b161e4e2385216aa.zip",
       "sha256": "b161e4e2385216aa435be86c9eb302e87835ee79eaa118c540a7aae13c29218e"
@@ -1379,8 +1384,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/meow-notify-2.0.5-48b02c5a40e0c05b.zip",
-      "sha256": "48b02c5a40e0c05bb9729db0d62f02201aeccdcb9ad8d991952b6cfc994bb12c"
+      "package_url": "packages/meow-notify-2.0.5-410a056fc9b8a2d4.zip",
+      "sha256": "410a056fc9b8a2d412b75508ffa5c78da41e5e0bc5e97a73addd48c473052c43"
     }
   ]
 }

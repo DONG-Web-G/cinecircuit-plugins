@@ -20,7 +20,10 @@ PLUGINS = [
 ]
 
 EXCLUDE_DIRS = {"__pycache__", ".git"}
-EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".md", ".bak", ".log"}
+EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".bak", ".log"}
+# CHANGELOG.md / README.md 必须随包发布：CC 详情页的「版本记录」「关于」
+# 从已安装目录读取这两个文件；一旦排除，详情页就显示「暂无版本记录」。
+INCLUDE_DOCS = {"CHANGELOG.md", "README.md"}
 
 
 def normalize_manifest(payload: dict) -> dict:
@@ -86,7 +89,7 @@ def build_package(src_dir: Path, manifest: dict, packages_dir: Path) -> tuple[st
         rel = path.relative_to(src_dir)
         if any(part in EXCLUDE_DIRS for part in rel.parts):
             continue
-        if path.suffix.lower() in EXCLUDE_SUFFIXES or path.name.startswith("."):
+        if path.name not in INCLUDE_DOCS and (path.suffix.lower() in EXCLUDE_SUFFIXES or path.name.startswith(".")):
             continue
         files.append(path)
     data_buf = None
