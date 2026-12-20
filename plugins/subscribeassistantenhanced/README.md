@@ -1,7 +1,9 @@
 # 订阅助手（增强版）
 
 > CineCircuit 移植版（0.8.1）：完整移植 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1 的配置项、业务模块与定时巡检逻辑。
-> MoviePilot 链式事件（ResourceSelection / ResourceDownload / ResourceSubmit / TransferIntercept / SubscribeCompletionCheck）在 CineCircuit 中无对应钩子，本移植版通过定时巡检、订阅状态收敛、下载任务同步与 CineCircuit 现有事件（subscription.created、organizer.completed 等）近似实现；识别增强的候选择优无法拦截 CineCircuit 内部选种，仅保留配置与审计逻辑。
+> 适配说明：CineCircuit 插件运行在独立扩展服务进程，无法注入主程序的链式事件。定时任务（元数据检查、下载检查、洗版检查、自动纠错、通用巡检）、订阅待定/暂停/恢复、下载任务同步与下载监控、无下载处理、进行中下载保护与完成守卫预检、订阅完成快照/自动纠错、自动洗版订阅创建均已在 CineCircuit 中工作；订阅待定在 CineCircuit 中映射为停用状态（界面显示暂停），以阻止主程序提前完成或搜索。
+>
+> 受宿主架构限制未启用的能力：ResourceSelection / ResourceDownload / ResourceSubmit / TransferIntercept 钩子（识别增强候选准入、洗版下载串行、删除指纹防重选、下载前订阅清理、整理拦截清理）、/subscribe_toggle 命令与站点缓存证据扫描。对应配置项保留但不会拦截 CineCircuit 内部选种/清理流程。
 
 > **BETA 版本提示**：本插件仍处于测试阶段，可能调整订阅状态、洗版记录、下载任务和媒体文件。请先在可回滚环境中验证，再用于长期运行。
 

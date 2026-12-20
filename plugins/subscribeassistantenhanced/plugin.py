@@ -657,7 +657,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         subscribe_id = str(record.subscription_id) if record else str(data.get("subscription_id") or "")
         download_hash = str(record.download_hash) if record else ""
         if download_hash:
-            transfer_info = SimpleNamespace(transfer_type="copy", target_path=destination)
+            transfer_info = SimpleNamespace(transfer_type="move", target_path=destination)
             event_data = {
                 "download_hash": download_hash,
                 "transferinfo": transfer_info,

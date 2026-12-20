@@ -499,23 +499,21 @@ class SubscribeChain:
                 payload[flag] = bool(kwargs[flag])
         if "manual_total_episode" in kwargs:
             payload["episode_count_mode"] = "manual" if bool(kwargs["manual_total_episode"]) else "auto"
-        if "sites" in kwargs and isinstance(kwargs["sites"], list):
-            # MoviePilot sites 可能是站点名，并非 CC source uid；仅当值存在于配置允许范围时传递
-            raw_ids = (
-                self.config_service.get_public_config()
-                .get("system", {})
-                .get("subscription_search_source_ids")
-                or []
-            )
-            source_ids = {
-                str(item.get("uid") if isinstance(item, dict) else item)
-                for item in raw_ids
-                if item
-            }
-            if source_ids:
-                selected = [str(item) for item in kwargs["sites"] if str(item) in source_ids]
-                if selected:
-                    payload["sources"] = selected
+        if "sites" in kwargs and isinstance(kwargs["sites"], list) and kwargs["sites"]:
+            # 兼容层 Subscribe.sites 直接透传 CC sources uid；仅传递 CC 中真实存在的来源，保留洗版订阅的站点选择
+            try:
+                from app.modules.config.source_instance_config import source_instances
+
+                valid_ids = {
+                    str(item.get("uid"))
+                    for item in source_instances(self.config_service._load())
+                    if isinstance(item, dict) and item.get("uid")
+                }
+            except Exception:
+                valid_ids = set()
+            selected = [str(item) for item in kwargs["sites"] if not valid_ids or str(item) in valid_ids]
+            if selected:
+                payload["sources"] = selected
         extra = {}
         if episode_group:
             extra["episode_group"] = str(episode_group)
@@ -824,6 +822,9 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
     tags = task.get("tags") or ""
     if isinstance(tags, (list, tuple, set)):
         tags = ",".join(str(item) for item in tags)
+    uploaded = int(task.get("uploaded") or 0)
+    ratio = float(task.get("ratio") or 0)
+    added_on = int(task.get("added_on") or 0)
     raw = {
         "hash": str(task.get("hash") or ""),
         "name": str(task.get("name") or ""),
@@ -831,22 +832,82 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
         "size": size,
         "total_size": size,
         "downloaded": downloaded,
-        "uploaded": int(task.get("uploaded") or 0),
-        "ratio": float(task.get("ratio") or 0),
+        "uploaded": uploaded,
+        "ratio": ratio,
         "dltime": int(task.get("dltime") or 0),
         "completion_on": completed_on,
         "seeding_time": max(0, int(time.time()) - completed_on) if completed_on > 0 else 0,
-        "added_on": int(task.get("added_on") or 0),
+        "added_on": added_on,
         "added_on_str": "",
         "tags": tags,
         "tracker": str(task.get("tracker_url") or ""),
         "trackers": [],
         "_cc_state": cc_state,
         "progress": progress,
+        # Transmission SDK 兼容字段（from_tr 使用）
+        "hashString": str(task.get("hash") or ""),
+        "totalSize": size,
+        "sizeWhenDone": size,
+        "downloadedEver": downloaded,
+        "uploadedEver": uploaded,
+        "uploadRatio": ratio,
+        "leftUntilDone": max(0, size - downloaded),
+        "percentDone": progress / 100.0,
+        "status": 0 if task.get("paused") else (6 if completed else 4),
+        "error": 1 if task.get("errored") else 0,
+        "rateDownload": int(task.get("download_speed") or 0),
+        "rateUpload": int(task.get("upload_speed") or 0),
+        "eta": int(task.get("eta") or 0),
+        "addedDate": added_on,
+        "doneDate": completed_on,
+        "downloadDir": str(task.get("save_path") or ""),
+        "labels": [item.strip() for item in str(tags).split(",") if item.strip()],
+        "fields": {"size_when_done": size},
     }
     if task.get("tracker_responses"):
         raw["trackers"] = [{"tier": 0, "msg": str(item)} for item in task.get("tracker_responses") or []]
     return raw
+
+
+def _organizer_completed_task(torrent_hash: str) -> Optional[Dict[str, Any]]:
+    """下载器任务已消失但整理历史已成功时，返回完成态种子，避免被误判为手动删种。"""
+    target = str(torrent_hash or "").strip().lower()
+    if not target:
+        return None
+    try:
+        from sqlalchemy import select
+
+        from app.persistence.organizer_models import OrganizerHistory
+
+        with current_runtime().session_factory() as session:
+            row = session.scalar(
+                select(OrganizerHistory)
+                .where(
+                    OrganizerHistory.info_hash == target,
+                    OrganizerHistory.status == "success",
+                )
+                .order_by(OrganizerHistory.id.desc())
+                .limit(1)
+            )
+            if row is None:
+                return None
+            name = str(getattr(row, "item_name", "") or "")
+            return _task_to_qb_like(
+                {
+                    "hash": target,
+                    "name": name,
+                    "size": int(getattr(row, "size", 0) or 0),
+                    "downloaded": int(getattr(row, "size", 0) or 0),
+                    "progress": 100.0,
+                    "state": "uploading",
+                    "completed": True,
+                    "added_on": 0,
+                    "tags": "",
+                    "tracker_url": "",
+                }
+            )
+    except Exception:
+        return None
 
 
 class _DownloaderInstanceProxy:
@@ -875,6 +936,10 @@ class _DownloaderInstanceProxy:
                     task = await adapter.find_task(torrent_hash)
                     if task:
                         rows.append(_task_to_qb_like(task))
+                        continue
+                    completed = _organizer_completed_task(torrent_hash)
+                    if completed:
+                        rows.append(completed)
             else:
                 tag = current_runtime().config_service.get_download_task_tag()
                 tasks = await adapter.list_tasks(tag, include_completed=True, limit=500)
