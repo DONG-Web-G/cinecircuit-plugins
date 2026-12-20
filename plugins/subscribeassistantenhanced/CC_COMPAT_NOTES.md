@@ -73,10 +73,12 @@
    - 现状：插件直接读取 `/config/cache/subscription-sources/*.json.gz` 文件（可用但属内部实现），且缓存文件路径/格式变化会破坏适配。
    - 建议：提供只读 SDK 或 HTTP（`GET /api/plugins/{id}/sdk/.../subscription-cache?source=...`），并公开候选条目 schema。
 
-8. **下载器实例能力补齐**
-   - 目标：`DownloaderService`/适配器提供 `pause`/`resume`/`delete` 之外的批量操作与 `find_task` 大小写不敏感匹配（qB hash 小写、部分实现大写），当前插件侧已按需封装 `_ExecutedTorrents` 兼容。
+8. **下载器实例能力补齐**（Issue #22）
+   - 目标：`DownloaderService`/适配器提供 `pause`/`resume`/`delete` 之外的批量操作（批量暂停/恢复/删除/标签/限速），并明确部分失败语义。
+   - 现状：`find_task` 及按 hash 查询接口对 infohash 大小写敏感（qB 通常小写、部分实现/历史数据大写），同一 hash 因大小写不一致被误判为任务不存在，影响删种监控、手动删种事件、下载待定释放与洗版任务识别。
+   - 建议：宿主统一 `casefold()`/小写比较，并保证 qBittorrent / Transmission 等适配器行为一致；补充各适配器 hash 大小写与字段差异文档。插件侧 `_ExecutedTorrents` 仅为规避，无法覆盖所有宿主路径。
 
-> 以上 1~7 项已在 `misthanl/cinecircuit-docs` 提交 Issue #9~#15；代码审查（0.8.1.7）新增发现已提交 Issue #16~#20：
+> 以上 1~7 项已在 `misthanl/cinecircuit-docs` 提交 Issue #9~#15；代码审查（0.8.1.7）新增发现已提交 Issue #16~#20，共享 worker 模块隔离见 Issue #21，下载器能力补齐见 Issue #22：
 
 9. **插件 API 长响应被截断 / 缺少随包前端静态资源通道**（Issue #16）
    - 现状：插件 API 返回的普通字符串被截断到 4000 字符，配置页内嵌 MoviePilot 前端产物只能依赖未公开的 `data:image/png;base64,` 前缀豁免规则传输。
