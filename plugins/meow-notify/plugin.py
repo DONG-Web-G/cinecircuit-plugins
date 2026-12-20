@@ -13,14 +13,46 @@ import asyncio
 import json
 import posixpath
 import re
+import sys
 import threading
 import time
+import types
 from html import escape as html_escape
+from pathlib import Path
 from typing import Any
 
 from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
 
-from . import compat
+_MODULE_CACHE_NAME = "_cc_meow_notify_module_cache_v1"
+_module_cache = sys.modules.get(_MODULE_CACHE_NAME)
+if _module_cache is None:
+    _module_cache = types.ModuleType(_MODULE_CACHE_NAME)
+    _module_cache.entries = {}
+    sys.modules[_MODULE_CACHE_NAME] = _module_cache
+
+
+def _module_key(name: str) -> tuple:
+    path = Path(__file__).with_name(f"{name}.py")
+    return (str(path.resolve()), path.stat().st_mtime_ns, path.stat().st_size)
+
+
+def _restore_module(name: str):
+    module = _module_cache.entries.get(_module_key(name))
+    if module is not None:
+        sys.modules[f"{__package__}.{name}"] = module
+    return module
+
+
+def _remember_module(name: str, module) -> None:
+    _module_cache.entries[_module_key(name)] = module
+
+
+compat = _restore_module("compat")
+if compat is None:
+    from . import compat
+
+    _remember_module("compat", compat)
+
 from .manifest import manifest
 
 
@@ -60,16 +92,26 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
             "已开启「启用手机可回复」，请填写「MeoW Agent API Key」，或关闭该开关"
         )
     return errors
-from .meow_core import (
-    DEFAULT_SERVER,
-    EMPTY_STATS,
-    HISTORY_CONFIRM_TTL_SECONDS,
-    HISTORY_LIMIT,
-    MeoWMsgSelf,
-    MeoWSendRequest,
-    endpoint,
-)
-from .dashboard import day_count
+meow_core = _restore_module("meow_core")
+if meow_core is None:
+    from . import meow_core
+
+    _remember_module("meow_core", meow_core)
+
+dashboard = _restore_module("dashboard")
+if dashboard is None:
+    from . import dashboard
+
+    _remember_module("dashboard", dashboard)
+
+DEFAULT_SERVER = meow_core.DEFAULT_SERVER
+EMPTY_STATS = meow_core.EMPTY_STATS
+HISTORY_CONFIRM_TTL_SECONDS = meow_core.HISTORY_CONFIRM_TTL_SECONDS
+HISTORY_LIMIT = meow_core.HISTORY_LIMIT
+MeoWMsgSelf = meow_core.MeoWMsgSelf
+MeoWSendRequest = meow_core.MeoWSendRequest
+endpoint = meow_core.endpoint
+day_count = dashboard.day_count
 
 _VIDEO_EXTENSIONS = {
     ".mkv", ".mp4", ".avi", ".mov", ".wmv", ".flv", ".ts", ".m2ts", ".mts",

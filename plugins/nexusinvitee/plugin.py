@@ -8,9 +8,13 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import re
+import sys
 import time
 import traceback
+import types
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
@@ -20,10 +24,33 @@ from app.modules.plugins.contracts import (
     PluginContext,
 )
 
-from . import http_compat as requests
-from .data import DataManager
-from .log import logger
-from .manifest import manifest
+_MODULE_CACHE_NAME = "_cc_nexusinvitee_module_cache_v1"
+_module_cache = sys.modules.get(_MODULE_CACHE_NAME)
+if _module_cache is None:
+    _module_cache = types.ModuleType(_MODULE_CACHE_NAME)
+    _module_cache.entries = {}
+    sys.modules[_MODULE_CACHE_NAME] = _module_cache
+
+
+def _module_key(name: str) -> tuple:
+    path = Path(__file__).with_name(f"{name}.py")
+    return (str(path.resolve()), path.stat().st_mtime_ns, path.stat().st_size)
+
+
+def _load_module(name: str):
+    module = _module_cache.entries.get(_module_key(name))
+    if module is not None:
+        sys.modules[f"{__package__}.{name}"] = module
+        return module
+    module = importlib.import_module(f".{name}", package=__package__)
+    _module_cache.entries[_module_key(name)] = module
+    return module
+
+
+requests = _load_module("http_compat")
+DataManager = _load_module("data").DataManager
+logger = _load_module("log").logger
+manifest = _load_module("manifest").manifest
 
 
 def _required_field_errors(config: object) -> list[str]:
@@ -59,9 +86,13 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
         if not any(str(site.get("id")) in wanted for site in available):
             errors.append("所选站点在 CineCircuit 站点列表中不存在，请重新选择站点")
     return errors
-from .module_loader import ModuleLoader
-from .parsing import sanitize_invitees
-from .site_access import CF_CHALLENGE_REASON, classify as classify_site_response, detect_schema
+ModuleLoader = _load_module("module_loader").ModuleLoader
+_parsing = _load_module("parsing")
+sanitize_invitees = _parsing.sanitize_invitees
+_site_access = _load_module("site_access")
+CF_CHALLENGE_REASON = _site_access.CF_CHALLENGE_REASON
+classify_site_response = _site_access.classify
+detect_schema = _site_access.detect_schema
 
 NAMESPACE = "nexusinvitee"
 PLUGIN_VERSION = "1.0.6"

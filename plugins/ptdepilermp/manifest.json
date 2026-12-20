@@ -1,7 +1,7 @@
 {
   "id": "ptdepilermp",
   "name": "PT 站点保号状态",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
   "icon": "mdi-shield-check-outline",
   "api_version": 1,

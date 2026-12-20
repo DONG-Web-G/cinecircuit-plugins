@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.modules.plugins.contracts import (
@@ -27,6 +28,13 @@ from app.modules.plugins.contracts import (
 )
 
 _MANIFEST_PATH = Path(__file__).resolve().parent / "manifest.json"
+
+_MANIFEST_CACHE_NAME = "_cc_plugin_manifest_cache_v1"
+_manifest_cache = sys.modules.get(_MANIFEST_CACHE_NAME)
+if _manifest_cache is None:
+    _manifest_cache = ModuleType(_MANIFEST_CACHE_NAME)
+    _manifest_cache.entries = {}
+    sys.modules[_MANIFEST_CACHE_NAME] = _manifest_cache
 
 # 配置页前端资源白名单：逻辑名 -> 插件目录内相对路径
 _SAE_ASSET_FILES = {
@@ -59,12 +67,29 @@ def _load_asset_b64(name: str) -> Tuple[bool, str]:
         return False, f"读取资源失败: {exc}"
 
 
+def _manifest_payload() -> Dict[str, Any]:
+    stat = _MANIFEST_PATH.stat()
+    key = (str(_MANIFEST_PATH.resolve()), stat.st_mtime_ns, stat.st_size, "payload")
+    payload = _manifest_cache.entries.get(key)
+    if payload is None:
+        payload = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
+        _manifest_cache.entries[key] = payload
+    return payload
+
+
 def _load_manifest() -> PluginManifest:
-    return PluginManifest.from_dict(json.loads(_MANIFEST_PATH.read_text(encoding="utf-8")))
+    stat = _MANIFEST_PATH.stat()
+    key = (str(_MANIFEST_PATH.resolve()), stat.st_mtime_ns, stat.st_size, "manifest")
+    cached = _manifest_cache.entries.get(key)
+    if cached is not None:
+        return cached
+    value = PluginManifest.from_dict(_manifest_payload())
+    _manifest_cache.entries[key] = value
+    return value
 
 
 def _field_defaults() -> Dict[str, Any]:
-    payload = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
+    payload = _manifest_payload()
     defaults: Dict[str, Any] = {}
     for field in payload.get("config_schema", {}).get("fields", []):
         if isinstance(field, dict) and field.get("key"):

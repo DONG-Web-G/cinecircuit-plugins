@@ -5,11 +5,30 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
+import types
 from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+_RULES_CACHE_NAME = "_cc_ptdepilermp_rules_cache_v1"
+_rules_cache = sys.modules.get(_RULES_CACHE_NAME)
+if _rules_cache is None:
+    _rules_cache = types.ModuleType(_RULES_CACHE_NAME)
+    _rules_cache.entries = {}
+    sys.modules[_RULES_CACHE_NAME] = _rules_cache
+
+
+def _rules_signature(path: Path) -> tuple:
+    if not path.is_dir():
+        return ()
+    return tuple(
+        (item.name, item.stat().st_mtime_ns, item.stat().st_size)
+        for item in sorted(path.glob("*.json"))
+    )
+
 
 SIZE_UNITS = {
     "B": 1,
@@ -374,6 +393,12 @@ class RuleRepository:
 
     def reload(self) -> None:
         """重新扫描规则目录，使磁盘新增和修改在运行时生效。"""
+        signature = _rules_signature(self.rules_path)
+        cached = _rules_cache.entries.get(signature)
+        if cached is not None:
+            self.sites, self._name_index, self.load_errors, self.load_error_details = cached
+            self._signature = signature
+            return
         sites: Dict[str, Dict[str, Any]] = {}
         name_keys = set()
         errors = 0
@@ -403,6 +428,10 @@ class RuleRepository:
         self._name_index = name_index
         self.load_errors = errors
         self.load_error_details = error_details
+        self._signature = signature
+        _rules_cache.entries[signature] = (
+            self.sites, self._name_index, self.load_errors, self.load_error_details
+        )
 
     def match(self, site_name: Any) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
         """按去除首尾空白且忽略大小写的站点名称匹配规则。"""
