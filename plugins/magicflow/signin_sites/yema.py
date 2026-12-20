@@ -9,7 +9,7 @@
 from typing import Any, Dict, Tuple
 from urllib.parse import urljoin
 
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from app.core.config import settings
 from app.utils.http import RequestUtils

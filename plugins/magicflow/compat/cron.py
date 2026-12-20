@@ -9,6 +9,8 @@ from typing import Set
 def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
     out: Set[int] = set()
     expr = str(expr or "*").strip()
+    if not expr:
+        return out
     for part in expr.split(","):
         part = part.strip()
         if not part:
@@ -17,30 +19,38 @@ def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
         if "/" in part:
             part, _, step_s = part.partition("/")
             try:
-                step = max(1, int(step_s))
-            except ValueError:
-                step = 1
+                step = int(step_s)
+            except (TypeError, ValueError):
+                return set()
+            if step <= 0:
+                return set()
             if not part:
                 part = "*"
         if part == "*":
-            rng = range(lo, hi + 1)
             out.update(range(lo, hi + 1, step))
             continue
         if "-" in part:
             a, _, b = part.partition("-")
             try:
                 start, end = int(a), int(b)
-            except ValueError:
-                continue
+            except (TypeError, ValueError):
+                return set()
+            if start > end or start < lo or end > hi:
+                return set()
             for v in range(start, end + 1):
                 if (v - start) % step == 0:
                     out.add(v)
             continue
         try:
             v = int(part)
-        except ValueError:
-            continue
-        out.add(v)
+        except (TypeError, ValueError):
+            return set()
+        if v < lo or v > hi:
+            return set()
+        if step > 1:
+            out.update(range(v, hi + 1, step))
+        else:
+            out.add(v)
     if is_dow:
         # cron 里 0 与 7 都表示周日
         if 7 in out:
@@ -55,14 +65,15 @@ def validate_crontab(expr: str) -> bool:
     if len(fields) != 5:
         return False
     ranges = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
-    for f, (lo, hi) in zip(fields, ranges):
-        try:
-            _parse_field(f, lo, hi, is_dow=(lo == 0 and hi == 6))
-        except Exception:
+    for index, (field, (lo, hi)) in enumerate(zip(fields, ranges)):
+        if not field:
             return False
-        for ch in f:
+        for ch in field:
             if not (ch.isdigit() or ch in "*,/-"):
                 return False
+        parsed = _parse_field(field, lo, hi, is_dow=(index == 4))
+        if not parsed:
+            return False
     return True
 
 

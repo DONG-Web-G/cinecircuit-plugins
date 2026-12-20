@@ -2,7 +2,7 @@
 # 逻辑保持原样，仅改基类导入路径；站点信息 dict 由 magicflow/signin.py 构造。
 from typing import Tuple
 
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from app.core.config import settings
 from app.log import logger

@@ -198,6 +198,11 @@ def _update_module_snapshot(reset: bool = False) -> None:
         if reset:
             # 代际标识：插件重建/升级后，旧线程持有的模块快照查找器自动失效，避免拦截新版本模块加载
             st.module_snapshot_gen = f"{getattr(st, 'mf_version', '')}#{time.time()}"
+            st.module_snapshot_version = str(getattr(st, "mf_version", "") or "")
+            try:
+                st.module_snapshot_root = str(Path(__file__).resolve().parent)
+            except Exception:
+                st.module_snapshot_root = ""
     except Exception:
         pass
 
@@ -214,16 +219,46 @@ class _ExistingModuleLoader:
 
 
 class _SnapshotFinder:
-    def __init__(self, snapshot: Dict[str, Any], gen: str = "", st: Any = None) -> None:
+    def __init__(
+        self,
+        snapshot: Dict[str, Any],
+        gen: str = "",
+        st: Any = None,
+        version: str = "",
+        root: str = "",
+    ) -> None:
         self.snapshot = snapshot
         self.gen = gen
         self.st = st
+        self.version = str(version or "")
+        self.root = str(root or "")
+
+    def _disk_version_matches(self) -> bool:
+        """快照对应的代码版本是否仍与磁盘上安装的插件一致。
+
+        升级/重装会先替换磁盘上的文件，随后才触发新版本初始化；在这个窗口内旧快照
+        查找器若仍命中，会把旧版本的 manifest/子模块喂给 CC 的新版本加载流程，导致
+        「插件运行时代码清单与安装记录不一致」。这里比对 manifest.json 版本即可避免。
+        """
+        if not self.version or not self.root:
+            return True
+        try:
+            raw = json.loads((Path(self.root) / "manifest.json").read_text(encoding="utf-8"))
+            disk_version = str(raw.get("version") or "")
+        except Exception:
+            return False
+        return not disk_version or disk_version == self.version
 
     def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
         if self.st is not None:
             cur = str(getattr(self.st, "module_snapshot_gen", "") or "")
             if cur != self.gen:
                 return None
+            cur_ver = str(getattr(self.st, "module_snapshot_version", "") or "")
+            if self.version and cur_ver and cur_ver != self.version:
+                return None
+        if not self._disk_version_matches():
+            return None
         mod = self.snapshot.get(fullname)
         if mod is None:
             return None
@@ -239,21 +274,26 @@ class _SnapshotFinder:
 
 @contextlib.contextmanager
 def _module_restore():
-    """后台任务执行期间临时恢复插件模块快照（退出时还原，不影响 CC 正常清理/升级）。"""
+    """后台任务执行期间临时恢复插件模块快照（退出时还原，不影响 CC 正常清理/升级）。
+
+    只补齐 sys.modules 中缺失的模块，绝不覆盖已经加载的新版本模块；退出时也只清理
+    自己补进去且仍指向快照对象的条目，避免误删 CC 正在加载的新版本模块。
+    """
     st = host_state()
     snap = dict(getattr(st, "module_snapshot", None) or {})
     gen = str(getattr(st, "module_snapshot_gen", "") or "")
-    replaced = []
+    version = str(getattr(st, "module_snapshot_version", "") or "")
+    root = str(getattr(st, "module_snapshot_root", "") or "")
+    inserted: List[str] = []
     finder = None
     if snap:
         for name, mod in snap.items():
-            cur = sys.modules.get(name)
-            if cur is mod:
+            if name in sys.modules:
                 continue
-            replaced.append((name, cur))
             sys.modules[name] = mod
+            inserted.append(name)
         try:
-            finder = _SnapshotFinder(snap, gen, st)
+            finder = _SnapshotFinder(snap, gen, st, version=version, root=root)
             sys.meta_path.insert(0, finder)
         except Exception:
             finder = None
@@ -265,11 +305,9 @@ def _module_restore():
                 sys.meta_path.remove(finder)
             except Exception:
                 pass
-        for name, prev in replaced:
-            if prev is None:
+        for name in inserted:
+            if sys.modules.get(name) is snap.get(name):
                 sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = prev
 
 
 @contextlib.contextmanager
@@ -321,13 +359,21 @@ def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
     for key in _CC_SCHEMA_KEYS:
         if key in merged and (key not in seen or seen.get(key) != merged.get(key)):
             changed[key] = merged.get(key)
+    applied = True
     if changed:
         try:
             from .models import MagicFlowSettingsPayload
 
             payload = MagicFlowSettingsPayload(**changed)
-            mf.update_settings(payload)  # update_settings 内部会 _save_config -> 写本地完整配置 + CC schema 字段
+            result = mf.update_settings(payload)  # update_settings 内部会 _save_config -> 写本地完整配置 + CC schema 字段
+            if hasattr(result, "success") and result.success is False:
+                applied = False
+                try:
+                    LOGGER.warning(f"同步 CC 插件配置未生效: {getattr(result, 'message', '')}")
+                except Exception:
+                    pass
         except Exception as err:  # noqa: BLE001
+            applied = False
             try:
                 LOGGER.warning(f"同步 CC 插件配置失败: {err}")
             except Exception:
@@ -342,9 +388,15 @@ def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
         except Exception:
             pass
     try:
-        st.cc_schema_seen = {
-            key: merged.get(key) for key in _CC_SCHEMA_KEYS if key in merged
-        }
+        if applied:
+            st.cc_schema_seen = {
+                key: merged.get(key) for key in _CC_SCHEMA_KEYS if key in merged
+            }
+        else:
+            # 保留旧签名：下次调用仍会检测到这次变更并重试同步
+            st.cc_schema_seen = {
+                key: seen.get(key) for key in _CC_SCHEMA_KEYS if key in seen
+            }
     except Exception:
         pass
 
@@ -369,7 +421,7 @@ def _save_config_to_cc(config: Dict[str, Any]) -> None:
         conn = sqlite3.connect(_cc_db_path(), timeout=10)
         cur = conn.execute(
             "UPDATE plugin_installations SET config_json=?, updated_at=? WHERE id=?",
-            (payload, time.strftime("%Y-%m-%d %H:%M:%S"), PLUGIN_ID),
+            (payload, time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), PLUGIN_ID),
         )
         conn.commit()
         saved = int(getattr(cur, "rowcount", 0) or 0) > 0
@@ -786,12 +838,31 @@ def _is_pydantic_model(annotation: Any) -> bool:
 def _coerce(value: Any, annotation: Any) -> Any:
     if value is None:
         return None
+    target = annotation
     try:
-        if annotation is int or annotation is Optional[int]:
-            return int(value)
-        if annotation is float or annotation is Optional[float]:
-            return float(value)
-        if annotation is bool or annotation is Optional[bool]:
+        import typing
+
+        origin = typing.get_origin(annotation)
+        args = typing.get_args(annotation)
+        if origin is not None and args:
+            if str(origin) in ("<class 'types.UnionType'>", "typing.Union") or origin is typing.Union:
+                for item in args:
+                    if item is not type(None):
+                        target = item
+                        break
+            elif str(origin).endswith("Union"):
+                for item in args:
+                    if item is not type(None):
+                        target = item
+                        break
+    except Exception:
+        target = annotation
+    try:
+        if target is int:
+            return int(str(value).strip()) if isinstance(value, str) else int(value)
+        if target is float:
+            return float(str(value).strip()) if isinstance(value, str) else float(value)
+        if target is bool:
             if isinstance(value, bool):
                 return value
             return str(value).strip().lower() in ("1", "true", "yes", "on", "y")
@@ -1107,24 +1178,46 @@ class MagicFlowPlugin(PluginBase):
 # =====================================================================
 # CC 事件载荷 → MP 事件载荷
 # =====================================================================
+class _AttrPayload(dict):
+    """同时支持 dict 取值与属性访问的事件载荷（原版事件处理器按 MP 模型对象写 getattr）。"""
+
+    def __getattr__(self, key: str) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            raise AttributeError(key) from None
+
+
 def _cc_event_payload_to_mp(mapped: str, data: Dict[str, Any]) -> Dict[str, Any]:
     if mapped == "TransferComplete":
         src = dict(data or {})
-        # CC 的 organizer.completed 常见字段：download_hash / hash / path / target_path ...
-        h = str(src.get("download_hash") or src.get("hash") or src.get("torrent_hash") or "").lower()
-        target = src.get("target_path") or src.get("target") or src.get("destination") or src.get("path") or ""
+        # CC 的 organizer.completed 常见字段：download_hash / hash / path / destination ...
+        h = str(
+            src.get("download_hash") or src.get("hash") or src.get("info_hash")
+            or src.get("torrent_hash") or src.get("ed2k_md4") or ""
+        ).lower()
+        target = (
+            src.get("target_path") or src.get("target") or src.get("destination")
+            or src.get("path") or src.get("media_path") or ""
+        )
+        source_path = (
+            src.get("source_path") or src.get("source") or src.get("download_path")
+            or src.get("original_path") or ""
+        )
         out = {
             "download_hash": h,
-            "transferinfo": {
-                "success": bool(src.get("success", True)),
-                "transfer_type": str(src.get("transfer_type") or src.get("organize_action") or ""),
-                "target_diritem": {"path": str(target or "")},
-                "target_item": {"path": str(target or "")},
-            },
-            "fileitem": {"path": str(src.get("source_path") or src.get("source") or "")},
-            "mediainfo": {
-                "tmdb_id": src.get("tmdb_id") or src.get("media_id") or "",
-            },
+            "transferinfo": _AttrPayload(
+                success=bool(src.get("success", True)),
+                transfer_type=str(src.get("transfer_type") or src.get("organize_action") or ""),
+                target_diritem=_AttrPayload(path=str(target or "")),
+                target_item=_AttrPayload(path=str(target or "")),
+            ),
+            "fileitem": _AttrPayload(path=str(source_path or target or "")),
+            "mediainfo": _AttrPayload(
+                tmdb_id=str(src.get("tmdb_id") or src.get("media_id") or ""),
+                title=str(src.get("title") or src.get("item_name") or ""),
+                year=str(src.get("year") or ""),
+            ),
         }
         return out
     return dict(data or {})

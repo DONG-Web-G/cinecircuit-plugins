@@ -143,6 +143,7 @@ def _item_to_ti(item: Dict[str, Any], site_row: Dict[str, Any]) -> Dict[str, Any
         "grabs": int(item.get("completed") or 0),
         "volume_factor": str(item.get("promotion") or ""),
         "date_elapsed": str(item.get("publish_time") or ""),
+        "pubdate": str(item.get("publish_time") or ""),
         "hash": str(item.get("torrent_id") or ""),
         "torrent_id": str(item.get("torrent_id") or ""),
     }
@@ -279,7 +280,7 @@ class SearchChain:
                 ti = _item_to_ti(it, row)
                 if not ti.get("enclosure"):
                     continue
-                out.append(types.SimpleNamespace(torrent_info=ti))
+                out.append(types.SimpleNamespace(torrent_info=_ti_ns(ti)))
         return out
 
     async def search_page_events(self, params: Optional[Dict[str, Any]] = None) -> AsyncIterator[Dict[str, Any]]:
@@ -348,6 +349,73 @@ class SearchChain:
 
 
 # ------------------------------------------------------------------ 媒体元数据（TMDB / Bangumi）
+def _media_title_norm(value: Any) -> str:
+    import re as _re
+
+    return _re.sub(r"[\s·._\-:：/\\\[\]【】()（）]+", "", str(value or "")).casefold()
+
+
+def _tmdb_media_info(data: Dict[str, Any], kind: str, media_id: str = "") -> Any:
+    from .core_shim import MediaInfo, MediaSource, MediaType
+
+    is_tv = str(kind or "").lower() == "tv"
+    seasons: Dict[int, List[int]] = {}
+    if is_tv:
+        title = str(data.get("name") or data.get("original_name") or "")
+        original = str(data.get("original_name") or title)
+        year = str(data.get("first_air_date") or "")[:4]
+        mtype = MediaType.TV
+        for season in data.get("seasons") or []:
+            if not isinstance(season, dict):
+                continue
+            try:
+                sn = int(season.get("season_number") or 0)
+                ec = int(season.get("episode_count") or 0)
+            except (TypeError, ValueError):
+                continue
+            if ec > 0:
+                seasons[sn] = list(range(1, ec + 1))
+    else:
+        title = str(data.get("title") or data.get("original_title") or "")
+        original = str(data.get("original_title") or title)
+        year = str(data.get("release_date") or "")[:4]
+        mtype = MediaType.MOVIE
+    poster = str(data.get("poster_path") or "")
+    if poster and not poster.startswith(("http://", "https://")):
+        poster = "https://image.tmdb.org/t/p/w500" + poster
+    backdrop = str(data.get("backdrop_path") or "")
+    if backdrop and not backdrop.startswith(("http://", "https://")):
+        backdrop = "https://image.tmdb.org/t/p/w780" + backdrop
+    tmdb_id = str(data.get("id") or media_id or "")
+    external = data.get("external_ids") if isinstance(data.get("external_ids"), dict) else {}
+    imdb_id = str(data.get("imdb_id") or external.get("imdb_id") or "")
+    try:
+        rating = float(data.get("vote_average") or 0.0)
+    except (TypeError, ValueError):
+        rating = 0.0
+    try:
+        popularity = float(data.get("popularity") or 0.0)
+    except (TypeError, ValueError):
+        popularity = 0.0
+    return MediaInfo(
+        type=mtype,
+        title=title,
+        original_title=original,
+        year=year,
+        media_source=MediaSource.TMDB,
+        media_id=tmdb_id,
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        vote_average=rating,
+        rating=rating,
+        overview=str(data.get("overview") or ""),
+        poster_path=poster,
+        backdrop_path=backdrop,
+        seasons=seasons,
+        popularity=popularity,
+    )
+
+
 def _tmdb_get(path: str, params: Optional[Dict[str, Any]] = None, timeout: float = 15.0) -> Optional[Dict[str, Any]]:
     from . import ccdata
     from .net_shim import RequestUtils
@@ -371,82 +439,126 @@ def _tmdb_get(path: str, params: Optional[Dict[str, Any]] = None, timeout: float
         return None
 
 
-def _tmdb_search(title: str, limit: int = 10) -> List[Any]:
-    from .core_shim import MediaSource, MediaType
+def _candidate_score(info: Any, title_norm: str, year: str, kind: str) -> float:
+    """候选与查询的匹配打分。标题完全不匹配返回负数（调用方直接丢弃）。"""
 
-    out: List[Any] = []
+    cand_title = _media_title_norm(getattr(info, "title", ""))
+    cand_original = _media_title_norm(getattr(info, "original_title", ""))
+    names = {name for name in (cand_title, cand_original) if name}
+    match = 0.0
+    if title_norm and title_norm in names:
+        match = 6.0
+    elif title_norm and any(title_norm in name or name in title_norm for name in names):
+        match = 2.0
+    if match <= 0:
+        return -999.0
+    score = match
+    cand_year = str(getattr(info, "year", "") or "")[:4]
+    if year and cand_year:
+        score += 3.0 if year == cand_year else -2.0
+    mtype = str(getattr(getattr(info, "type", None), "value", None) or getattr(info, "type", "") or "")
+    if kind == "tv":
+        score += 2.0 if mtype in ("电视剧", "TV", "tv", "动漫", "综艺", "纪录片") else -1.5
+    elif kind == "movie":
+        score += 2.0 if mtype in ("电影", "Movie", "movie") else -1.5
+    if getattr(info, "media_id", None):
+        score += 1.0
+    try:
+        score += min(1.0, max(0.0, float(getattr(info, "popularity", 0.0) or 0.0)) / 1000.0)
+    except (TypeError, ValueError):
+        pass
+    return score
+
+
+def _tmdb_search(
+    title: str,
+    limit: int = 10,
+    *,
+    year: Any = None,
+    kind: str = "",
+) -> List[Any]:
     want = max(1, int(limit or 10))
-    for kind in ("tv", "movie"):
-        data = _tmdb_get(f"/search/{kind}", {"query": title, "include_adult": "false", "page": 1})
-        for r in (data or {}).get("results") or []:
-            if not isinstance(r, dict):
+    year_text = str(year or "").strip()[:4]
+    kinds = [kind] if kind in ("tv", "movie") else ["tv", "movie"]
+    out: List[Any] = []
+    for current in kinds:
+        data = _tmdb_get(
+            f"/search/{current}",
+            {"query": title, "include_adult": "false", "page": 1},
+        )
+        for row in (data or {}).get("results") or []:
+            if not isinstance(row, dict):
                 continue
-            if kind == "tv":
-                name = r.get("name") or r.get("original_name") or ""
-                year = str(r.get("first_air_date") or "")[:4]
-                mtype = MediaType.TV
-            else:
-                name = r.get("title") or r.get("original_title") or ""
-                year = str(r.get("release_date") or "")[:4]
-                mtype = MediaType.MOVIE
-            out.append(types.SimpleNamespace(
-                title=str(name or ""), year=year, type=mtype,
-                media_id=str(r.get("id") or ""), media_source=MediaSource.TMDB,
-                seasons={}, original_title=str(r.get("original_name") or r.get("original_title") or ""),
-                rating=r.get("vote_average") or 0,
-            ))
-            if len(out) >= want:
-                return out
-    return out
+            info = _tmdb_media_info(row, current)
+            if getattr(info, "title", ""):
+                out.append(info)
+    title_norm = _media_title_norm(title)
+    out.sort(key=lambda info: -_candidate_score(info, title_norm, year_text, kind))
+    return out[:want]
 
 
 def _tmdb_detail(media_id: str, mtype: Any = None) -> Any:
-    from .core_shim import MediaSource, MediaType
+    from .core_shim import MediaType
 
-    mt = str(getattr(mtype, "value", mtype) or "")
-    is_tv = mt in ("电视剧", "TV", "tv", "剧集", "动漫", "动画", "综艺", "纪录片")
-    if mt and not is_tv:
-        data = _tmdb_get(f"/movie/{media_id}")
-        if not data:
-            return None
-        return types.SimpleNamespace(
-            title=str(data.get("title") or ""), year=str(data.get("release_date") or "")[:4],
-            type=MediaType.MOVIE, media_id=str(media_id), media_source=MediaSource.TMDB, seasons={},
-        )
-    data = _tmdb_get(f"/tv/{media_id}")
-    if not data and not mt:
-        data = _tmdb_get(f"/movie/{media_id}")
-        if not data:
-            return None
-        return types.SimpleNamespace(
-            title=str(data.get("title") or ""), year=str(data.get("release_date") or "")[:4],
-            type=MediaType.MOVIE, media_id=str(media_id), media_source=MediaSource.TMDB, seasons={},
-        )
-    if not data:
-        return None
-    seasons: Dict[int, List[int]] = {}
-    for s in data.get("seasons") or []:
-        try:
-            sn = int(s.get("season_number") or 0)
-            ec = int(s.get("episode_count") or 0)
-        except (TypeError, ValueError):
+    mt = str(getattr(mtype, "value", mtype) or "").strip()
+    low = mt.casefold()
+    want = ""
+    if mt in (MediaType.TV.value, "TV", "tv", "剧集", "动漫", "动画", "综艺", "纪录片") or low in (
+        "tv", "series", "show", "anime", "documentary", "电视剧"
+    ):
+        want = "tv"
+    elif mt in (MediaType.MOVIE.value, "Movie", "movie", "电影") or low in ("movie", "film", "电影"):
+        want = "movie"
+    attempts = [want] if want else ["tv", "movie"]
+    for kind in attempts:
+        data = _tmdb_get(f"/{kind}/{media_id}", {"append_to_response": "external_ids"})
+        if not data or data.get("success") is False:
             continue
-        if ec > 0:
-            seasons[sn] = list(range(1, ec + 1))
-    return types.SimpleNamespace(
-        title=str(data.get("name") or data.get("original_name") or ""),
-        year=str(data.get("first_air_date") or "")[:4],
-        type=MediaType.TV, media_id=str(media_id), media_source=MediaSource.TMDB, seasons=seasons,
-    )
+        if kind == "tv" and not (data.get("name") or data.get("original_name")):
+            continue
+        if kind == "movie" and not (data.get("title") or data.get("original_title")):
+            continue
+        return _tmdb_media_info(data, kind, str(media_id))
+    return None
 
 
 _BGM_UA = "magicflow-cinecircuit/1.0 (CineCircuit plugin)"
 
 
+def _bangumi_media_info(data: Dict[str, Any], media_id: str = "") -> Any:
+    from .core_shim import MediaInfo, MediaSource, MediaType
+
+    images = data.get("images") if isinstance(data.get("images"), dict) else {}
+    poster = str(images.get("large") or images.get("common") or images.get("medium") or "")
+    rating_obj = data.get("rating") if isinstance(data.get("rating"), dict) else {}
+    try:
+        rating = float(rating_obj.get("score") or data.get("score") or 0.0)
+    except (TypeError, ValueError):
+        rating = 0.0
+    try:
+        eps = int(data.get("eps") or data.get("total_episodes") or 0)
+    except (TypeError, ValueError):
+        eps = 0
+    seasons = {1: list(range(1, eps + 1))} if eps > 0 else {}
+    return MediaInfo(
+        type=MediaType.TV,
+        title=str(data.get("name_cn") or data.get("name") or ""),
+        original_title=str(data.get("name") or ""),
+        year=str(data.get("date") or data.get("air_date") or "")[:4],
+        media_source=MediaSource.BANGUMI,
+        media_id=str(data.get("id") or media_id or ""),
+        bangumi_id=str(data.get("id") or media_id or ""),
+        vote_average=rating,
+        rating=rating,
+        overview=str(data.get("summary") or data.get("short_summary") or ""),
+        poster_path=poster,
+        seasons=seasons,
+    )
+
+
 def _bangumi_search(title: str, limit: int = 10) -> List[Any]:
     from urllib.parse import quote as _quote
 
-    from .core_shim import MediaSource, MediaType
     from .net_shim import RequestUtils
 
     want = max(1, int(limit or 10))
@@ -460,20 +572,18 @@ def _bangumi_search(title: str, limit: int = 10) -> List[Any]:
     elif isinstance(data, list):
         items = data
     out: List[Any] = []
-    for it in items[:want]:
+    title_norm = _media_title_norm(title)
+    for it in items:
         if not isinstance(it, dict):
             continue
-        out.append(types.SimpleNamespace(
-            title=str(it.get("name_cn") or it.get("name") or ""),
-            year=str(it.get("air_date") or "")[:4],
-            type=MediaType.TV, media_id=str(it.get("id") or ""),
-            media_source=MediaSource.BANGUMI, seasons={},
-        ))
-    return out
+        info = _bangumi_media_info(it, str(it.get("id") or ""))
+        if info.title:
+            out.append(info)
+    out.sort(key=lambda info: -_candidate_score(info, title_norm, "", "tv"))
+    return out[:want]
 
 
 def _bangumi_detail(media_id: str) -> Any:
-    from .core_shim import MediaSource, MediaType
     from .net_shim import RequestUtils
 
     data = RequestUtils(headers={"User-Agent": _BGM_UA}, timeout=15).get_json(
@@ -481,20 +591,194 @@ def _bangumi_detail(media_id: str) -> Any:
     )
     if not isinstance(data, dict):
         return None
+    return _bangumi_media_info(data, str(media_id))
+
+
+_DOUBAN_HEADERS = {
+    "Referer": "https://movie.douban.com/",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+    ),
+}
+
+
+def _douban_proxies() -> Optional[Dict[str, str]]:
     try:
-        eps = int(data.get("eps") or data.get("total_episodes") or 0)
-    except (TypeError, ValueError):
-        eps = 0
-    seasons = {1: list(range(1, eps + 1))} if eps > 0 else {}
-    return types.SimpleNamespace(
-        title=str(data.get("name_cn") or data.get("name") or ""),
-        year=str(data.get("date") or "")[:4],
-        type=MediaType.TV, media_id=str(media_id), media_source=MediaSource.BANGUMI, seasons=seasons,
+        proxy = rt.cc_proxy_url()
+    except Exception:
+        proxy = ""
+    return {"http": proxy, "https": proxy} if proxy else None
+
+
+def _douban_search(title: str, limit: int = 10) -> List[Any]:
+    from .core_shim import MediaInfo, MediaSource, MediaType
+    from .net_shim import RequestUtils
+
+    want = max(1, int(limit or 10))
+    data = RequestUtils(
+        headers=_DOUBAN_HEADERS, timeout=10, proxies=_douban_proxies()
+    ).get_json("https://movie.douban.com/j/subject_suggest", params={"q": str(title or "")})
+    out: List[Any] = []
+    for row in data if isinstance(data, list) else []:
+        if not isinstance(row, dict):
+            continue
+        sid = str(row.get("id") or "").strip()
+        name = str(row.get("title") or row.get("sub_title") or "").strip()
+        if not sid or not name:
+            continue
+        is_tv = str(row.get("type") or "").casefold() in ("tv", "series", "show")
+        out.append(MediaInfo(
+            type=MediaType.TV if is_tv else MediaType.MOVIE,
+            title=name,
+            original_title=str(row.get("sub_title") or name),
+            year=str(row.get("year") or "")[:4],
+            media_source=MediaSource.DOUBAN,
+            media_id=sid,
+            douban_id=sid,
+            poster_path=str(row.get("img") or ""),
+            seasons={},
+        ))
+        if len(out) >= want:
+            break
+    return out
+
+
+def _douban_detail(media_id: str, mtype: Any = None) -> Any:
+    from .core_shim import MediaInfo, MediaSource, MediaType
+    from .net_shim import RequestUtils
+
+    mid = str(media_id or "").strip()
+    if not mid:
+        return None
+    mt = str(getattr(mtype, "value", mtype) or "").casefold()
+    kinds = []
+    if mt in ("电视剧", "tv", "series", "动漫", "综艺", "纪录片"):
+        kinds = ["tv", "movie"]
+    elif mt in ("电影", "movie", "film"):
+        kinds = ["movie", "tv"]
+    else:
+        kinds = ["movie", "tv"]
+    for kind in kinds:
+        data = RequestUtils(
+            headers=_DOUBAN_HEADERS, timeout=10, proxies=_douban_proxies()
+        ).get_json(
+            f"https://m.douban.com/rexxar/api/v2/{kind}/{mid}",
+            params={"ck": "", "for_mobile": "1"},
+        )
+        if not isinstance(data, dict) or not data.get("title"):
+            continue
+        rating_obj = data.get("rating") if isinstance(data.get("rating"), dict) else {}
+        try:
+            rating = float(rating_obj.get("value") or 0.0)
+        except (TypeError, ValueError):
+            rating = 0.0
+        pic = data.get("pic") if isinstance(data.get("pic"), dict) else {}
+        poster = str(pic.get("large") or pic.get("normal") or "")
+        seasons: Dict[int, List[int]] = {}
+        try:
+            episodes = int(data.get("episodes_count") or 0)
+        except (TypeError, ValueError):
+            episodes = 0
+        if kind == "tv" and episodes > 0:
+            seasons = {1: list(range(1, episodes + 1))}
+        return MediaInfo(
+            type=MediaType.TV if kind == "tv" else MediaType.MOVIE,
+            title=str(data.get("title") or ""),
+            original_title=str(data.get("original_title") or data.get("title") or ""),
+            year=str(data.get("year") or "")[:4],
+            media_source=MediaSource.DOUBAN,
+            media_id=mid,
+            douban_id=mid,
+            vote_average=rating,
+            rating=rating,
+            overview=str(data.get("intro") or ""),
+            poster_path=poster,
+            seasons=seasons,
+        )
+    return None
+
+
+def _meta_fields(meta: Any) -> Dict[str, str]:
+    from .core_shim import MetaInfo
+
+    title = ""
+    year = ""
+    season = 0
+    episode = 0
+    kind = ""
+    source = ""
+    media_id = ""
+    if isinstance(meta, str):
+        parsed = MetaInfo(meta)
+        return _meta_fields(parsed)
+    if isinstance(meta, dict):
+        title = str(meta.get("title") or meta.get("name") or "").strip()
+        year = str(meta.get("year") or "")[:4]
+        try:
+            season = int(meta.get("season") or 0)
+            episode = int(meta.get("episode") or 0)
+        except (TypeError, ValueError):
+            season = episode = 0
+        source = str(meta.get("media_source") or "").strip().lower()
+        media_id = str(meta.get("media_id") or "").strip()
+        kind = str(meta.get("kind") or "").strip().lower()
+    elif meta is not None:
+        title = str(getattr(meta, "title", "") or getattr(meta, "name", "") or "").strip()
+        year = str(getattr(meta, "year", "") or "")[:4]
+        try:
+            season = int(getattr(meta, "season", 0) or 0)
+            episode = int(getattr(meta, "episode", 0) or 0)
+        except (TypeError, ValueError):
+            season = episode = 0
+        source_value = getattr(meta, "media_source", None)
+        source = str(getattr(source_value, "value", source_value) or "").strip().lower()
+        media_id = str(getattr(meta, "media_id", "") or "").strip()
+        mtype = getattr(meta, "type", None)
+        mtext = str(getattr(mtype, "value", mtype) or "").strip().casefold()
+        if season or episode or mtext in ("电视剧", "tv", "series", "剧集", "动漫", "综艺", "纪录片"):
+            kind = "tv"
+        elif mtext in ("电影", "movie", "film"):
+            kind = "movie" if not getattr(meta, "org_string", "") else ""
+        if not title:
+            org = str(getattr(meta, "org_string", "") or "")
+            if org:
+                parsed = MetaInfo(org)
+                title = parsed.title
+                year = year or str(parsed.year or "")
+                if parsed.season or parsed.episode:
+                    kind = "tv"
+    return {
+        "title": title,
+        "year": year,
+        "season": str(season),
+        "episode": str(episode),
+        "kind": kind,
+        "source": source,
+        "media_id": media_id,
+    }
+
+
+def _best_media_candidate(results: List[Any], title: str, year: str = "", kind: str = "") -> Any:
+    title_norm = _media_title_norm(title)
+    best = None
+    best_score = -1e9
+    for info in results or []:
+        score = _candidate_score(info, title_norm, str(year or "")[:4], kind)
+        if score > best_score:
+            best, best_score = info, score
+    return best if best_score >= 4.0 else None
+
+
+def _sort_media_infos(results: List[Any]) -> List[Any]:
+    return sorted(
+        results or [],
+        key=lambda info: -float(getattr(info, "popularity", 0.0) or 0.0),
     )
 
 
 class MediaChain:
-    """多源媒体识别（TMDB / Bangumi，数据源取 CC 的 TMDB 配置；豆瓣源按顺序跳过）。"""
+    """多源媒体识别（TMDB / Bangumi，数据源取 CC 的 TMDB 配置）。"""
 
     def search(self, title: str = "", media_source: Any = None, limit: int = 10,
                **kwargs: Any) -> Tuple[Any, List[Any]]:
@@ -508,6 +792,8 @@ class MediaChain:
                 return None, _tmdb_search(name, limit)
             if src == "bangumi":
                 return None, _bangumi_search(name, limit)
+            if src == "douban":
+                return None, _douban_search(name, limit)
         except Exception as err:  # noqa: BLE001
             try:
                 LOGGER.debug(f"MediaChain.search({src}) 失败: {err}")
@@ -515,32 +801,88 @@ class MediaChain:
                 pass
         return None, []
 
-    def recognize_media(self, media_source: Any = None, media_id: Any = None, mtype: Any = None,
-                        **kwargs: Any) -> Any:
-        del kwargs
+    def recognize_media(self, media_source: Any = None, media_id: Any = None,
+                        mtype: Any = None, meta: Any = None, **kwargs: Any) -> Any:
         src = str(getattr(media_source, "value", media_source) or "").strip().lower()
         mid = str(media_id or "").strip()
-        if not mid:
+        if meta is not None and not mid:
+            fields = _meta_fields(meta)
+            title = fields["title"]
+            if not title:
+                return None
+            if not src or src in ("themoviedb", "tmdb"):
+                return self.recognize_by_meta(meta)
+            if src == "bangumi":
+                return _best_media_candidate(
+                    _bangumi_search(title, 10), title, fields["year"], "tv"
+                )
+            if src == "douban":
+                return _best_media_candidate(
+                    _douban_search(title, 10), title, fields["year"], fields["kind"]
+                )
             return None
-        try:
+        if mid:
             if src in ("themoviedb", "tmdb"):
                 return _tmdb_detail(mid, mtype)
             if src == "bangumi":
                 return _bangumi_detail(mid)
-        except Exception as err:  # noqa: BLE001
-            try:
-                LOGGER.debug(f"MediaChain.recognize_media({src}) 失败: {err}")
-            except Exception:
-                pass
+            if src == "douban":
+                return _douban_detail(mid, mtype)
+            return None
+        tmdb_id = str(
+            kwargs.get("tmdbid") or kwargs.get("tmdb_id") or kwargs.get("themoviedb_id") or ""
+        ).strip()
+        imdb_id = str(kwargs.get("imdbid") or kwargs.get("imdb_id") or "").strip()
+        bangumi_id = str(kwargs.get("bangumi_id") or kwargs.get("bangumiid") or "").strip()
+        douban_id = str(kwargs.get("doubanid") or kwargs.get("douban_id") or "").strip()
+        if tmdb_id:
+            return _tmdb_detail(tmdb_id, mtype)
+        if douban_id:
+            return _douban_detail(douban_id, mtype)
+        if imdb_id:
+            data = _tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
+            if data:
+                tv_rows = [row for row in (data.get("tv_results") or []) if isinstance(row, dict)]
+                movie_rows = [row for row in (data.get("movie_results") or []) if isinstance(row, dict)]
+                mt = str(getattr(mtype, "value", mtype) or "").casefold()
+                prefer_tv = mt in ("电视剧", "tv", "series", "anime")
+                groups = [("tv", tv_rows), ("movie", movie_rows)]
+                if not prefer_tv:
+                    groups = [("movie", movie_rows), ("tv", tv_rows)]
+                for kind, rows in groups:
+                    if rows:
+                        return _tmdb_media_info(rows[0], kind)
+            return None
+        if bangumi_id:
+            return _bangumi_detail(bangumi_id)
         return None
 
-    def recognize_by_meta(self, *args: Any, **kwargs: Any) -> Any:
-        del args, kwargs
-        return None
+    def recognize_by_meta(self, meta: Any = None, **kwargs: Any) -> Any:
+        del kwargs
+        if meta is None:
+            return None
+        fields = _meta_fields(meta)
+        title = fields["title"]
+        if not title:
+            return None
+        if fields["source"] in ("themoviedb", "tmdb", "bangumi") and fields["media_id"]:
+            direct = self.recognize_media(
+                media_source=fields["source"], media_id=fields["media_id"], mtype=meta.get("type") if isinstance(meta, dict) else getattr(meta, "type", None)
+            )
+            if direct is not None:
+                return direct
+        results = _tmdb_search(title, 10, year=fields["year"] or None, kind=fields["kind"])
+        return _best_media_candidate(results, title, fields["year"], fields["kind"])
 
-    def search_medias(self, *args: Any, **kwargs: Any) -> List[Any]:
-        del args, kwargs
-        return []
+    def search_medias(self, meta: Any = None, **kwargs: Any) -> List[Any]:
+        fields = _meta_fields(meta if meta is not None else kwargs.get("title") or "")
+        title = fields["title"]
+        if not title and meta is not None:
+            title = str(meta or "").strip()
+        if not title:
+            return []
+        results = _tmdb_search(title, 20, year=fields["year"] or None, kind=fields["kind"])
+        return _sort_media_infos(results)
 
 
 class TransferChain:

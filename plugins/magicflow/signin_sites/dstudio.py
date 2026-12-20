@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.log import logger
 from app.utils.http import RequestUtils
 from app.utils.string import StringUtils
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from . import SiteSigninHandler as _ISiteSigninHandler
 

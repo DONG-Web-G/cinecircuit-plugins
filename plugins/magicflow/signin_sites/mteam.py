@@ -3,7 +3,7 @@
 #   这里不再发无意义的 updateLastBrowse（apikey 直接 401），如实回报「不支持」。
 from typing import Tuple
 
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from . import SiteSigninHandler as _ISiteSigninHandler
 

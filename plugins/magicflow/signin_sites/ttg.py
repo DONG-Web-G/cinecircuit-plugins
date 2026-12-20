@@ -3,7 +3,7 @@
 import re
 from typing import Tuple
 
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from app.core.config import settings
 from app.log import logger

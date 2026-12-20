@@ -9,7 +9,7 @@ from app.log import logger
 from . import SiteSigninHandler as _ISiteSigninHandler
 from app.utils.http import RequestUtils
 from app.utils.string import StringUtils
-from lxml import etree
+from ..compat.deps_shim import etree
 
 
 class Pt52(_ISiteSigninHandler):

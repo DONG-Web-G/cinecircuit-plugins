@@ -160,6 +160,14 @@ class MediaInfo:
 
     model_dump = to_dict
 
+    def get_poster_image(self) -> str:
+        url = str(getattr(self, "poster_path", "") or "")
+        return url if url.startswith(("http://", "https://")) else ""
+
+    def get_backdrop_image(self) -> str:
+        url = str(getattr(self, "backdrop_path", "") or "")
+        return url if url.startswith(("http://", "https://")) else ""
+
 
 def _to_int(v: Any, default: int = 0) -> int:
     try:
@@ -215,10 +223,25 @@ class MetaInfo:
     def _clean_title(text: str) -> str:
         t = str(text or "")
         t = re.sub(r"[\[【][^\]】]*[\]】]", " ", t)
-        t = re.split(r"(?i)\b(?:1080p|2160p|720p|480p|4k|bluray|web-dl|webrip|hdtv|remux|x264|x265|hevc|h\.264|h\.265|aac|dts|flac)\b", t)[0]
-        t = re.sub(r"[_./]+", " ", t)
-        t = re.sub(r"\s+", " ", t).strip(" -–—")
-        return t.strip()
+        t = re.split(
+            r"(?i)\b(?:1080p|2160p|720p|480p|4k|bluray|blu-ray|web-dl|webrip|hdtv|remux|"
+            r"x264|x265|hevc|h\.264|h\.265|aac|dts|flac|hdr|dolby|atmos|proper|repack)\b",
+            t,
+        )[0]
+        cleaned = re.sub(r"[_./]+", " ", t)
+        # 季集标记（S02E13 / S02E13-E14）不属于标题
+        cleaned = re.sub(r"(?i)\s*\bS\d{1,2}\s*E\d{1,4}(?:\s*-\s*E?\d{1,4})?\b.*$", "", cleaned)
+        # 片名后的年份（2023 / (2023) / [2023]）不属于标题
+        without_year = re.sub(
+            r"(?<![A-Za-z0-9])\(?\[?\s*(?:19|20)\d{2}\s*[\])）】]?(?![A-Za-z0-9])",
+            " ",
+            cleaned,
+        )
+        without_year = re.sub(r"\s+", " ", without_year).strip(" -–—:：")
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" -–—:：")
+        if without_year:
+            cleaned = without_year
+        return cleaned.strip()
 
     def get(self, key: str, default: Any = None) -> Any:
         return getattr(self, key, default)
@@ -239,8 +262,20 @@ class Event:
 
 class _EventManager:
     def __init__(self) -> None:
-        self._lock = threading.RLock()
-        self._handlers: Dict[str, List[Callable]] = {}
+        # CC 每次调用都会清空插件包模块并重新导入 compat/core_shim；
+        # 事件处理器必须挂在跨重载的 host_state 上，否则重载后 eventmanager 变成空表，
+        # 插件 on_event 收到 CC 事件后会派发给 0 个处理器。
+        st = host_state()
+        lock = getattr(st, "_event_lock", None)
+        if lock is None:
+            lock = threading.RLock()
+            st._event_lock = lock
+        handlers = getattr(st, "event_handlers", None)
+        if not isinstance(handlers, dict):
+            handlers = {}
+            st.event_handlers = handlers
+        self._lock = lock
+        self._handlers: Dict[str, List[Callable]] = handlers
 
     @staticmethod
     def _key(event_type: Any) -> str:

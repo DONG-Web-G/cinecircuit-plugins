@@ -3,8 +3,8 @@
 import json
 from typing import Tuple
 
-from lxml import etree
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import etree
+from ..compat.deps_shim import CommentedMap
 
 from app.core.config import settings
 from app.log import logger

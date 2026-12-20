@@ -144,14 +144,18 @@ def library_exists(title: Any = "", year: Any = "", mtype: Any = "") -> Optional
         )
         if not exact and not contain:
             continue
-        score = 4 if exact else 1
         ry = str(row.get("production_year") or "").strip()
+        # 同名但年份明确不一致 → 不是同一部作品（避免"流浪地球"误命中"流浪地球2/不同年份"）
+        if year_s and ry and year_s != ry:
+            continue
+        score = 4 if exact else 2
         if year_s and ry:
-            score += 3 if year_s == ry else -1
+            score += 3
         if score > best_score:
             best_score = score
             best = row
-    if best is not None and best_score >= 1:
+    # 命中门槛：精确同名（4），或包含匹配且年份一致（2+3）
+    if best is not None and best_score >= 4:
         return best
     return None
 

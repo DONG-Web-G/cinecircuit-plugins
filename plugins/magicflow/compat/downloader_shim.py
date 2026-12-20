@@ -20,6 +20,22 @@ class _Conf:
         return getattr(self, key, default)
 
 
+class _AttrDict(dict):
+    """qB 行字典：同时兼容 ``row.get(...)`` 与 ``row.state`` 属性访问。"""
+
+    def __getattr__(self, key: str) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            raise AttributeError(key) from None
+
+
+def _join_hashes(value: Any) -> str:
+    if isinstance(value, (list, tuple, set)):
+        return "|".join(str(item) for item in value if str(item or "").strip())
+    return str(value or "")
+
+
 def _cc_downloaders() -> List[Dict[str, Any]]:
     try:
         data = rt.config_service().get_downloaders(redact=False) or {}
@@ -122,21 +138,38 @@ class QbLikeClient:
         params: Dict[str, Any] = {}
         hashes = kwargs.pop("hashes", None) or kwargs.pop("torrent_hashes", None)
         if hashes:
-            if isinstance(hashes, (list, tuple, set)):
-                hashes = "|".join(str(h) for h in hashes)
-            params["hashes"] = str(hashes)
+            params["hashes"] = _join_hashes(hashes)
         tags = kwargs.pop("tags", None) or kwargs.pop("tag", None)
+        wanted_tags: List[str] = []
         if tags:
             if isinstance(tags, (list, tuple, set)):
-                tags = ",".join(str(t) for t in tags)
-            params["tag"] = str(tags)
+                wanted_tags = [str(t).strip() for t in tags if str(t or "").strip()]
+            else:
+                wanted_tags = [t.strip() for t in str(tags).split(",") if t.strip()]
         for src, dst in (("category", "category"), ("filter", "filter"), ("sort", "sort"),
                          ("limit", "limit"), ("offset", "offset"), ("reverse", "reverse")):
             v = kwargs.pop(src, None)
             if v is not None:
                 params[dst] = v
         r = self._request("GET", "/api/v2/torrents/info", params=params)
-        return list(self._json_or_none(r) or [])
+        rows = list(self._json_or_none(r) or [])
+        # 本地按标签过滤：qB 的 /torrents/info 只接受单个 tag，传逗号/多标签在部分版本无效
+        if wanted_tags:
+            filtered = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                raw_tags = row.get("tags") or ""
+                if isinstance(raw_tags, str):
+                    row_tags = {t.strip() for t in raw_tags.split(",") if t.strip()}
+                elif isinstance(raw_tags, (list, tuple, set)):
+                    row_tags = {str(t).strip() for t in raw_tags if str(t).strip()}
+                else:
+                    row_tags = set()
+                if any(tag in row_tags for tag in wanted_tags):
+                    filtered.append(row)
+            rows = filtered
+        return [_AttrDict(row) if isinstance(row, dict) else row for row in rows]
 
     def torrents_files(self, torrent_hash: str = "", hashes: Any = None) -> List[Dict[str, Any]]:
         h = torrent_hash or hashes
@@ -152,20 +185,22 @@ class QbLikeClient:
         r = self._request("GET", "/api/v2/torrents/trackers", params={"hash": str(h or "")})
         return list(self._json_or_none(r) or [])
 
-    def torrents_add_tags(self, tags: Any = "", hashes: Any = "") -> None:
+    def torrents_add_tags(self, tags: Any = "", hashes: Any = "", torrent_hashes: Any = "",
+                          torrent_hash: Any = "", **kwargs: Any) -> None:
+        del kwargs
         if isinstance(tags, (list, tuple, set)):
             tags = ",".join(str(t) for t in tags)
-        if isinstance(hashes, (list, tuple, set)):
-            hashes = "|".join(str(h) for h in hashes)
+        target = hashes or torrent_hashes or torrent_hash or ""
         self._create_tags(tags)
-        self._request("POST", "/api/v2/torrents/addTags", data={"hashes": str(hashes or ""), "tags": str(tags or "")})
+        self._request("POST", "/api/v2/torrents/addTags", data={"hashes": _join_hashes(target), "tags": str(tags or "")})
 
-    def torrents_remove_tags(self, tags: Any = "", hashes: Any = "") -> None:
+    def torrents_remove_tags(self, tags: Any = "", hashes: Any = "", torrent_hashes: Any = "",
+                             torrent_hash: Any = "", **kwargs: Any) -> None:
+        del kwargs
         if isinstance(tags, (list, tuple, set)):
             tags = ",".join(str(t) for t in tags)
-        if isinstance(hashes, (list, tuple, set)):
-            hashes = "|".join(str(h) for h in hashes)
-        self._request("POST", "/api/v2/torrents/removeTags", data={"hashes": str(hashes or ""), "tags": str(tags or "")})
+        target = hashes or torrent_hashes or torrent_hash or ""
+        self._request("POST", "/api/v2/torrents/removeTags", data={"hashes": _join_hashes(target), "tags": str(tags or "")})
 
     def _create_tags(self, tags: Any) -> None:
         try:
@@ -176,13 +211,15 @@ class QbLikeClient:
         except Exception:
             pass
 
-    def torrents_set_force_start(self, enable: bool = True, hashes: Any = "", **kwargs: Any) -> None:
-        if isinstance(hashes, (list, tuple, set)):
-            hashes = "|".join(str(h) for h in hashes)
-        if enable:
-            self._request("POST", "/api/v2/torrents/setForceStart", data={"hashes": str(hashes or ""), "value": "true"})
-        else:
-            self._request("POST", "/api/v2/torrents/setForceStart", data={"hashes": str(hashes or ""), "value": "false"})
+    def torrents_set_force_start(self, enable: bool = True, hashes: Any = "",
+                                 torrent_hashes: Any = "", torrent_hash: Any = "",
+                                 **kwargs: Any) -> None:
+        target = hashes or torrent_hashes or torrent_hash or kwargs.get("hash") or ""
+        self._request(
+            "POST",
+            "/api/v2/torrents/setForceStart",
+            data={"hashes": _join_hashes(target), "value": "true" if enable else "false"},
+        )
 
     def torrents_set_upload_limit(self, limit: int = 0, torrent_hashes: Any = "", hashes: Any = "") -> None:
         h = torrent_hashes or hashes
@@ -219,12 +256,12 @@ class QbLikeClient:
             data={"hashes": str(hashes or ""), "deleteFiles": "true" if delete_files else "false"},
         )
 
-    def torrents_set_auto_management(self, hashes: Any = "", enable: bool = True, **kwargs: Any) -> None:
-        if isinstance(hashes, (list, tuple, set)):
-            hashes = "|".join(str(h) for h in hashes)
+    def torrents_set_auto_management(self, hashes: Any = "", enable: bool = True,
+                                     torrent_hashes: Any = "", **kwargs: Any) -> None:
+        target = hashes or torrent_hashes or kwargs.get("torrent_hash") or ""
         self._request(
             "POST", "/api/v2/torrents/setAutoManagement",
-            data={"hashes": str(hashes or ""), "enable": "true" if enable else "false"},
+            data={"hashes": _join_hashes(target), "enable": "true" if enable else "false"},
         )
 
     def app_preferences(self) -> Dict[str, Any]:
@@ -242,8 +279,12 @@ class QbLikeClient:
         r = self._request("GET", "/api/v2/torrents/tags")
         return list(self._json_or_none(r) or [])
 
-    def sync_maindata(self) -> Dict[str, Any]:
-        r = self._request("GET", "/api/v2/sync/maindata")
+    def sync_maindata(self, rid: int = 0) -> Dict[str, Any]:
+        try:
+            rid_value = int(rid or 0)
+        except (TypeError, ValueError):
+            rid_value = 0
+        r = self._request("GET", "/api/v2/sync/maindata", params={"rid": rid_value})
         return dict(self._json_or_none(r) or {})
 
     def torrents_add(self, urls: Any = None, torrent_files: Any = None, save_path: str = "",
@@ -442,10 +483,16 @@ class TransmissionClient:
         fields: Dict[str, Any] = {}
         if upload_limit is not None:
             try:
-                val = int(upload_limit)
-                fields["uploadLimit"] = val if val > 0 else 100000
+                val = int(float(upload_limit))
+                fields["uploadLimit"] = int(val * 1024) if val > 0 else 100000
                 if val <= 0:
                     fields["seedRatioLimit"] = 0
+            except Exception:
+                pass
+        if download_limit is not None:
+            try:
+                val = int(float(download_limit))
+                fields["downloadLimit"] = int(val * 1024) if val > 0 else 100000
             except Exception:
                 pass
         if not fields:
@@ -487,7 +534,8 @@ class _DownloaderExecutorWrapper:
             inst = self._svc.instance
             if self._svc.type == "qbittorrent":
                 return inst.torrents_info(hashes=ids, tags=tags), None
-            return inst.get_torrents(ids=ids, tags=tags)
+            rows, err = inst.get_torrents(ids=ids, tags=tags)
+            return [_AttrDict(row) if isinstance(row, dict) else row for row in (rows or [])], err
         except Exception as err:
             return [], str(err)
 
@@ -496,7 +544,8 @@ class _DownloaderExecutorWrapper:
         if self._svc.type == "qbittorrent":
             rows = inst.torrents_info(hashes=hash_string)
             return rows[0] if rows else None
-        return inst.get_torrent(hash_string)
+        row = inst.get_torrent(hash_string)
+        return _AttrDict(row) if isinstance(row, dict) else row
 
     def get_files(self, hash_string: str) -> List[Dict[str, Any]]:
         inst = self._svc.instance
@@ -532,8 +581,49 @@ class _DownloaderExecutorWrapper:
             try:
                 r = inst._request("POST", "/api/v2/torrents/add", data=data, files=files)
                 ok = "fail" not in (r.text or "").lower()
-                return (ok, [])
-            except Exception as err:
+                if not ok:
+                    return (False, [])
+                # 解析新种 infohash：magnet 直接取 xt，种子字节本地算 info hash
+                hash_string = ""
+                if isinstance(content, str) and content.startswith("magnet:"):
+                    try:
+                        import re as _re
+                        from urllib.parse import unquote as _unquote
+
+                        m = _re.search(r"xt=urn:btih:([0-9A-Za-z]+)", _unquote(content))
+                        if m:
+                            value = m.group(1)
+                            if len(value) == 32:
+                                import base64 as _b64
+
+                                value = _b64.b32decode(value.upper()).hex()
+                            if len(value) == 40:
+                                hash_string = value.lower()
+                    except Exception:
+                        hash_string = ""
+                elif isinstance(content, (bytes, bytearray)):
+                    try:
+                        from ..fingerprint import info_hash as _info_hash
+
+                        hash_string = str(_info_hash(bytes(content)) or "").lower()
+                    except Exception:
+                        hash_string = ""
+                if hash_string and (upload_limit or download_limit):
+                    try:
+                        if upload_limit:
+                            inst.torrents_set_upload_limit(
+                                limit=int(float(upload_limit) * 1024),
+                                torrent_hashes=hash_string,
+                            )
+                        if download_limit:
+                            inst.torrents_set_download_limit(
+                                limit=int(float(download_limit) * 1024),
+                                torrent_hashes=hash_string,
+                            )
+                    except Exception:
+                        pass
+                return (True, [hash_string] if hash_string else [])
+            except Exception:
                 return (False, [])
         res = inst.add_torrent(content=content, download_dir=download_dir, labels=tag,
                                is_paused=is_paused, category=category)

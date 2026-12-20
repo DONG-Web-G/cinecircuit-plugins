@@ -3,7 +3,7 @@
 import json
 from typing import Tuple
 
-from ruamel.yaml import CommentedMap
+from ..compat.deps_shim import CommentedMap
 
 from app.log import logger
 from . import SiteSigninHandler as _ISiteSigninHandler
