@@ -67,6 +67,54 @@ from .common import (
 )
 from .manifest import manifest
 
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not safe_config_bool(config.get("enabled", True), True):
+        errors.append("请先在插件配置中开启「启用蜂巢」")
+    if safe_config_bool(config.get("webhook_enabled", False), False):
+        public_url = str(config.get("webhook_public_url") or "").strip()
+        try:
+            parsed = urlparse(public_url)
+            valid_url = (
+                parsed.scheme == "https"
+                and bool(parsed.netloc)
+                and not parsed.username
+                and not parsed.password
+                and not parsed.query
+                and not parsed.fragment
+            )
+        except Exception:
+            valid_url = False
+        if not valid_url:
+            errors.append(
+                "开启「接收论坛通知」后需填写有效的「公网地址（CineCircuit 外网访问地址）」（HTTPS）"
+            )
+        webhook_key = str(config.get("webhook_mp_api_key") or "").strip()
+        if len(webhook_key) < 16 or len(webhook_key) > 512:
+            errors.append(
+                "开启「接收论坛通知」后需填写 16-512 位的「Webhook 派生密钥（原 MoviePilot APIKEY）」"
+            )
+    return errors
+
 EVENT_TICK = "fengchaosignin.tick"
 STATE_NAMESPACE = PLUGIN_ID
 _COMPRESS_THRESHOLD_BYTES = 180_000
@@ -110,6 +158,15 @@ class FengchaoSigninPlugin(PluginBase):
     """蜂巢论坛签到：每日签到、PT 人生快照同步与论坛通知。"""
 
     manifest = manifest
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
     api_action_timeouts = {
         "fengchao_test": 40,
         "fengchao_checkin": 70,

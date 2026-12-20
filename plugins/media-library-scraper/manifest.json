@@ -1,7 +1,7 @@
 {
   "id": "media-library-scraper",
   "name": "媒体库刮削",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
   "icon": "mdi-movie-search-outline",
   "api_version": 1,
@@ -71,7 +71,8 @@
         "rows": 5,
         "placeholder": "每一行一个目录",
         "description": "刮削路径后拼接#电视剧/电影，强制指定该媒体路径媒体类型。不加默认根据文件名自动识别媒体类型。",
-        "span": true
+        "span": true,
+        "required": true
       },
       {
         "key": "exclude_paths",

@@ -9,6 +9,37 @@ from app.modules.plugins.permissions import PluginPermission as P
 
 from .manifest import manifest
 
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not bool(config.get("enabled", False)):
+        errors.append("请先在插件配置中开启「启用上传后联动清理」")
+    if not _downloader_ids(config):
+        errors.append("请选择「qBittorrent 下载器」")
+    if str(config.get("scan_roots") or "").strip():
+        _, _, roots = _settings(config)
+        if not roots:
+            errors.append("「清理范围目录」需填写至少一个绝对路径（以 / 开头）")
+    return errors
+
 NAMESPACE = "qb-upload-cleanup"
 HISTORY_LIMIT = 50
 INVENTORY_PAGE = 200
@@ -224,6 +255,15 @@ class QbUploadCleanupPlugin(PluginBase):
     manifest = manifest
     disabled_read_actions = ("page",)
     api_action_timeouts = {"page": 20, "scan": 60, "cleanup": 60, "clear_history": 15}
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
         trigger = str(getattr(context, "trigger", "manual") or "manual")

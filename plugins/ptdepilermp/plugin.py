@@ -16,6 +16,27 @@ from app.modules.plugins.contracts import (
 )
 
 from .manifest import manifest
+
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    return _required_field_errors(context.config)
 from .rules import (
     RequirementResult,
     RuleRepository,
@@ -108,6 +129,15 @@ class PtDepilerPlugin(PluginBase):
     manifest = manifest
     disabled_read_actions = ("page",)
     api_action_timeouts = {"page": 70, "refresh": 70}
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     def __init__(self) -> None:
         self._repository = RuleRepository()

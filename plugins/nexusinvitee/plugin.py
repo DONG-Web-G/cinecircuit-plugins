@@ -24,12 +24,47 @@ from . import http_compat as requests
 from .data import DataManager
 from .log import logger
 from .manifest import manifest
+
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    settings = _settings(context.config)
+    if not settings.get("enabled"):
+        errors.append("请先在插件配置中开启「启用插件」")
+    try:
+        available = _cc_site_rows()
+    except Exception:
+        available = []
+    if not available:
+        errors.append("请先在 CineCircuit 站点管理中配置至少一个已启用的 PT 站点")
+    elif settings.get("site_ids"):
+        wanted = {str(item) for item in settings["site_ids"]}
+        if not any(str(site.get("id")) in wanted for site in available):
+            errors.append("所选站点在 CineCircuit 站点列表中不存在，请重新选择站点")
+    return errors
 from .module_loader import ModuleLoader
 from .parsing import sanitize_invitees
 from .site_access import CF_CHALLENGE_REASON, classify as classify_site_response, detect_schema
 
 NAMESPACE = "nexusinvitee"
-PLUGIN_VERSION = "1.0.4"
+PLUGIN_VERSION = "1.0.5"
 DEFAULT_CRON = "0 9 * * *"
 REFRESH_EVENT = "nexusinvitee.refresh"
 REFRESH_STALE_SECONDS = 900
@@ -303,6 +338,15 @@ class NexusInviteePlugin(PluginBase):
     manifest = manifest
     disabled_read_actions = ("page", "dashboard")
     api_action_timeouts = {"page": 30, "dashboard": 20, "refresh": 30}
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     def __init__(self) -> None:
         self._site_handlers: List[Any] = []

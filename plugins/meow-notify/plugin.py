@@ -22,6 +22,44 @@ from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
 
 from . import compat
 from .manifest import manifest
+
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not bool(config.get("enabled", False)):
+        errors.append("请先在插件配置中开启「启用插件」")
+    server = str(config.get("server") or "").strip() or DEFAULT_SERVER
+    nickname = str(config.get("nickname") or "").strip()
+    if nickname and not endpoint(server, nickname):
+        if not server.startswith(("http://", "https://")):
+            errors.append("「MeoW 服务器地址」需为有效的 http(s) 地址")
+        else:
+            errors.append(
+                "「MeoW 昵称」格式无效：不能包含 / 或 \\，也不能是 . / .. 或不可见字符"
+            )
+    if bool(config.get("agent_enabled", True)) and not str(config.get("api_key") or "").strip():
+        errors.append(
+            "已开启「启用手机可回复」，请填写「MeoW Agent API Key」，或关闭该开关"
+        )
+    return errors
 from .meow_core import (
     DEFAULT_SERVER,
     EMPTY_STATS,
@@ -634,6 +672,10 @@ class MeowNotifyPlugin(PluginBase):
     async def on_lifecycle(
         self, event: str, context: PluginContext, previous_version: str = ""
     ) -> None:
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
         if event in {"enable", "install", "upgrade"}:
             await asyncio.to_thread(_bind, context, force=True)
         elif event in {"disable", "uninstall"}:

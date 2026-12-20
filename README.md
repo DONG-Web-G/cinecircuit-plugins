@@ -7,22 +7,22 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 <!-- PLUGIN-TABLE-START -->
 | 插件 ID | 名称 | 版本 |
 |---------|------|------|
-| qb-upload-cleanup | qB 上传联动清理 | 1.0.5 |
-| savept | Vue-PT监护室 | 1.0.9 |
-| fengchaosignin | 蜂巢论坛签到 | 1.0.7 |
-| ptdepilermp | PT 站点保号状态 | 1.0.17 |
-| seedcleaner | 保种删种管家 | 1.0.12 |
-| subscribereminder | 订阅提醒 | 1.0.6 |
-| sitedailystatistic | 站点每日数据统计 | 1.0.17 |
-| downloadsitetag | 下载任务分类与标签 | 1.0.6 |
-| meow-notify | MeoW消息通知（自用） | 2.1.2 |
-| emby-meta-refresh | Emby元数据刷新 | 1.2.3 |
-| media-library-scraper | 媒体库刮削 | 1.2.3 |
-| media-server-refresh | 媒体库服务器刷新 | 1.1.3 |
-| person-meta | 演职人员刮削 | 1.1.4 |
-| nexusinvitee | 后宫管理系统 | 1.0.4 |
-| bilibili-explore | B站探索 | 1.0.0 |
-| magicflow | 魔流 | 1.1.6 |
+| qb-upload-cleanup | qB 上传联动清理 | 1.0.6 |
+| savept | Vue-PT监护室 | 1.0.10 |
+| fengchaosignin | 蜂巢论坛签到 | 1.0.8 |
+| ptdepilermp | PT 站点保号状态 | 1.0.18 |
+| seedcleaner | 保种删种管家 | 1.0.13 |
+| subscribereminder | 订阅提醒 | 1.0.7 |
+| sitedailystatistic | 站点每日数据统计 | 1.0.18 |
+| downloadsitetag | 下载任务分类与标签 | 1.0.7 |
+| meow-notify | MeoW消息通知（自用） | 2.1.3 |
+| emby-meta-refresh | Emby元数据刷新 | 1.2.4 |
+| media-library-scraper | 媒体库刮削 | 1.2.4 |
+| media-server-refresh | 媒体库服务器刷新 | 1.1.4 |
+| person-meta | 演职人员刮削 | 1.1.5 |
+| nexusinvitee | 后宫管理系统 | 1.0.5 |
+| bilibili-explore | B站探索 | 1.0.1 |
+| magicflow | 魔流 | 1.1.7 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构

@@ -1,7 +1,7 @@
 {
   "id": "qb-upload-cleanup",
   "name": "qB 上传联动清理",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
   "icon": "mdi-delete-sweep-outline",
   "api_version": 1,
@@ -49,7 +49,8 @@
         ],
         "label": "qBittorrent 下载器",
         "default": "",
-        "span": true
+        "span": true,
+        "description": "必填：选择需要联动清理的 qBittorrent 下载器。"
       },
       {
         "key": "required_tags",

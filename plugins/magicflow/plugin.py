@@ -37,6 +37,27 @@ from .compat import install as _install_compat
 from .compat import rt
 from .manifest import manifest
 
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    return _required_field_errors(context.config)
+
 _install_compat()  # 必须在导入原版源码之前
 
 from .compat.rt import LOGGER, host_state  # noqa: E402
@@ -905,6 +926,10 @@ class MagicFlowPlugin(PluginBase):
 
     # ------------------------------------------------------------ 生命周期
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
         del previous_version
         try:
             if event in ("install", "enable", "upgrade"):

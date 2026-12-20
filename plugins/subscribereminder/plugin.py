@@ -17,8 +17,32 @@ from app.modules.plugins.contracts import (
 
 from .manifest import manifest
 
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    if not _normalize_config(context.config).get("enabled", False):
+        errors.append("请先在插件配置中开启「启用插件」")
+    return errors
+
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.6"
+PLUGIN_VERSION = "1.0.7"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -173,6 +197,15 @@ class SubscribeReminderPlugin(PluginBase):
     manifest = manifest
     disabled_read_actions = ("status",)
     api_action_timeouts = {"status": 10}
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     # ------------------------------------------------------------ helpers
     @staticmethod

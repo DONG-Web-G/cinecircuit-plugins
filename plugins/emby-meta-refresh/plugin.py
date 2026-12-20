@@ -14,6 +14,79 @@ from app.modules.plugins.contracts import PluginBase, PluginContext
 from .manifest import manifest
 
 
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _resolve_emby_connection(config: dict[str, Any]) -> tuple[str, str]:
+    """优先使用配置中手动填写的 API Key，否则复用 CineCircuit 已配置的 Emby 媒体服务器连接信息。"""
+    api_key = str(config.get("api_key") or "").strip()
+    if api_key:
+        return EmbyMetaRefreshPlugin._emby_base(config), api_key
+    try:
+        from app.modules.config.service import ConfigService
+
+        payload = ConfigService().get_media_servers(redact=False)
+    except Exception:
+        return "", ""
+    rows = payload.get("items") if isinstance(payload, dict) else payload
+    enabled_rows = [
+        row for row in (rows or []) if isinstance(row, dict) and row.get("enabled", True)
+    ]
+    by_key: dict[str, dict[str, Any]] = {}
+    for row in enabled_rows:
+        for key in (row.get("uid"), row.get("name")):
+            text = str(key or "").strip()
+            if text:
+                by_key.setdefault(text, row)
+    raw = config.get("mediaservers") or []
+    if isinstance(raw, str):
+        selected = [item.strip() for item in raw.split(",") if item.strip()]
+    else:
+        selected = [str(item).strip() for item in raw if str(item).strip()]
+    if selected:
+        candidates = [by_key[key] for key in selected if key in by_key]
+    else:
+        active = str(payload.get("active_id") or "") if isinstance(payload, dict) else ""
+        candidates = [by_key[active]] if active in by_key else enabled_rows
+    for row in candidates:
+        provider = str(row.get("provider") or row.get("type") or "").strip().lower()
+        if provider != "emby":
+            continue
+        conf = row.get("config") if isinstance(row.get("config"), dict) else {}
+        key = str(conf.get("api_key") or "").strip()
+        base_url = str(conf.get("base_url") or "").strip()
+        if key and base_url:
+            return EmbyMetaRefreshPlugin._emby_base({"emby_host": base_url}), key
+    return "", ""
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not bool(config.get("enabled", False)):
+        errors.append("请先在插件配置中开启「启用插件」")
+    base, api_key = _resolve_emby_connection(config)
+    if not base or not api_key:
+        errors.append(
+            "未找到可用的 Emby 连接：请选择已启用的 Emby 媒体服务器，或在插件配置中填写「Emby 地址」与「Emby API Key」"
+        )
+    return errors
+
+
 _HAN = re.compile(r"[\u3400-\u9fff]")
 _EPISODE_RE = re.compile(r"[Ss](\d{1,2})[Ee](\d{1,3})")
 _EPISODE_CN_RE = re.compile(r"第\s*(?:[0-9]|[十一二三四五六七八九零])+\s*集")
@@ -83,6 +156,15 @@ class EmbyMetaRefreshPlugin(PluginBase):
 
     manifest = manifest
 
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
+
     async def run(self, context: PluginContext) -> dict[str, Any]:
         config = context.config
         if getattr(context, "trigger", "manual") == "scheduled" and not bool(
@@ -90,9 +172,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
         ):
             return self._finish(context, {"status": "skipped", "reason": "disabled"})
 
-        base = self._emby_base(config)
-        api_key = str(config.get("api_key") or "").strip()
-        if not api_key:
+        base, api_key = _resolve_emby_connection(config)
+        if not base or not api_key:
             return self._finish(context, {"status": "error", "reason": "missing_emby_api_key"})
 
         try:

@@ -14,6 +14,30 @@ from app.modules.plugins.contracts import (
 )
 
 from .manifest import manifest
+
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    if not bool((context.config or {}).get("enabled", False)):
+        errors.append("请先在插件配置中开启「启用插件」")
+    return errors
 from .media_members import process_media
 from .quality import useful_biography
 from .event_refresh import SOURCE_EVENTS, schedule_refresh
@@ -65,6 +89,10 @@ class PersonMetaPlugin(PluginBase):
     async def on_lifecycle(
         self, event: str, context: PluginContext, previous_version: str = ""
     ) -> None:
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
         if event in {"install", "enable", "upgrade"}:
             await asyncio.to_thread(Maintenance, context, _RunState())
 

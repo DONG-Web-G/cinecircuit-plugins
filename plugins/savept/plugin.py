@@ -22,6 +22,31 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not _to_bool(config.get("enabled", True)):
+        errors.append("请先在插件配置中开启「启用插件」")
+    return errors
+
+
 NAMESPACE = "savept"
 REFRESH_MIN_INTERVAL = 10.0
 MAX_HTML_BYTES = 4 * 1024 * 1024
@@ -49,6 +74,15 @@ class SaveptPlugin(PluginBase):
     """Vue-PT监护室：展示 PT 站点运行状态、病危通知与站庆预告。"""
 
     manifest = manifest
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
     api_action_timeouts = {"sites": 30, "summary": 30, "refresh": 60, "config": 15}
 
     def __init__(self) -> None:

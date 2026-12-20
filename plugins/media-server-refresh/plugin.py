@@ -9,6 +9,38 @@ from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
 from .manifest import manifest
 
 
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    config = dict(context.config or {})
+    if not bool(config.get("enabled", False)):
+        errors.append("请先在插件配置中开启「启用插件」")
+    raw = config.get("mediaservers") or []
+    if isinstance(raw, str):
+        selected = [item.strip() for item in raw.split(",") if item.strip()]
+    else:
+        selected = [str(item).strip() for item in raw if str(item).strip()]
+    if not selected:
+        errors.append("请选择至少一台「媒体服务器」")
+    return errors
+
+
 SOURCE_EVENTS = ("organizer.completed", "sync.completed")
 REFRESH_EVENT = "media-server-refresh.run"
 PENDING_KEY = "pending_paths"
@@ -20,6 +52,15 @@ class MediaServerRefreshPlugin(PluginBase):
     """入库后自动刷新 Emby/Jellyfin/Plex 服务器海报墙。"""
 
     manifest = manifest
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
         return await self._refresh(

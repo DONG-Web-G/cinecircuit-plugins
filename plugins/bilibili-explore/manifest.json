@@ -1,7 +1,7 @@
 {
   "id": "bilibili-explore",
   "name": "B站探索",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
   "icon": "mdi-television-classic",
   "api_version": 2,

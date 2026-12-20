@@ -25,6 +25,27 @@ from app.modules.plugins.runtime_services import http_client
 
 from .identity import resolve as resolve_identity
 from .manifest import manifest
+
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    return _required_field_errors(context.config)
 from .titles import annotate
 
 SOURCES = {"bilibili": "哔哩哔哩"}
@@ -137,6 +158,15 @@ class BilibiliExplorePlugin(PluginBase):
 
     api_action_timeouts = {"explore": 58}
     manifest = manifest
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     async def run(self, context: PluginContext) -> Dict[str, Any]:
         return {"status": "completed", "message": "请在探索页面选择哔哩哔哩浏览，无需定时执行"}

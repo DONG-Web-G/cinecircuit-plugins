@@ -21,6 +21,34 @@ from app.modules.plugins.contracts import (
 from .engine import CleanEngine, CleanRule, GIB, _normalize_path, _string_list, _value
 from .manifest import manifest
 
+
+def _required_field_errors(config: object) -> list[str]:
+    values = config if isinstance(config, dict) else {}
+    errors: list[str] = []
+    for field in manifest.configuration_fields():
+        if not field.required:
+            continue
+        value = values.get(field.key)
+        if value is None or (isinstance(value, str) and not value.strip()) or (
+            isinstance(value, (list, tuple, set, dict)) and not value
+        ):
+            if field.input_type in {"resource_select", "resource_multi_select", "select"}:
+                errors.append(f"请选择「{field.label or field.key}」")
+            else:
+                errors.append(f"请填写「{field.label or field.key}」")
+    return errors
+
+
+def _enable_config_errors(context: PluginContext) -> list[str]:
+    errors = _required_field_errors(context.config)
+    try:
+        enabled = bool(_effective_config(context).get("enabled", False))
+    except Exception:
+        enabled = bool((context.config or {}).get("enabled", False))
+    if not enabled:
+        errors.append("请先在插件配置中开启「启用定时巡检」")
+    return errors
+
 NAMESPACE = "seedcleaner"
 MAX_REGEX_PATTERN_LENGTH = 512
 MAX_REGEX_TEXT_LENGTH = 4096
@@ -489,6 +517,15 @@ class SeedCleanerPlugin(PluginBase):
         "run": 300,
         "history": 20,
     }
+
+    async def on_lifecycle(
+        self, event: str, context: PluginContext, previous_version: str = ""
+    ) -> None:
+        del previous_version
+        if event == "enable":
+            errors = _enable_config_errors(context)
+            if errors:
+                raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     # ------------------------------------------------------------------ 采集
     async def _collect_snapshots(

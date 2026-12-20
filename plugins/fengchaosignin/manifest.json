@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-calendar-check-outline",
   "api_version": 2,
@@ -103,7 +103,8 @@
         "description": "首次生成：论坛「隐秘的角落」；后续轮换：论坛「PT 人生」。Key 仅用于接口鉴权，不含登录密码，泄露后请及时轮换。",
         "section": "API 接入",
         "span": true,
-        "icon": "mdi-key-variant"
+        "icon": "mdi-key-variant",
+        "required": true
       },
       {
         "key": "webhook_enabled",
