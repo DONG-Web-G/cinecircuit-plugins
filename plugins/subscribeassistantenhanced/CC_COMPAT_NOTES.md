@@ -76,6 +76,28 @@
 8. **下载器实例能力补齐**
    - 目标：`DownloaderService`/适配器提供 `pause`/`resume`/`delete` 之外的批量操作与 `find_task` 大小写不敏感匹配（qB hash 小写、部分实现大写），当前插件侧已按需封装 `_ExecutedTorrents` 兼容。
 
+> 以上 1~7 项已在 `misthanl/cinecircuit-docs` 提交 Issue #9~#15；代码审查（0.8.1.7）新增发现已提交 Issue #16~#20：
+
+9. **插件 API 长响应被截断 / 缺少随包前端静态资源通道**（Issue #16）
+   - 现状：插件 API 返回的普通字符串被截断到 4000 字符，配置页内嵌 MoviePilot 前端产物只能依赖未公开的 `data:image/png;base64,` 前缀豁免规则传输。
+   - 建议：提供 `handle_public_api` 二进制/静态资源通道，或 manifest 声明 `frontend_assets`；不要按内容截断字符串。
+
+10. **插件状态存储配额与批量接口不足**（Issue #17）
+    - 现状：单值 256 KiB、单 namespace 10,000 key、`get_many` 每批 20 个；缺少 `delete_prefix`/`prune` 批量清理接口与占用展示，插件只能自建 `__chunked__` 分块协议。
+    - 建议：SDK 原生大对象分块/合并、`delete_prefix`/`prune`、`get_prefix`、状态占用统计。
+
+11. **一次性动作开关缺少宿主级持久化复位或 action 字段类型**（Issue #18）
+    - 现状：`configuration.consume_switch` 只返回值不持久化复位；插件每次 tick 重新 bootstrap，开关不主动消费会被重复触发。
+    - 建议：`consume_switch` 持久化复位，或配置 schema 支持 `input_type: "action"` 按钮字段。
+
+12. **下载器任务列表接口完善（分页 total / 来源类型 / 任务→整理记录映射）**（Issue #19）
+    - 现状：`list_tasks` 只能按全局标签过滤并截断，缺 `source_kind`、`total` 与「任务→organizer_history」稳定映射，工具清理/下载器重启易被误判为手动删种。
+    - 建议：分页 `offset/limit/total`、`source_kind`、`organizer.completed` 附带 `download_hash`/`subscription_id`、各适配器字段差异文档。
+
+13. **`organizer.completed` 事件补充 `info_hash`/`subscription_id` 与只读整理历史查询接口**（Issue #20）
+    - 现状：事件只有 `destination`/`item_name`/`items[]`，插件需模糊匹配 `organizer_history` 最近 200 条，可能误命中其他整理记录。
+    - 建议：事件 payload 增加 `info_hash`、`subscription_id`、`source_key`、`source_id`、`season`、`episode`、`organizer_history_id`；提供只读 `organizer.history.list/by_hash` SDK。
+
 ## 三、已知适配风险与规避
 
 - **订阅状态竞态**：CC 订阅状态 `state` 仅支持 `S/C` 与 `enabled=false` 并存；插件将待定 P 映射为停用 + 生命周期版本校验（`_pending_cc_lifecycle`），若 CC 在此期间修改 `lifecycle_version`，待定会自然过期并按普通停用处理。
