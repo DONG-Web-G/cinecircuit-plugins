@@ -211,20 +211,21 @@ try {
 }
 
 const __SAE_HOST_STYLE__ = [
-  ".v-dialog.sae-mp-host[data-dialog-kind] > .v-overlay__content{width:min(68rem,calc(100vw - 32px))!important;max-width:68rem!important;height:min(820px,calc(100dvh - 32px))!important;max-height:calc(100dvh - 32px)!important;margin:16px!important;border-radius:16px!important;overflow:hidden!important;background:transparent!important;box-shadow:0 24px 64px rgba(0,0,0,.22)!important}",
-  ".v-dialog.sae-mp-host .standard-config-dialog{height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}",
-  ".v-dialog.sae-mp-host .standard-config-dialog-header,.v-dialog.sae-mp-host .standard-config-dialog-actions,.v-dialog.sae-mp-host .plugin-config-tabs{display:none!important}",
-  ".v-dialog.sae-mp-host .standard-config-dialog-content{padding:0!important;overflow:hidden!important;background:transparent!important;display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important}",
-  ".v-dialog.sae-mp-host .plugin-config-section-copy{display:none!important}",
-  ".v-dialog.sae-mp-host .plugin-config-form{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important}",
-  ".v-dialog.sae-mp-host .schema-driven-fields{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{width:min(68rem,calc(100vw - 32px))!important;max-width:68rem!important;height:min(820px,calc(100dvh - 32px))!important;max-height:calc(100dvh - 32px)!important;margin:16px!important;border-radius:16px!important;overflow:hidden!important;background:transparent!important;box-shadow:0 24px 64px rgba(0,0,0,.22)!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .standard-config-dialog{height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .standard-config-dialog-header,.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .standard-config-dialog-actions,.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .plugin-config-tabs{display:none!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .standard-config-dialog-content{padding:0!important;overflow:hidden!important;background:transparent!important;display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .plugin-config-section-copy{display:none!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .plugin-config-form{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important}",
+  ".v-dialog[data-dialog-kind]:has(.sae-mp-host-box) .v-overlay__content > .v-card{height:100%!important;max-height:none!important}",
   ".sae-mp-host-box{position:relative;display:flex;flex:1 1 auto;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent}",
   ".sae-mp-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent}",
   ".sae-mp-loading{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;min-height:240px;font-size:13px;color:rgb(var(--v-theme-on-surface,128,128,128))}",
   ".sae-mp-spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(128,128,128,.28);border-top-color:rgb(var(--v-theme-primary,25,118,210));animation:sae-mp-spin .8s linear infinite}",
   "@keyframes sae-mp-spin{to{transform:rotate(360deg)}}",
   ".sae-mp-error{padding:20px;font-size:13px;color:rgb(var(--v-theme-error,198,40,40));white-space:pre-wrap;word-break:break-word}",
-  "@media(max-width:640px){.v-dialog.sae-mp-host[data-dialog-kind] > .v-overlay__content{width:calc(100vw - 8px)!important;max-width:none!important;height:calc(100dvh - 8px)!important;max-height:calc(100dvh - 8px)!important;margin:4px!important;border-radius:12px!important}}",
+  "@media(max-width:959px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{position:fixed!important;inset:0!important;width:calc(100vw - 16px)!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:none!important;margin:auto!important;border-radius:14px!important}}",
+  "@media(max-width:480px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{width:calc(100vw - 8px)!important;height:calc(100dvh - 8px)!important;border-radius:12px!important}}",
 ].join("\n");
 
 export function install(sdk) {
