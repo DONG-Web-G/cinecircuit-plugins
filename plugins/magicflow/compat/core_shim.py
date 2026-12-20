@@ -50,6 +50,9 @@ class Response:
 
 # ------------------------------------------------------------------ 枚举
 class MediaType(str, Enum):
+    def __str__(self) -> str:
+        return str(self.value)
+
     UNKNOWN = "未知"
     MOVIE = "电影"
     TV = "电视剧"
@@ -73,6 +76,9 @@ class MediaType(str, Enum):
 
 
 class MediaSource(str, Enum):
+    def __str__(self) -> str:
+        return str(self.value)
+
     UNKNOWN = "未知"
     TMDB = "themoviedb"
     DOUBAN = "douban"
@@ -94,6 +100,9 @@ class MediaSource(str, Enum):
 
 
 class EventType(str, Enum):
+    def __str__(self) -> str:
+        return str(self.value)
+
     TransferComplete = "TransferComplete"
     PluginAction = "PluginAction"
     PluginReload = "PluginReload"

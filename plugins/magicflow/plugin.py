@@ -874,6 +874,13 @@ def _coerce(value: Any, annotation: Any) -> Any:
 def _to_jsonable(obj: Any, depth: int = 0) -> Any:
     if depth > 12:
         return str(obj)
+    try:
+        from enum import Enum
+
+        if isinstance(obj, Enum):
+            return obj.value
+    except Exception:
+        pass
     if obj is None or isinstance(obj, (bool, int, float, str)):
         return obj
     if isinstance(obj, dict):
@@ -1031,6 +1038,7 @@ class MagicFlowPlugin(PluginBase):
         except Exception as err:
             try:
                 LOGGER.warning(f"MagicFlow 生命周期 {event} 处理失败: {err}")
+                LOGGER.debug(traceback.format_exc())
             except Exception:
                 pass
 

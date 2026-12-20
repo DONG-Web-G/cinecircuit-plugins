@@ -1,5 +1,10 @@
 # 更新日志
 
+## [1.1.10] - 2026-12-20
+
+- 修复 MediaType / MediaSource / EventType 枚举的字符串输出（序列化/日志/匹配键中出现 `MediaSource.TMDB` 而非 `themoviedb` 的问题），API 返回与跨模块匹配更准确。
+- 生命周期处理异常时补充调试堆栈，便于排查升级过程中可能出现的模块加载异常。
+
 ## [1.1.9] - 2026-12-20
 
 - 修复媒体识别链路退化：`MediaChain.recognize_by_meta / recognize_media / search_medias` 原先为占位返回空，导致推荐甄别、点播识别、RSS 中文名补全、库内订阅等依赖 `recognize()` 的功能全部失效；现完整接入 CineCircuit 的 TMDB / Bangumi / 豆瓣数据（含按标题+年份+类型匹配、详情季集、海报与评分）。
