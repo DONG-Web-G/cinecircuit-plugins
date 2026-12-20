@@ -3292,8 +3292,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.5-2a7af8918529c382.zip",
-      "sha256": "2a7af8918529c382916331d5bd47a32421b14e99509ce7737af6917a58fbc802",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1.5-0ff53d89a9542f76.zip",
+      "sha256": "0ff53d89a9542f7687a4a9ca74311090d0c5c33c16d2b84c37bc5a9249369825",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
