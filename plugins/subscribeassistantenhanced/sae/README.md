@@ -530,7 +530,7 @@
   - Tracker 关键字不生效 → 确认「监听Tracker响应关键字」开启，并在「打开Tracker配置窗口」里逐行填写关键字或正则表达式。
   - 误删或误暂停 → 先关闭相关 Tab 的开关或调大阈值，再用「重置数据」清理插件侧任务记录；重置会先恢复增强版持有的 P 状态和上映 / 播出暂停订阅，再清空插件任务数据，用户名暂停、无下载暂停和外部暂停不会按这个口径自动恢复；涉及文件删除的场景需从备份或媒体库管理工具恢复。
 
-## 致谢 / 参考
+## 开发者与项目
 
-- 订阅待定、暂停、删种和洗版能力参考 MoviePilot [订阅生命周期与订阅模式](https://github.com/jxxghp/MoviePilot/blob/v3/docs/subscribe-lifecycle.md) 中的常见运维场景。
-- 完结状态相关行为参考 MoviePilot 订阅状态链路、TMDB 剧集数据以及 [#3330](https://github.com/jxxghp/MoviePilot/pull/3330)、[#477](https://github.com/jxxghp/MoviePilot-Frontend/pull/477)、[#6015](https://github.com/jxxghp/MoviePilot/pull/6015)。
+- 维护者：DONG-Web-G（CineCircuit 插件库）
+- [项目源代码与插件文档](https://github.com/DONG-Web-G/cinecircuit-plugins/tree/main/plugins/subscribeassistantenhanced)

@@ -2292,7 +2292,7 @@
       "manifest": {
         "id": "subscribeassistantenhanced",
         "name": "订阅助手（增强版）",
-        "version": "0.8.1.10",
+        "version": "0.8.1.11",
         "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
         "icon": "mdi-format-list-checks",
         "api_version": 2,
@@ -3292,8 +3292,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.10-bec4245e96c92674.zip",
-      "sha256": "bec4245e96c926741da87d8b46fe26b5130eac282f3a92bda49bf2df537bfd1b",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1.11-0199b8568586e1e3.zip",
+      "sha256": "0199b8568586e1e302c868568de54dd34b814e37b7e666a9c311d0ed074e3faa",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"

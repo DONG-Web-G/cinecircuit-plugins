@@ -1,7 +1,7 @@
 {
   "id": "subscribeassistantenhanced",
   "name": "订阅助手（增强版）",
-  "version": "0.8.1.10",
+  "version": "0.8.1.11",
   "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
   "icon": "mdi-format-list-checks",
   "api_version": 2,
