@@ -29,7 +29,7 @@ from apscheduler.triggers.cron import CronTrigger
 from app.api.endpoints.plugin import register_plugin_api
 from app.scheduler import Scheduler
 from app.schemas.types import EventType
-from app.sdk.events import Event, eventmanager
+from ..compat.core_shim import Event, eventmanager
 from app.schemas import Response
 from app.sdk.logging import logger
 

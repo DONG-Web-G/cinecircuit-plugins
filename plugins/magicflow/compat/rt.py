@@ -18,7 +18,7 @@ import types
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-SHIM_VERSION = "6"
+SHIM_VERSION = "7"
 
 # MagicFlow 的 MP 插件名（MP 里插件 ID 取类名）
 MP_PLUGIN_NAME = "MagicFlow"

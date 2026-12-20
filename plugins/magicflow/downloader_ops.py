@@ -648,7 +648,7 @@ def _ensure_sdk():
     if DownloaderHelper is None:
         try:
             from app.sdk.logging import logger as _logger
-            from app.sdk.services import DownloaderHelper as _dh
+            from .compat.downloader_shim import DownloaderHelper as _dh
             logger = _logger
             DownloaderHelper = _dh
         except ImportError:

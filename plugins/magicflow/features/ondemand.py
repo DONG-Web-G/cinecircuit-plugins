@@ -733,7 +733,7 @@ class OnDemandMixin:
     def _od_search_medias(name: str) -> List[Any]:
         """按片名搜媒体（**不是**识别）：给降级识别兜底。任何异常 → 空列表。"""
         try:
-            from app.sdk.media import MetaInfo  # noqa: WPS433
+            from ..compat.core_shim import MetaInfo  # noqa: WPS433
             from app.chain.media import MediaChain  # noqa: WPS433
             res = MediaChain().search_medias(MetaInfo(str(name)))
             return list(res or [])

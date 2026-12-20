@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 
 
 from app.schemas import Response
-from app.sdk.events import Event
+from ..compat.core_shim import Event
 
 from .. import envops
 from ..downloader_ops import (

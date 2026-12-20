@@ -138,11 +138,11 @@ def _ensure_sdk():
             pass
         try:
             # fork v3：TorrentsChain 在 app.chain.torrents（包根 app.chain 仅剩兼容层）
-            from app.chain.torrents import TorrentsChain as _tc
+            from .compat.chains_shim import TorrentsChain as _tc
             TorrentsChain = _tc
         except ImportError:
             try:
-                from app.chain import TorrentsChain as _tc
+                from .compat.chains_shim import TorrentsChain as _tc
                 TorrentsChain = _tc
             except ImportError:
                 TorrentsChain = None

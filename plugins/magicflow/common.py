@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 from app.schemas.types import EventType
-from app.sdk.events import eventmanager
+from .compat.core_shim import eventmanager
 
 from .fingerprint import (
     fingerprint,
@@ -908,7 +908,7 @@ class MagicFlowTaskConfig:
 
 # ★ 整理完成事件订阅（「库记」的权威来源）：直接抄本机在用的写法（episodegroupmeta/personmeta）
 try:
-    from app.sdk.events import eventmanager as _mf_eventmanager
+    from .compat.core_shim import eventmanager as _mf_eventmanager
     from app.schemas.types import EventType as _MFEventType
     _MF_EVENTS_READY = True
 except Exception:  # noqa: BLE001

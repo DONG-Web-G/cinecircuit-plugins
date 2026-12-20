@@ -127,9 +127,15 @@ class OpenListClient:
     @property
     def session(self):
         if self._session is None:
-            import requests  # 惰性：仅在真正用时导入
+            # CineCircuit 镜像未安装 requests：优先用兼容层基于 httpx 的同形实现
+            try:
+                from .compat.req_shim import Session
+            except Exception:  # noqa: BLE001
+                import requests  # 惰性：仅在真正用时导入
 
-            s = requests.Session()
+                Session = requests.Session
+
+            s = Session()
             s.headers.update({"Authorization": self.token})
             self._session = s
         return self._session

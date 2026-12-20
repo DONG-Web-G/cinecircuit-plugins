@@ -116,17 +116,36 @@ class _SubscriptionActor:
             setattr(self, key, value)
 
 
+def _own_fake_modules() -> Dict[str, types.ModuleType]:
+    """本插件上次注册的伪模块（name -> 模块对象）。"""
+    import app as app_pkg
+
+    previous = getattr(app_pkg, "_sae_fake_modules", None)
+    return dict(previous) if isinstance(previous, dict) else {}
+
+
+def _drop_own_fake_modules() -> None:
+    """只移除仍然是「本插件注册的那个对象」的伪模块。
+
+    所有插件共用同一个扩展进程，其它插件（如魔流）也会注册同名 ``app.*`` 伪模块。
+    如果某名字此刻已被别的插件替换，就不能 pop，否则会把对方的模块整体删掉，
+    导致对方随后 ``from app.xxx import ...`` 报 ``No module named``。
+    """
+    for name, module in _own_fake_modules().items():
+        if sys.modules.get(name) is module:
+            sys.modules.pop(name, None)
+
+
 def install() -> None:
     """注册 MoviePilot app.* 兼容模块到 sys.modules（每次插件加载重新绑定当前 compat 实现）。"""
     import app as app_pkg
 
-    previous: List[str] = list(getattr(app_pkg, "_sae_fake_modules", []) or [])
-    for name in previous:
-        sys.modules.pop(name, None)
+    previous = _own_fake_modules()
+    _drop_own_fake_modules()
     for attr in ("plugins", "sdk", "schemas", "chain", "application"):
         value = getattr(app_pkg, attr, None)
-        if isinstance(value, types.ModuleType) and getattr(value, "__name__", "").startswith("app." + attr):
-            # 仅清理兼容层创建的伪模块，不触碰真实 app.db 等宿主包
+        # 仅清理本兼容层上次注册的伪模块属性，不触碰真实宿主包或其它插件的伪模块
+        if isinstance(value, types.ModuleType) and previous.get("app." + attr) is value:
             try:
                 delattr(app_pkg, attr)
             except Exception:
@@ -134,16 +153,16 @@ def install() -> None:
     try:
         import app.db as app_db
 
-        if hasattr(app_db, "oper"):
+        if getattr(app_db, "oper", None) is previous.get("app.db.oper"):
             delattr(app_db, "oper")
     except Exception:
         pass
 
-    installed: List[str] = []
+    installed: Dict[str, types.ModuleType] = {}
 
     def register(name: str, mod: types.ModuleType, parent: types.ModuleType | None = None, attr: str = "") -> None:
         sys.modules[name] = mod
-        installed.append(name)
+        installed[name] = mod
         if parent is not None:
             setattr(parent, attr or name.rsplit(".", 1)[-1], mod)
 
@@ -295,9 +314,8 @@ def install() -> None:
 
 
 def uninstall() -> None:
+    """卸载/停用时移除本插件注册的伪模块；已被其它插件替换的同名模块保持不动。"""
     import app as app_pkg
 
-    previous: List[str] = list(getattr(app_pkg, "_sae_fake_modules", []) or [])
-    for name in previous:
-        sys.modules.pop(name, None)
-    setattr(app_pkg, "_sae_fake_modules", [])
+    _drop_own_fake_modules()
+    setattr(app_pkg, "_sae_fake_modules", {})

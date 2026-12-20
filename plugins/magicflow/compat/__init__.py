@@ -14,9 +14,13 @@ from . import rt
 from .rt import SHIM_VERSION, LOGGER, host_state, state_box
 
 _INSTALLED_MARK = "_magicflow_compat_installed"
+# 本次 install() 经 _mk 注册/补属性的模块名（插件包每次运行都会重新导入本模块，所以从空表开始）
+_REGISTERED: list[str] = []
 
 
 def _mk(name: str, attrs: Optional[Dict[str, Any]] = None, pkg: bool = False) -> types.ModuleType:
+    if name not in _REGISTERED:
+        _REGISTERED.append(name)
     mod = sys.modules.get(name)
     if mod is None:
         mod = types.ModuleType(name)
@@ -55,10 +59,29 @@ def _ensure_parent(name: str) -> types.ModuleType:
     return _mk(parent, pkg=True)
 
 
+def _compat_intact(box: types.ModuleType) -> bool:
+    """已注册的伪模块是否仍是本插件安装时的对象。
+
+    所有插件共用同一个扩展进程：其它插件（如订阅助手增强版）同样会向 ``sys.modules``
+    写入同名的 ``app.*`` 伪模块，并在自己被停用/卸载时把这些名字整体 ``pop`` 掉。
+    一旦发现被替换或移除，install() 必须重新注册，否则后续 ``from app.xxx import ...``
+    会直接报 ``No module named 'app.schemas'`` 之类的错误。
+    """
+    registered = getattr(box, "compat_modules", None)
+    if not isinstance(registered, dict) or not registered:
+        return False
+    return all(sys.modules.get(name) is module for name, module in registered.items())
+
+
 def install() -> None:
     box = state_box()
-    if getattr(box, _INSTALLED_MARK, False) and getattr(box, "shim_version", None) == SHIM_VERSION:
+    if (
+        getattr(box, _INSTALLED_MARK, False)
+        and getattr(box, "shim_version", None) == SHIM_VERSION
+        and _compat_intact(box)
+    ):
         return
+    _REGISTERED.clear()
 
     # 确保 CC 的 app 包已导入（我们要往里面挂子模块）
     try:
@@ -205,6 +228,12 @@ def install() -> None:
 
     setattr(box, _INSTALLED_MARK, True)
     setattr(box, "shim_version", SHIM_VERSION)
+    # 记录本次注册的模块对象，供下次 install() 判断是否被其它插件替换或移除
+    setattr(
+        box,
+        "compat_modules",
+        {name: sys.modules[name] for name in _REGISTERED if sys.modules.get(name) is not None},
+    )
     try:
         LOGGER.debug("MagicFlow 兼容层已安装")
     except Exception:

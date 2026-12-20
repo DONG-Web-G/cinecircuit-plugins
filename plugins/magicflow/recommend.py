@@ -30,7 +30,7 @@ def recognize(name: str, source: str = "") -> Optional[Any]:
     if not name:
         return None
     try:
-        from app.sdk.media import MetaInfo  # type: ignore  # noqa: WPS433
+        from .compat.core_shim import MetaInfo  # type: ignore  # noqa: WPS433
         from app.chain.media import MediaChain  # type: ignore  # noqa: WPS433
 
         if source:
@@ -74,7 +74,7 @@ def episode_info(name: str) -> Dict[str, Any]:
     if not name:
         return out
     try:
-        from app.sdk.media import MetaInfo  # type: ignore  # noqa: WPS433
+        from .compat.core_shim import MetaInfo  # type: ignore  # noqa: WPS433
         m = MetaInfo(str(name))
     except Exception:  # noqa: BLE001
         return out
@@ -250,7 +250,7 @@ class RecommendEngine:
             return self._subs["keys"]
         keys: Set[str] = set()
         try:
-            from app.db.oper.subscribe import SubscribeOper  # type: ignore  # noqa: WPS433
+            from .compat.sites_shim import SubscribeOper  # type: ignore  # noqa: WPS433
             for s in (SubscribeOper().list() or []):
                 keys |= self._keys_of(s)
         except Exception as err:  # noqa: BLE001

@@ -268,7 +268,7 @@ class RecommendMixin:
         if season <= 0:
             return 0, "无季号"
         try:
-            from app.chain.subscribe import SubscribeChain  # noqa: WPS433
+            from ..compat.chains_shim import SubscribeChain  # noqa: WPS433
             from app.schemas.types import MediaType  # noqa: WPS433
 
             sid, msg = SubscribeChain().add(
@@ -1071,8 +1071,8 @@ class RecommendMixin:
     ) -> Tuple[bool, str]:
         """★ 15.8.25：退订「作品+季」（优先按 sub_id，否则按 标题+季 反查）。"""
         try:
-            from app.chain.subscribe import SubscribeChain  # noqa: WPS433
-            from app.db.oper.subscribe import SubscribeOper  # noqa: WPS433
+            from ..compat.chains_shim import SubscribeChain  # noqa: WPS433
+            from ..compat.sites_shim import SubscribeOper  # noqa: WPS433
 
             if not sid and title:
                 try:

@@ -180,7 +180,7 @@ class TagsMixin:
         if not hist:
             hist = set()
             try:
-                from app.db.oper.downloadhistory import DownloadHistoryOper  # noqa: WPS433
+                from ..compat.sites_shim import DownloadHistoryOper  # noqa: WPS433
                 recs = DownloadHistoryOper().get_by_hashes(uniq) or {}
                 for h in recs:
                     if h:
@@ -1549,7 +1549,7 @@ class TagsMixin:
         #   Master 2026-09-29 23:55：「订阅他自己下的电影…这种我们得直接放进资源」。
         _mp_hist: Set[str] = set()
         try:
-            from app.db.oper.downloadhistory import DownloadHistoryOper  # noqa: WPS433
+            from ..compat.sites_shim import DownloadHistoryOper  # noqa: WPS433
             _recs = DownloadHistoryOper().get_by_hashes(list(snap.keys())) or {}
             _mp_hist = {str(k).lower() for k in (_recs or {}) if k}
         except Exception as err:  # noqa: BLE001

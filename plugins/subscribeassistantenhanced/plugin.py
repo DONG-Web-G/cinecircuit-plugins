@@ -680,6 +680,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
     def _run_guard_precheck(self, rt: Any, instance: Any) -> None:
         """对 CC 判定即将完成的电视剧订阅执行完成守卫预判；否决时进入待定（暂停）。"""
+        from .compat.core import EventType
         from .compat.oper import SubscribeOper
 
         guard = getattr(instance, "_modules", {}).get("guard")
@@ -777,7 +778,8 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         if not flags or rt.context is None:
             return
         try:
-            from app.modules.plugins.sdk import PluginConfigurationGateway
+            # 宿主 1.6.x 中该网关位于 gateway_configuration（不是 sdk）；consume_switch 会把开关复位并持久化
+            from app.modules.plugins.gateway_configuration import PluginConfigurationGateway
             from app.modules.plugins.service import PluginService
 
             gateway = PluginConfigurationGateway(PluginService(), rt.plugin_id)

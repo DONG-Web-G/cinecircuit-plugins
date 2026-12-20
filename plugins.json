@@ -89,8 +89,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.6-4937590755cbe167.zip",
-      "sha256": "4937590755cbe167a487dae01d7f57bb3ab962aa3c8aab100f8b96e5ed6bdcef",
+      "package_url": "packages/qb-upload-cleanup-1.0.6-dc69e6f9a8a58bca.zip",
+      "sha256": "dc69e6f9a8a58bca47ae479d98b7ff8ff9bace6ffeba5ba8b4edd1c084a58e51",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
@@ -190,8 +190,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.11-12efe8b9360ad100.zip",
-      "sha256": "12efe8b9360ad100aa43ad4b9e0439e075145fbcb37d8a9c5f4306131429a90c",
+      "package_url": "packages/savept-1.0.11-ddf92af67e1ba5ec.zip",
+      "sha256": "ddf92af67e1ba5ec8a385c0c11a5250150993b25c966dc96a551bb256252b7db",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -496,8 +496,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.9-dca8aff3e2635816.zip",
-      "sha256": "dca8aff3e2635816e31335b118b4a2227caea7762fd6cb3e56c732f75af081cc",
+      "package_url": "packages/fengchaosignin-1.0.9-893011bcdd5ccd38.zip",
+      "sha256": "893011bcdd5ccd386a2ea5b606bca6b393adf1b266db218e0ec2e1611c8ef36f",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -573,8 +573,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.18-dca765441efccfb5.zip",
-      "sha256": "dca765441efccfb5e433bf339a2ac11144e6ae865cc2309c5f469a7d69c92242",
+      "package_url": "packages/ptdepilermp-1.0.18-769de61b41d06eaf.zip",
+      "sha256": "769de61b41d06eaff2af2d47360cf001c61034827789f0d60258e68b32509529",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -716,8 +716,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.14-a4a949dd13bf8afd.zip",
-      "sha256": "a4a949dd13bf8afdda88847e8c10b71a1fd55a05818ab413e434918342d40b30",
+      "package_url": "packages/seedcleaner-1.0.14-589659c035a83cb3.zip",
+      "sha256": "589659c035a83cb30c3411447b674d5ed25147400571ae889f73f0c55bfc7e9d",
       "documentation": {
         "readme": "plugins/seedcleaner/README.md",
         "changelog": "plugins/seedcleaner/CHANGELOG.md"
@@ -854,8 +854,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.8-8b43a28af6e7f94e.zip",
-      "sha256": "8b43a28af6e7f94ef8e1b4c6f41e17c481a8062fe73eebd2ad25d92c27e1472e",
+      "package_url": "packages/subscribereminder-1.0.8-d5712b8769e202f4.zip",
+      "sha256": "d5712b8769e202f44c967b894ba0c8ca05f1c554709ef9893c159dc8a31ffbb2",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
@@ -969,8 +969,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.19-a89ba1f2d0cd9d82.zip",
-      "sha256": "a89ba1f2d0cd9d8217fd0f6ef64c314458707dff3ae74a14c6dcf24f0bbe1eea",
+      "package_url": "packages/sitedailystatistic-1.0.19-ef5512e1ab9ff1b2.zip",
+      "sha256": "ef5512e1ab9ff1b2ca7bb2d383cbca2610ea9389aaf4ece256a2ddd9aa6d4c41",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -1137,8 +1137,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.0.7-6b12e6d5005a8070.zip",
-      "sha256": "6b12e6d5005a807042bd619c86f8e611fc3d008c78f71eaa69d66d57ca10a8bf",
+      "package_url": "packages/downloadsitetag-1.0.7-d4c5347b96a201e5.zip",
+      "sha256": "d4c5347b96a201e58a280e2f854b9fd3c33c4a9a70cccb7e875212ff62797396",
       "documentation": {
         "readme": "plugins/downloadsitetag/README.md",
         "changelog": "plugins/downloadsitetag/CHANGELOG.md"
@@ -1427,8 +1427,8 @@
           "icon": "mdi-message-badge-outline"
         }
       },
-      "package_url": "packages/meow-notify-2.1.3-68dabd3371df08f5.zip",
-      "sha256": "68dabd3371df08f58e2ab5b840aa892d08c48f708a7747b8b47ac70998a6d387",
+      "package_url": "packages/meow-notify-2.1.3-df4d936e7c3e410d.zip",
+      "sha256": "df4d936e7c3e410d49dd2f4dc04a261f6f7d7bac75db18839d3e2f8086a48b16",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"
@@ -1551,8 +1551,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/media-library-scraper-1.2.4-bd3782f3e0ff8adc.zip",
-      "sha256": "bd3782f3e0ff8adce0c4324800956bbc1c3be6b3b0074491c4c7e19fcdc73a4d",
+      "package_url": "packages/media-library-scraper-1.2.4-06031a8e930a3afb.zip",
+      "sha256": "06031a8e930a3afbeac38be38cc443baa0e1fd3ed3ef0668918c7eb2eecb600b",
       "documentation": {
         "readme": "plugins/media-library-scraper/README.md",
         "changelog": "plugins/media-library-scraper/CHANGELOG.md"
@@ -1623,8 +1623,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/media-server-refresh-1.1.4-a7540b73fae46562.zip",
-      "sha256": "a7540b73fae46562055388d5566bab65a33f11c44d0c482a93d98e4cccdd0f57",
+      "package_url": "packages/media-server-refresh-1.1.4-44c4c32f8d13ad4f.zip",
+      "sha256": "44c4c32f8d13ad4fa5ca62e5a512eab3ea54a60207985514c296e3a7d31a38ad",
       "documentation": {
         "readme": "plugins/media-server-refresh/README.md",
         "changelog": "plugins/media-server-refresh/CHANGELOG.md"
@@ -1744,8 +1744,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/person-meta-1.1.6-25d2defaf432a89e.zip",
-      "sha256": "25d2defaf432a89e3af6c98607fc4df01da2c0f3f9fd1515d6b7eded6de815fe",
+      "package_url": "packages/person-meta-1.1.6-833113a0e5769217.zip",
+      "sha256": "833113a0e576921702e8f1d4656128ae8e3a4c0f5d8985f6aa2d740aa95dc4e3",
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"
@@ -1926,8 +1926,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/emby-meta-refresh-1.2.5-acf20fa25085e21d.zip",
-      "sha256": "acf20fa25085e21dca7e5a144de72e19356ee086d137bd93d28ea2469581d8c2",
+      "package_url": "packages/emby-meta-refresh-1.2.5-de5f5201b81672d8.zip",
+      "sha256": "de5f5201b81672d8cf0380d26315cd00481aabe7353d1c51bd06b346479d3706",
       "documentation": {
         "readme": "plugins/emby-meta-refresh/README.md",
         "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
@@ -2024,8 +2024,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.6-46ed405b0ebc03e4.zip",
-      "sha256": "46ed405b0ebc03e410808a188aa45666244f60d81d1ada72d43554dac9ee4e4a",
+      "package_url": "packages/nexusinvitee-1.0.6-45d6fa25a273cb05.zip",
+      "sha256": "45d6fa25a273cb0562fc2a29be1368e7aa71b46c0c4419e3cd341557c5263db9",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"
@@ -2113,8 +2113,8 @@
           }
         ]
       },
-      "package_url": "packages/bilibili-explore-1.0.1-b6dd4b71922beb67.zip",
-      "sha256": "b6dd4b71922beb6711f8f30a1d74e3e159f1a36c1db900872347a452bcbe45b1",
+      "package_url": "packages/bilibili-explore-1.0.1-d9fb2141efc679c5.zip",
+      "sha256": "d9fb2141efc679c5b1afb783cb4380cd0afd6b2ae0afff876b3fbd65fa90e3f0",
       "documentation": {
         "readme": "plugins/bilibili-explore/README.md",
         "changelog": "plugins/bilibili-explore/CHANGELOG.md"
@@ -2124,7 +2124,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.1.10",
+        "version": "1.1.11",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2281,8 +2281,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.1.10-05ff5b2a37469410.zip",
-      "sha256": "05ff5b2a37469410942911a43b6ca208f3b7d1a74c45c1b7e1dc54085f7b409c",
+      "package_url": "packages/magicflow-1.1.11-6f32efd7346a7e57.zip",
+      "sha256": "6f32efd7346a7e57edc7d9c406fcbdf8b00504079e6e05e3a9462ba564c95670",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"
@@ -2292,7 +2292,7 @@
       "manifest": {
         "id": "subscribeassistantenhanced",
         "name": "订阅助手（增强版）",
-        "version": "0.8.1.8",
+        "version": "0.8.1.9",
         "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
         "icon": "mdi-format-list-checks",
         "api_version": 2,
@@ -3292,8 +3292,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.8-59cdeb7773c37844.zip",
-      "sha256": "59cdeb7773c3784465972d9b394b35d508a109adf2a0704196533037ae9850c2",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1.9-7b20e5b8d325f0bd.zip",
+      "sha256": "7b20e5b8d325f0bd2761ec133800e818c0d97a426b433b19c2646944d29d1360",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"

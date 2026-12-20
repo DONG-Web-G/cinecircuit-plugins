@@ -1957,6 +1957,8 @@ class SilentMixin:
             pass
         # ---- 1) 候选（静默-新）按「资源」归组（没有文件组 → 单种成组）
         buckets: Dict[str, List[Tuple[str, Dict[str, Any], Any]]] = {}
+        # 点播待定被直接归位为「资源」的种数（rep 在本循环之后才创建，先单独计数，避免未赋值引用）
+        ondemand_unmarked = 0
         for h, rec in list((tag_state.items() or {}).items()):
             if str(rec.get("state") or "") != STATE_SILENT or str(rec.get("sub") or "") != SUB_NEW:
                 continue
@@ -1979,7 +1981,7 @@ class SilentMixin:
                     if files is not None and gid:
                         files.set_identity(gid, SUB_RESOURCE, by="ondemand")
                     self._ondemand_unmark(hh)
-                    rep["ondemand"] = int(rep.get("ondemand") or 0) + 1
+                    ondemand_unmarked += 1
                     continue
             except Exception:  # noqa: BLE001
                 pass
@@ -2005,7 +2007,7 @@ class SilentMixin:
             "torrents": sum(len(v) for v in buckets.values()),
             "scanned": 0, "waiting_hr": 0, "promoted": 0, "plain": 0,
             "recognized": 0, "limited": False, "evaluated": 0, "kept": 0,
-            "asset": 0, "items": [],
+            "asset": 0, "items": [], "ondemand": ondemand_unmarked,
         }
         _deadline = time.time() + float(budget or 0)
         _used = 0

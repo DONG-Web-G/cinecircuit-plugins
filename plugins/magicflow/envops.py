@@ -232,7 +232,7 @@ def list_downloaders(host: Any) -> List[Dict[str, Any]]:
     """
     out: List[Dict[str, Any]] = []
     try:
-        from app.sdk.services import DownloaderHelper
+        from .compat.downloader_shim import DownloaderHelper
         configs = DownloaderHelper().get_configs() or {}
         for name in configs.keys():
             out.append({"title": str(name), "value": str(name), "real": True})

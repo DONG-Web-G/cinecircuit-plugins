@@ -673,7 +673,7 @@ class MusicGrabMixin:
     def _music_transferred(h: str) -> bool:
         """该 hash 是否已有**成功**整理记录（MP transferhistory status=1）。"""
         try:
-            from app.db.oper.transferhistory import TransferHistoryOper  # noqa: WPS433
+            from ..compat.sites_shim import TransferHistoryOper  # noqa: WPS433
             rows = TransferHistoryOper().list_by_hash(str(h or "").lower()) or []
         except Exception:  # noqa: BLE001
             return False
@@ -682,7 +682,7 @@ class MusicGrabMixin:
     def _music_transfer_dest(self, h: str) -> str:
         """该 hash 最近一条成功整理的``目标目录``（事件没收到时用历史行补库记）。"""
         try:
-            from app.db.oper.transferhistory import TransferHistoryOper  # noqa: WPS433
+            from ..compat.sites_shim import TransferHistoryOper  # noqa: WPS433
             rows = TransferHistoryOper().list_by_hash(str(h or "").lower()) or []
         except Exception:  # noqa: BLE001
             return ""
@@ -1682,7 +1682,7 @@ class MusicGrabMixin:
                 return out
             ok = False
             try:
-                from app.sdk.services import MediaServerHelper as _MSH  # noqa: WPS433
+                from ..compat.chains_shim import MediaServerHelper as _MSH  # noqa: WPS433
             except Exception:  # noqa: BLE001
                 try:
                     from app.application.mediaserver import MediaServerHelper as _MSH  # noqa: WPS433, WPS440

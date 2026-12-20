@@ -98,6 +98,11 @@
     - 现状：事件只有 `destination`/`item_name`/`items[]`，插件需模糊匹配 `organizer_history` 最近 200 条，可能误命中其他整理记录。
     - 建议：事件 payload 增加 `info_hash`、`subscription_id`、`source_key`、`source_id`、`season`、`episode`、`organizer_history_id`；提供只读 `organizer.history.list/by_hash` SDK。
 
+14. **共享扩展进程的插件模块隔离 / 卸载清理契约缺失**（Issue #21）
+    - 现状：CineCircuit 把所有插件放在同一个扩展 worker 进程运行，但 `sys.modules` 是全局共享的。多个插件各自注册同名 `app.*` 兼容伪模块时，后安装者覆盖先安装者；任一插件停用/卸载时按模块名批量 `pop`，会删除另一个插件仍在使用的模块，导致后续运行报 `No module named 'app.schemas'` 等错误。
+    - 影响：多个含 MoviePilot 兼容层的插件（魔流、订阅助手增强版等）无法可靠共存；停用一个插件会破坏已启用插件；插件只能各自维护对象身份自愈，无法根治。
+    - 建议：主程序为每个插件提供独立模块命名空间/子解释器或导入隔离上下文；至少提供生命周期钩子与 cleanup 契约，并明确禁止跨插件全局 `sys.modules` 清理。文档需说明扩展进程是共享的，以及插件可安全使用哪些模块名。
+
 ## 三、已知适配风险与规避
 
 - **订阅状态竞态**：CC 订阅状态 `state` 仅支持 `S/C` 与 `enabled=false` 并存；插件将待定 P 映射为停用 + 生命周期版本校验（`_pending_cc_lifecycle`），若 CC 在此期间修改 `lifecycle_version`，待定会自然过期并按普通停用处理。
