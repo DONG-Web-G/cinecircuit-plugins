@@ -1436,188 +1436,6 @@
     },
     {
       "manifest": {
-        "id": "emby-meta-refresh",
-        "name": "Emby元数据刷新",
-        "version": "1.2.5",
-        "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
-        "icon": "mdi-movie-open-cog-outline",
-        "api_version": 1,
-        "entrypoint": "plugin:EmbyMetaRefreshPlugin",
-        "permissions": [
-          "organizer:history",
-          "media:discover",
-          "media_server:read"
-        ],
-        "capabilities": [
-          "scheduled_task"
-        ],
-        "events": [],
-        "schedule_seconds": 86400,
-        "config_schema": {
-          "layout": {
-            "columns": 3,
-            "row_gap": 14,
-            "column_gap": 16
-          },
-          "editor_width": 900,
-          "fields": [
-            {
-              "key": "enabled",
-              "input_type": "switch",
-              "label": "启用插件",
-              "default": false,
-              "icon": "mdi-toggle-switch-outline"
-            },
-            {
-              "key": "run_once",
-              "input_type": "switch",
-              "label": "立即运行一次",
-              "default": false,
-              "icon": "mdi-play-circle-outline"
-            },
-            {
-              "key": "actor_chi",
-              "input_type": "switch",
-              "label": "刮削演员中文",
-              "default": false,
-              "icon": "mdi-account-voice"
-            },
-            {
-              "key": "cron",
-              "input_type": "cron",
-              "label": "执行周期",
-              "default": "5 1 * * *",
-              "placeholder": "5位cron表达式，留空自动",
-              "icon": "mdi-calendar-clock"
-            },
-            {
-              "key": "refresh_type",
-              "input_type": "select",
-              "label": "刷新方式",
-              "default": "历史记录",
-              "options": [
-                {
-                  "value": "历史记录",
-                  "label": "历史记录"
-                },
-                {
-                  "value": "最新入库",
-                  "label": "最新入库"
-                }
-              ],
-              "icon": "mdi-filter-outline"
-            },
-            {
-              "key": "num",
-              "input_type": "number",
-              "label": "最新入库天数/历史记录天数",
-              "default": 5,
-              "validation": {
-                "minimum": 1
-              },
-              "icon": "mdi-calendar-range"
-            },
-            {
-              "key": "ReplaceAllImages",
-              "input_type": "select",
-              "label": "覆盖图片",
-              "default": "true",
-              "options": [
-                {
-                  "value": "true",
-                  "label": "true"
-                },
-                {
-                  "value": "false",
-                  "label": "false"
-                },
-                {
-                  "value": "auto",
-                  "label": "auto"
-                }
-              ]
-            },
-            {
-              "key": "ReplaceAllMetadata",
-              "input_type": "select",
-              "label": "覆盖元数据",
-              "default": "true",
-              "options": [
-                {
-                  "value": "true",
-                  "label": "true"
-                },
-                {
-                  "value": "false",
-                  "label": "false"
-                },
-                {
-                  "value": "auto",
-                  "label": "auto"
-                }
-              ]
-            },
-            {
-              "key": "actor_path",
-              "input_type": "text",
-              "label": "演员刮削生效路径关键词",
-              "default": "",
-              "placeholder": "留空则全部处理，否则只处理相应路径关键词的媒体(多个英文逗号分割)",
-              "icon": "mdi-folder-search-outline"
-            },
-            {
-              "key": "interval",
-              "input_type": "number",
-              "label": "刷新间隔(秒)",
-              "default": 5,
-              "placeholder": "留空默认0秒",
-              "validation": {
-                "minimum": 0
-              },
-              "icon": "mdi-timer-outline"
-            },
-            {
-              "key": "mediaservers",
-              "input_type": "resource_multi_select",
-              "resource_kind": "media_server",
-              "required_capabilities": [
-                "refresh"
-              ],
-              "label": "媒体服务器",
-              "default": [],
-              "span": true
-            },
-            {
-              "key": "emby_host",
-              "input_type": "text",
-              "label": "Emby 地址",
-              "default": "http://127.0.0.1:8096",
-              "description": "手动指定 Emby API Key 时使用的地址，留空默认 http://127.0.0.1:8096；未手动填写 API Key 时自动读取 CineCircuit 已选中的 Emby 媒体服务器。",
-              "icon": "mdi-server"
-            },
-            {
-              "key": "api_key",
-              "input_type": "password",
-              "label": "Emby API Key",
-              "default": "",
-              "secret": true,
-              "description": "手动指定 Emby API Key；留空时自动复用 CineCircuit 已选中的 Emby 媒体服务器的 API Key。",
-              "icon": "mdi-key-outline"
-            }
-          ]
-        },
-        "frontend_module": "",
-        "navigation": {}
-      },
-      "package_url": "packages/emby-meta-refresh-1.2.5-acf20fa25085e21d.zip",
-      "sha256": "acf20fa25085e21dca7e5a144de72e19356ee086d137bd93d28ea2469581d8c2",
-      "documentation": {
-        "readme": "plugins/emby-meta-refresh/README.md",
-        "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
-      }
-    },
-    {
-      "manifest": {
         "id": "media-library-scraper",
         "name": "媒体库刮削",
         "version": "1.2.4",
@@ -1931,6 +1749,188 @@
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"
+      }
+    },
+    {
+      "manifest": {
+        "id": "emby-meta-refresh",
+        "name": "Emby元数据刷新",
+        "version": "1.2.5",
+        "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
+        "icon": "mdi-movie-open-cog-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:EmbyMetaRefreshPlugin",
+        "permissions": [
+          "organizer:history",
+          "media:discover",
+          "media_server:read"
+        ],
+        "capabilities": [
+          "scheduled_task"
+        ],
+        "events": [],
+        "schedule_seconds": 86400,
+        "config_schema": {
+          "layout": {
+            "columns": 3,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "editor_width": 900,
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false,
+              "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "立即运行一次",
+              "default": false,
+              "icon": "mdi-play-circle-outline"
+            },
+            {
+              "key": "actor_chi",
+              "input_type": "switch",
+              "label": "刮削演员中文",
+              "default": false,
+              "icon": "mdi-account-voice"
+            },
+            {
+              "key": "cron",
+              "input_type": "cron",
+              "label": "执行周期",
+              "default": "5 1 * * *",
+              "placeholder": "5位cron表达式，留空自动",
+              "icon": "mdi-calendar-clock"
+            },
+            {
+              "key": "refresh_type",
+              "input_type": "select",
+              "label": "刷新方式",
+              "default": "历史记录",
+              "options": [
+                {
+                  "value": "历史记录",
+                  "label": "历史记录"
+                },
+                {
+                  "value": "最新入库",
+                  "label": "最新入库"
+                }
+              ],
+              "icon": "mdi-filter-outline"
+            },
+            {
+              "key": "num",
+              "input_type": "number",
+              "label": "最新入库天数/历史记录天数",
+              "default": 5,
+              "validation": {
+                "minimum": 1
+              },
+              "icon": "mdi-calendar-range"
+            },
+            {
+              "key": "ReplaceAllImages",
+              "input_type": "select",
+              "label": "覆盖图片",
+              "default": "true",
+              "options": [
+                {
+                  "value": "true",
+                  "label": "true"
+                },
+                {
+                  "value": "false",
+                  "label": "false"
+                },
+                {
+                  "value": "auto",
+                  "label": "auto"
+                }
+              ]
+            },
+            {
+              "key": "ReplaceAllMetadata",
+              "input_type": "select",
+              "label": "覆盖元数据",
+              "default": "true",
+              "options": [
+                {
+                  "value": "true",
+                  "label": "true"
+                },
+                {
+                  "value": "false",
+                  "label": "false"
+                },
+                {
+                  "value": "auto",
+                  "label": "auto"
+                }
+              ]
+            },
+            {
+              "key": "actor_path",
+              "input_type": "text",
+              "label": "演员刮削生效路径关键词",
+              "default": "",
+              "placeholder": "留空则全部处理，否则只处理相应路径关键词的媒体(多个英文逗号分割)",
+              "icon": "mdi-folder-search-outline"
+            },
+            {
+              "key": "interval",
+              "input_type": "number",
+              "label": "刷新间隔(秒)",
+              "default": 5,
+              "placeholder": "留空默认0秒",
+              "validation": {
+                "minimum": 0
+              },
+              "icon": "mdi-timer-outline"
+            },
+            {
+              "key": "mediaservers",
+              "input_type": "resource_multi_select",
+              "resource_kind": "media_server",
+              "required_capabilities": [
+                "refresh"
+              ],
+              "label": "媒体服务器",
+              "default": [],
+              "span": true
+            },
+            {
+              "key": "emby_host",
+              "input_type": "text",
+              "label": "Emby 地址",
+              "default": "http://127.0.0.1:8096",
+              "description": "手动指定 Emby API Key 时使用的地址，留空默认 http://127.0.0.1:8096；未手动填写 API Key 时自动读取 CineCircuit 已选中的 Emby 媒体服务器。",
+              "icon": "mdi-server"
+            },
+            {
+              "key": "api_key",
+              "input_type": "password",
+              "label": "Emby API Key",
+              "default": "",
+              "secret": true,
+              "description": "手动指定 Emby API Key；留空时自动复用 CineCircuit 已选中的 Emby 媒体服务器的 API Key。",
+              "icon": "mdi-key-outline"
+            }
+          ]
+        },
+        "frontend_module": "",
+        "navigation": {}
+      },
+      "package_url": "packages/emby-meta-refresh-1.2.5-acf20fa25085e21d.zip",
+      "sha256": "acf20fa25085e21dca7e5a144de72e19356ee086d137bd93d28ea2469581d8c2",
+      "documentation": {
+        "readme": "plugins/emby-meta-refresh/README.md",
+        "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
       }
     },
     {
@@ -2286,6 +2286,1016 @@
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"
+      }
+    },
+    {
+      "manifest": {
+        "id": "subscribeassistantenhanced",
+        "name": "订阅助手（增强版）",
+        "version": "0.8.1",
+        "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
+        "icon": "mdi-format-list-checks",
+        "api_version": 2,
+        "entrypoint": "plugin:SubscribeAssistantEnhancedPlugin",
+        "permissions": [
+          "subscription:read",
+          "subscription:create",
+          "downloader:read",
+          "downloader:add",
+          "downloader:pause",
+          "downloader:resume",
+          "downloader:delete_task",
+          "downloader:delete_files",
+          "media:discover",
+          "media_server:read",
+          "media_server:write_metadata",
+          "media_server:refresh",
+          "organizer:read",
+          "organizer:history",
+          "organizer:delete",
+          "notification:send",
+          "notification:send_typed",
+          "site:read",
+          "storage:read"
+        ],
+        "capabilities": [
+          "scheduled_task"
+        ],
+        "events": [
+          "subscription.created",
+          "organizer.completed",
+          "sync.completed",
+          "metadata.scrape.completed",
+          "download.paused",
+          "download.resumed",
+          "download.deleted",
+          "storage.acquired",
+          "cast-profile.media-refresh"
+        ],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "editor_width": 980,
+          "layout": {
+            "columns": 3,
+            "row_gap": 14,
+            "column_gap": 16
+          },
+          "sections": [
+            {
+              "key": "global",
+              "title": "全局运行",
+              "icon": "mdi-tune-variant"
+            },
+            {
+              "key": "cleanup",
+              "title": "订阅清理",
+              "icon": "mdi-delete-sweep-outline"
+            },
+            {
+              "key": "pending",
+              "title": "订阅待定",
+              "icon": "mdi-timer-sand"
+            },
+            {
+              "key": "pause",
+              "title": "订阅暂停",
+              "icon": "mdi-pause-circle-outline"
+            },
+            {
+              "key": "completion",
+              "title": "订阅补全",
+              "icon": "mdi-radar"
+            },
+            {
+              "key": "bestVersion",
+              "title": "订阅洗版",
+              "icon": "mdi-auto-fix"
+            },
+            {
+              "key": "guard",
+              "title": "完结信号",
+              "icon": "mdi-shield-check-outline"
+            },
+            {
+              "key": "recognition",
+              "title": "识别增强",
+              "icon": "mdi-account-search-outline"
+            }
+          ],
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "description": "开启后插件将处于激活状态",
+              "default": false,
+              "icon": "mdi-tune-variant",
+              "section": "global"
+            },
+            {
+              "key": "notify",
+              "input_type": "switch",
+              "label": "发送通知",
+              "description": "是否在特定事件发生时发送通知",
+              "default": true,
+              "icon": "mdi-tune-variant",
+              "section": "global"
+            },
+            {
+              "key": "onlyonce",
+              "input_type": "switch",
+              "label": "立即运行一次",
+              "description": "保存后立即运行一次全量巡检，执行后自动复位",
+              "default": false,
+              "icon": "mdi-tune-variant",
+              "section": "global"
+            },
+            {
+              "key": "reset_task",
+              "input_type": "switch",
+              "label": "重置数据",
+              "description": "保存后将重置所有待定/暂停/监控等任务数据，执行后自动复位",
+              "default": false,
+              "icon": "mdi-tune-variant",
+              "section": "global"
+            },
+            {
+              "key": "auto_check_interval_minutes",
+              "input_type": "select",
+              "label": "通用巡检周期（分钟）",
+              "description": "站点采样、待定释放、无下载处理和清理周期",
+              "default": 30,
+              "icon": "mdi-tune-variant",
+              "section": "global",
+              "options": [
+                {
+                  "value": "10",
+                  "label": "10分钟"
+                },
+                {
+                  "value": "20",
+                  "label": "20分钟"
+                },
+                {
+                  "value": "30",
+                  "label": "30分钟"
+                },
+                {
+                  "value": "60",
+                  "label": "60分钟"
+                },
+                {
+                  "value": "120",
+                  "label": "120分钟"
+                },
+                {
+                  "value": "240",
+                  "label": "240分钟"
+                }
+              ]
+            },
+            {
+              "key": "download_check_interval_minutes",
+              "input_type": "select",
+              "label": "下载检查周期（分钟）",
+              "description": "下载检查的周期，定时检查下载任务状态",
+              "default": 10,
+              "icon": "mdi-tune-variant",
+              "section": "global",
+              "options": [
+                {
+                  "value": "5",
+                  "label": "5分钟"
+                },
+                {
+                  "value": "10",
+                  "label": "10分钟"
+                },
+                {
+                  "value": "15",
+                  "label": "15分钟"
+                },
+                {
+                  "value": "30",
+                  "label": "30分钟"
+                },
+                {
+                  "value": "60",
+                  "label": "60分钟"
+                },
+                {
+                  "value": "120",
+                  "label": "120分钟"
+                }
+              ]
+            },
+            {
+              "key": "meta_check_interval_hours",
+              "input_type": "select",
+              "label": "元数据检查周期（小时）",
+              "description": "元数据检查的周期，定时复核订阅元数据状态",
+              "default": 3,
+              "icon": "mdi-tune-variant",
+              "section": "global",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1小时"
+                },
+                {
+                  "value": "3",
+                  "label": "3小时"
+                },
+                {
+                  "value": "6",
+                  "label": "6小时"
+                },
+                {
+                  "value": "12",
+                  "label": "12小时"
+                },
+                {
+                  "value": "24",
+                  "label": "24小时"
+                }
+              ]
+            },
+            {
+              "key": "best_version_cron",
+              "input_type": "cron",
+              "label": "洗版检查周期",
+              "description": "洗版检查的周期，如 0 15 * * *",
+              "default": "0 15 * * *",
+              "icon": "mdi-tune-variant",
+              "section": "global"
+            },
+            {
+              "key": "download_monitor_enabled",
+              "input_type": "switch",
+              "label": "下载超时自动删除",
+              "description": "订阅下载超时将自动删除种子",
+              "default": true,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "manual_delete_listen",
+              "input_type": "switch",
+              "label": "监听手动删除种子",
+              "description": "监听用户手动删除的种子记录",
+              "default": true,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "tracker_response_listen",
+              "input_type": "switch",
+              "label": "监听Tracker响应关键字",
+              "description": "命中Tracker响应关键字时将自动删除种子",
+              "default": true,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "auto_search_when_delete",
+              "input_type": "switch",
+              "label": "删除后触发搜索补全",
+              "description": "删种后将自动触发搜索补全",
+              "default": true,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "skip_deletion",
+              "input_type": "switch",
+              "label": "跳过近期删除资源",
+              "description": "跳过最近删除的种子，避免再次下载",
+              "default": true,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "download_timeout_minutes",
+              "input_type": "number",
+              "label": "下载超时时间（分钟）",
+              "description": "作为下载进度观察窗口，窗口内进度增长低于阈值时视为超时",
+              "default": 120,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "download_progress_threshold",
+              "input_type": "number",
+              "label": "下载超时进度阈值",
+              "description": "超时窗口内下载进度增长低于N%时才删除",
+              "default": 10,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "download_queue_grace_multiplier",
+              "input_type": "number",
+              "label": "下载排队宽限倍数",
+              "description": "排队状态额外宽限N个超时窗口，0表示不宽限",
+              "default": 2,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "download_retry_limit",
+              "input_type": "number",
+              "label": "下载连续超时重试次数",
+              "description": "连续低进度超时N次后保留种子并通知",
+              "default": 3,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "delete_exclude_tags",
+              "input_type": "text",
+              "label": "排除标签",
+              "description": "需要排除的标签，多个标签用逗号分隔",
+              "default": "H&R",
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "default_tracker_response",
+              "input_type": "textarea",
+              "label": "Tracker响应关键字",
+              "description": "每一行一个关键字，忽略大小写，支持正则表达式匹配",
+              "default": "torrent not registered with this tracker\ntorrent banned",
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup",
+              "rows": 12
+            },
+            {
+              "key": "delete_record_retention_hours",
+              "input_type": "number",
+              "label": "删除记录保留（小时）",
+              "description": "定时清理N小时前的删除记录",
+              "default": 24,
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup"
+            },
+            {
+              "key": "subscription_cleanup_history_type",
+              "input_type": "select",
+              "label": "清理整理记录范围",
+              "description": "订阅下载前清理旧整理记录、源文件和入库前目标文件的媒体类型范围（破坏性）",
+              "default": "no",
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup",
+              "options": [
+                {
+                  "value": "no",
+                  "label": "关闭"
+                },
+                {
+                  "value": "all",
+                  "label": "全部"
+                },
+                {
+                  "value": "movie",
+                  "label": "电影"
+                },
+                {
+                  "value": "tv",
+                  "label": "剧集"
+                }
+              ]
+            },
+            {
+              "key": "subscription_cleanup_history_scenes",
+              "input_type": "select",
+              "label": "清理整理记录场景",
+              "description": "选择普通订阅、洗版订阅或分集洗版下载时触发订阅清理",
+              "default": [],
+              "icon": "mdi-delete-sweep-outline",
+              "section": "cleanup",
+              "multiple": true,
+              "options": [
+                {
+                  "value": "normal",
+                  "label": "普通订阅"
+                },
+                {
+                  "value": "best_version",
+                  "label": "洗版订阅"
+                },
+                {
+                  "value": "best_version_episode",
+                  "label": "分集洗版"
+                }
+              ]
+            },
+            {
+              "key": "recognition_guard_mode",
+              "input_type": "select",
+              "label": "识别增强模式",
+              "description": "在自动下载前复核订阅候选是否像当前订阅目标",
+              "default": "off",
+              "icon": "mdi-account-search-outline",
+              "section": "recognition",
+              "options": [
+                {
+                  "value": "off",
+                  "label": "关闭"
+                },
+                {
+                  "value": "audit",
+                  "label": "审计"
+                },
+                {
+                  "value": "loose",
+                  "label": "宽松"
+                },
+                {
+                  "value": "balanced",
+                  "label": "平衡"
+                },
+                {
+                  "value": "strict",
+                  "label": "严格"
+                }
+              ]
+            },
+            {
+              "key": "recognition_guard_notify",
+              "input_type": "select",
+              "label": "识别增强通知",
+              "description": "控制识别增强消息推送，不影响审计日志",
+              "default": "off",
+              "icon": "mdi-account-search-outline",
+              "section": "recognition",
+              "options": [
+                {
+                  "value": "off",
+                  "label": "关闭"
+                },
+                {
+                  "value": "summary",
+                  "label": "摘要"
+                },
+                {
+                  "value": "detail",
+                  "label": "明细"
+                },
+                {
+                  "value": "all",
+                  "label": "全部"
+                }
+              ]
+            },
+            {
+              "key": "recognition_guard_notify_interval",
+              "input_type": "number",
+              "label": "识别增强通知限频（秒）",
+              "description": "同订阅同动作同原因的通知限频秒数",
+              "default": 3600,
+              "icon": "mdi-account-search-outline",
+              "section": "recognition"
+            },
+            {
+              "key": "recognition_guard_tmdb_recheck_mode",
+              "input_type": "select",
+              "label": "识别增强二次识别",
+              "description": "控制二次识别触发范围",
+              "default": "balanced_strict",
+              "icon": "mdi-account-search-outline",
+              "section": "recognition",
+              "options": [
+                {
+                  "value": "off",
+                  "label": "关闭"
+                },
+                {
+                  "value": "all",
+                  "label": "全部"
+                },
+                {
+                  "value": "strict",
+                  "label": "严格"
+                },
+                {
+                  "value": "balanced_strict",
+                  "label": "平衡和严格"
+                }
+              ]
+            },
+            {
+              "key": "recognition_guard_cache_maxsize",
+              "input_type": "number",
+              "label": "识别增强缓存大小",
+              "description": "缓存二次识别结果，避免重复识别",
+              "default": 100000,
+              "icon": "mdi-account-search-outline",
+              "section": "recognition"
+            },
+            {
+              "key": "recognition_guard_custom_config",
+              "input_type": "textarea",
+              "label": "自定义识别规则",
+              "description": "仅在内置规则无法满足时编辑，留空则继承当前模式",
+              "default": "####### 配置说明 BEGIN #######\n# 1. 本配置只控制识别增强的策略覆盖和关键词，不控制通知、二次识别触发或缓存大小。\n# 2. 未配置或保持注释的项目均继承 recognition_guard_mode 当前模板。\n# 3. actions 的值可选：inherit / observe / soft_block / block：\n#    - inherit：继承当前 recognition_guard_mode 模板，不单独覆盖。\n#    - observe：只记录审计和可选通知，不移除候选，下载选择不受影响。\n#    - soft_block：先从候选池移除；如果整轮候选被清空，且 empty_pool 策略允许，该候选可降级为 observe 恢复。\n#    - block：从候选池移除，集合级保护也不得恢复；用于用户明确不想下载的风险。\n# 4. allow 只能抵消非 hard veto 风险；不能覆盖显式 ID 错配、明确类型/形态互串、目标范围完全不覆盖等 hard veto。\n# 5. block 是普通黑名单风险，动作由 mode 或 actions.user_block 决定；hard_block 才是一律强拦截。\n# 6. 正则使用 Python re 语法；非法正则会跳过对应条目并记录配置告警，不影响其他规则。\n# 7. keywords 下的内置证据词分组如果取消注释配置，表示替换该分组；未配置的分组继续使用内置默认。\n####### 配置说明 END #######\n\nactions:\n  # 候选缺少年份。多站点用户可改为 block，少站点用户建议 inherit 或 observe。\n  # missing_year: block\n\n  # 候选全集范围明显大于目标窗口，例如目标缺 E08-E19，候选是全 60 集。\n  # target_range_oversized: block\n\n  # 命中 keywords.block 时的动作。\n  # user_block: soft_block\n\n  # 二次识别结果与订阅目标不一致。\n  # secondary_identity_conflict: block\n\nempty_pool:\n  # 整轮候选被识别增强清空时的恢复策略：recover_soft_block / never_recover。\n  # policy: recover_soft_block\n\n  # 即使动作是 soft_block，也不允许因整轮候选清空而恢复的原因码。\n  # non_recoverable_codes:\n  #   - target_range_oversized\n  #   - missing_year\n\nkeywords:\n  # 白名单：只抵消非 hard veto 风险。\n  # allow:\n  #   - 官方合集\n\n  # 普通黑名单：动作由 mode 或 actions.user_block 决定。\n  # block:\n  #   - 低可信风险词\n\n  # 强黑名单：所有启用模式下 hard veto；audit 只记录 would block。\n  # hard_block:\n  #   - 强制错误词\n\n  # 以下是内置证据词分组；如需覆盖某一组，取消注释并完整写出该组。\n  # live_action:\n  #   - 真人版\n  #   - 电视剧版\n  #   - 实拍版\n  #   - 真人剧\n  # animation:\n  #   - 动画\n  #   - 动漫\n  #   - 国漫\n  #   - 番剧\n  # movie:\n  #   - 电影版\n  #   - 剧场版\n  #   - 劇場版\n  #   - '\\bMovie\\b'\n  # tv:\n  #   - '\\bS\\d{1,3}(?:E\\d{1,4})?\\b'\n  #   - '第\\s*\\d+\\s*[集季]'\n  #   - '全\\s*\\d+\\s*集'\n",
+              "icon": "mdi-account-search-outline",
+              "section": "recognition",
+              "rows": 12
+            },
+            {
+              "key": "pending_enhanced_enabled",
+              "input_type": "switch",
+              "label": "自动待定剧集订阅",
+              "description": "自动标记订阅剧集为待定状态，避免提前完成订阅",
+              "default": true,
+              "icon": "mdi-timer-sand",
+              "section": "pending"
+            },
+            {
+              "key": "pending_download_enabled",
+              "input_type": "switch",
+              "label": "自动待定下载中订阅",
+              "description": "存在进行中下载时自动标记待定，避免提前完成订阅",
+              "default": true,
+              "icon": "mdi-timer-sand",
+              "section": "pending"
+            },
+            {
+              "key": "auto_tv_pending_days",
+              "input_type": "number",
+              "label": "剧集待定天数",
+              "description": "当前日期小于上映日期加N天，则视为待定，为0时不处理",
+              "default": 0,
+              "icon": "mdi-timer-sand",
+              "section": "pending"
+            },
+            {
+              "key": "auto_tv_pending_episodes",
+              "input_type": "number",
+              "label": "剧集待定集数",
+              "description": "剧集数小于等于设置的集数，则视为待定，为0时不处理",
+              "default": 1,
+              "icon": "mdi-timer-sand",
+              "section": "pending"
+            },
+            {
+              "key": "pending_use_volatility",
+              "input_type": "switch",
+              "label": "待定参考变更速率",
+              "description": "接近完结且总集数变化时提前待定",
+              "default": false,
+              "icon": "mdi-timer-sand",
+              "section": "pending"
+            },
+            {
+              "key": "pause_enhanced_enabled",
+              "input_type": "switch",
+              "label": "自动暂停订阅",
+              "description": "自动标记订阅为暂停状态，避免无意义的请求",
+              "default": false,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "auto_pause_users",
+              "input_type": "text",
+              "label": "自动暂停新增订阅的用户（逗号分隔）",
+              "description": "名单内用户新增订阅时将自动暂停，多个用户用逗号分隔，为空时不启用",
+              "default": "",
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "airing_pause_days",
+              "input_type": "number",
+              "label": "即将播出暂停天数",
+              "description": "已存在最新播出集，且下集距当前日期大于N天，则视为暂停，为0时不处理",
+              "default": 30,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "airing_pause_delay_days",
+              "input_type": "number",
+              "label": "播出间隔暂停延迟天数",
+              "description": "最近一次下载后N天内暂不因播出间隔暂停，订阅继续搜索，为0时不延迟",
+              "default": 0,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "movie_air_pause_days",
+              "input_type": "number",
+              "label": "电影上映暂停天数",
+              "description": "当前日期小于上映日期减N天，则视为暂停，为0时不处理",
+              "default": 7,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "tv_air_pause_days",
+              "input_type": "number",
+              "label": "剧集上映暂停天数",
+              "description": "当前日期小于开播日期减N天，则视为暂停，为0时不处理",
+              "default": 14,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "movie_no_download_days",
+              "input_type": "number",
+              "label": "电影无下载处理天数",
+              "description": "电影上映后N天内无新的订阅下载，则按策略处理，为0时不处理",
+              "default": 365,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "tv_no_download_days",
+              "input_type": "number",
+              "label": "剧集无下载处理天数",
+              "description": "剧集上映后N天内无新的订阅下载，则按策略处理，为0时不处理",
+              "default": 180,
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause"
+            },
+            {
+              "key": "no_download_actions",
+              "input_type": "select",
+              "label": "无下载处理策略",
+              "description": "选择无下载时的处理策略",
+              "default": [],
+              "icon": "mdi-pause-circle-outline",
+              "section": "pause",
+              "multiple": true,
+              "options": [
+                {
+                  "value": "pause_movie",
+                  "label": "暂停电影订阅"
+                },
+                {
+                  "value": "pause_tv",
+                  "label": "暂停剧集订阅"
+                },
+                {
+                  "value": "complete_movie",
+                  "label": "完成电影订阅"
+                },
+                {
+                  "value": "complete_tv",
+                  "label": "完成剧集订阅"
+                },
+                {
+                  "value": "delete_movie",
+                  "label": "删除电影订阅"
+                },
+                {
+                  "value": "delete_tv",
+                  "label": "删除剧集订阅"
+                }
+              ]
+            },
+            {
+              "key": "site_total_probe_enabled",
+              "input_type": "switch",
+              "label": "站点集数探测",
+              "description": "用站点缓存资源辅助发现目标集数不足",
+              "default": false,
+              "icon": "mdi-radar",
+              "section": "completion"
+            },
+            {
+              "key": "paused_probe_reasons",
+              "input_type": "select",
+              "label": "暂停订阅补搜场景",
+              "description": "选择允许低频补搜的暂停原因",
+              "default": [
+                "no_download"
+              ],
+              "icon": "mdi-radar",
+              "section": "completion",
+              "multiple": true,
+              "options": [
+                {
+                  "value": "no_download",
+                  "label": "无下载"
+                },
+                {
+                  "value": "pre_air",
+                  "label": "上映/开播"
+                },
+                {
+                  "value": "airing_gap",
+                  "label": "播出间隔"
+                },
+                {
+                  "value": "auto_user",
+                  "label": "用户名"
+                },
+                {
+                  "value": "external",
+                  "label": "外部暂停"
+                },
+                {
+                  "value": "all",
+                  "label": "全部"
+                }
+              ]
+            },
+            {
+              "key": "paused_probe_min_pause_days",
+              "input_type": "number",
+              "label": "暂停满N天后补搜",
+              "description": "暂停达到天数后开始补搜，0 表示不处理",
+              "default": 14,
+              "icon": "mdi-radar",
+              "section": "completion"
+            },
+            {
+              "key": "paused_probe_interval_hours",
+              "input_type": "select",
+              "label": "补搜间隔（小时）",
+              "description": "同一订阅两次补搜的最小间隔",
+              "default": 72,
+              "icon": "mdi-radar",
+              "section": "completion",
+              "options": [
+                {
+                  "value": "24",
+                  "label": "24"
+                },
+                {
+                  "value": "48",
+                  "label": "48"
+                },
+                {
+                  "value": "72",
+                  "label": "72"
+                },
+                {
+                  "value": "96",
+                  "label": "96"
+                },
+                {
+                  "value": "120",
+                  "label": "120"
+                },
+                {
+                  "value": "144",
+                  "label": "144"
+                }
+              ]
+            },
+            {
+              "key": "best_version_type",
+              "input_type": "select",
+              "label": "洗版类型",
+              "description": "选择需要自动洗版的类型，关闭时不自动创建和巡检洗版订阅",
+              "default": "no",
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion",
+              "options": [
+                {
+                  "value": "no",
+                  "label": "关闭"
+                },
+                {
+                  "value": "all",
+                  "label": "全部"
+                },
+                {
+                  "value": "movie",
+                  "label": "电影"
+                },
+                {
+                  "value": "tv",
+                  "label": "剧集"
+                },
+                {
+                  "value": "tv_episode",
+                  "label": "剧集（分集下载）"
+                }
+              ]
+            },
+            {
+              "key": "best_version_movie_remaining_days",
+              "input_type": "number",
+              "label": "电影洗版时限（天）",
+              "description": "电影洗版订阅达到指定天数后自动终止，有下载则按最新时间计算，为0时不限",
+              "default": 0,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "best_version_tv_remaining_days",
+              "input_type": "number",
+              "label": "全集洗版时限（天）",
+              "description": "全集洗版订阅达到指定天数后自动终止，有下载则按最新时间计算，为0时不限",
+              "default": 0,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "best_version_episode_remaining_days",
+              "input_type": "number",
+              "label": "分集洗版时限（天）",
+              "description": "分集洗版订阅达到指定天数后自动终止，有下载则按最新时间计算，为0时不限",
+              "default": 0,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "best_version_episode_to_full",
+              "input_type": "switch",
+              "label": "分集转全集",
+              "description": "分集目标满足且无进行中下载时优先切换为全集洗版，转换成功后使用全集洗版时限（天）",
+              "default": false,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "best_version_backfill_enabled",
+              "input_type": "switch",
+              "label": "回填已存在集",
+              "description": "新建或转分集洗版时回填媒体库已有集，避免重复下载",
+              "default": false,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "backfill_best_version_now",
+              "input_type": "switch",
+              "label": "立即扫描存量并回填",
+              "description": "保存后对存量分集洗版订阅执行一次回填，执行后自动复位",
+              "default": false,
+              "icon": "mdi-auto-fix",
+              "section": "bestVersion"
+            },
+            {
+              "key": "completion_guard_mode",
+              "input_type": "select",
+              "label": "完结守卫模式",
+              "description": "选择完成前复核强度，默认使用平衡策略",
+              "default": "balanced",
+              "icon": "mdi-shield-check-outline",
+              "section": "guard",
+              "options": [
+                {
+                  "value": "off",
+                  "label": "关闭"
+                },
+                {
+                  "value": "strict",
+                  "label": "严格"
+                },
+                {
+                  "value": "balanced",
+                  "label": "平衡"
+                },
+                {
+                  "value": "loose",
+                  "label": "宽松"
+                }
+              ]
+            },
+            {
+              "key": "site_completion_evidence_enabled",
+              "input_type": "switch",
+              "label": "站点完结信号",
+              "description": "使用站点资源标题佐证完结信号",
+              "default": true,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "volatility_enabled",
+              "input_type": "switch",
+              "label": "变更速率信号",
+              "description": "总集数近期变化时视为不稳定",
+              "default": true,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "volatility_window_days",
+              "input_type": "number",
+              "label": "变更速率窗口（天）",
+              "description": "统计总集数变化的天数，越长越保守",
+              "default": 3,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "cadence_enabled",
+              "input_type": "switch",
+              "label": "播出节奏信号",
+              "description": "按已播间隔判断等待期，不会直接判定完结",
+              "default": true,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "cadence_multiplier",
+              "input_type": "number",
+              "label": "节奏窗口系数",
+              "description": "放大预计等待时间，数值越大等待越久",
+              "default": 2.5,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "cadence_min_window_days",
+              "input_type": "number",
+              "label": "节奏窗口下限（天）",
+              "description": "预计等待时间不得少于设置天数",
+              "default": 7,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "cadence_min_episodes",
+              "input_type": "number",
+              "label": "节奏参与最少集数",
+              "description": "已播集数达到设置值后才计算播出间隔",
+              "default": 3,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "season_cooldown_days",
+              "input_type": "number",
+              "label": "季冷却期（天）",
+              "description": "最后一集播出后继续观察的天数",
+              "default": 14,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "verify_enabled",
+              "input_type": "switch",
+              "label": "自动纠错",
+              "description": "完成后检查集数，增加时自动重建订阅",
+              "default": false,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "verify_interval_hours",
+              "input_type": "number",
+              "label": "自动纠错间隔（小时）",
+              "description": "完成后重新检查集数的间隔",
+              "default": 12,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "verify_retention_days",
+              "input_type": "number",
+              "label": "快照保留（天）",
+              "description": "完成快照按设置天数保留并自动清理，默认180天",
+              "default": 180,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "timeout_release_days",
+              "input_type": "number",
+              "label": "完成前观察天数",
+              "description": "完成前观察允许保留的最长天数",
+              "default": 7,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            },
+            {
+              "key": "timeout_cadence_acceleration",
+              "input_type": "switch",
+              "label": "按节奏加速释放",
+              "description": "等待期结束时缩短观察期限",
+              "default": true,
+              "icon": "mdi-shield-check-outline",
+              "section": "guard"
+            }
+          ]
+        },
+        "frontend_module": "",
+        "navigation": {},
+        "jobs": [
+          {
+            "name": "tick",
+            "interval_seconds": 0,
+            "cron": "* * * * *",
+            "events": [],
+            "manual": true,
+            "timeout_seconds": 1800,
+            "coalesce": true
+          }
+        ]
+      },
+      "package_url": "packages/subscribeassistantenhanced-0.8.1-ec3afe4e7a42a6d3.zip",
+      "sha256": "ec3afe4e7a42a6d33ad8cb1343d54338b59bcca7d1aac1b082fb8598ed681e44",
+      "documentation": {
+        "readme": "plugins/subscribeassistantenhanced/README.md",
+        "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
       }
     }
   ]
