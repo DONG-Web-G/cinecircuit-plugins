@@ -45,32 +45,51 @@ def _cache_roots() -> List[Path]:
     return out
 
 
+_CACHE_MEMO: Dict[str, Any] = {"at": 0.0, "items": []}
+_CACHE_MEMO_TTL = 30.0
+
+
+def _file_signature(path: Path) -> tuple:
+    try:
+        st = path.stat()
+        return (str(path), int(st.st_mtime), int(st.st_size))
+    except OSError:
+        return (str(path), 0, 0)
+
+
 def _load_cache_items(ttl_seconds: int = 7 * 24 * 3600) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
-    now = time.time()
+    paths: List[Path] = []
     for root in _cache_roots():
-        for path in sorted(root.glob("*.json.gz")):
-            try:
-                with gzip.open(path, "rt", encoding="utf-8") as handle:
-                    payload = json.load(handle)
-            except (OSError, ValueError, TypeError):
-                continue
-            if not isinstance(payload, dict):
-                continue
-            saved_at = int(payload.get("saved_at") or 0)
-            if saved_at and now - saved_at > ttl_seconds:
-                continue
-            source_kind = str(payload.get("source_kind") or "")
-            source_id = str(payload.get("source_id") or "")
-            rows = payload.get("items")
-            if not isinstance(rows, list):
-                continue
-            for row in rows:
-                if isinstance(row, dict):
-                    row.setdefault("_source_kind", source_kind)
-                    row.setdefault("_source_id", source_id)
-                    items.append(row)
-    return items
+        paths.extend(sorted(root.glob("*.json.gz")))
+    signature = tuple(_file_signature(path) for path in paths)
+    now = time.time()
+    memo = _CACHE_MEMO
+    if memo.get("signature") == signature and now - float(memo.get("at") or 0) < _CACHE_MEMO_TTL:
+        return list(memo.get("items") or [])
+    for path in paths:
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError, TypeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        saved_at = int(payload.get("saved_at") or 0)
+        if saved_at and now - saved_at > ttl_seconds:
+            continue
+        source_kind = str(payload.get("source_kind") or "")
+        source_id = str(payload.get("source_id") or "")
+        rows = payload.get("items")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if isinstance(row, dict):
+                row.setdefault("_source_kind", source_kind)
+                row.setdefault("_source_id", source_id)
+                items.append(row)
+    memo.update({"at": now, "signature": signature, "items": items})
+    return list(items)
 
 
 def _build_target(subscribe: Any) -> Dict[str, Any]:

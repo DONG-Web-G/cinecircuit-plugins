@@ -219,10 +219,14 @@ def build_subscribe_template_vars(
     if subscribe is not None:
         sub_id = getattr(subscribe, "id", None)
         if sub_id is not None and not isinstance(sub_id, bool):
-            try:
-                raw["subscribe_id"] = int(sub_id)
-            except (TypeError, ValueError):
-                pass
+            if isinstance(sub_id, (int,)) or (isinstance(sub_id, str) and sub_id.strip().isdigit()):
+                try:
+                    raw["subscribe_id"] = int(sub_id)
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(sub_id, str) and sub_id.strip():
+                # CineCircuit 订阅 ID 为 UUID 字符串，不强行转 int，避免丢失订阅标识
+                raw["subscribe_id"] = sub_id.strip()
         sub_name = getattr(subscribe, "name", None)
         if isinstance(sub_name, str) and sub_name.strip():
             raw["subscribe_name"] = str(sub_name)

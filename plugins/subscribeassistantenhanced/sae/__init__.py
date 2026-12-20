@@ -157,6 +157,10 @@ class SubscribeAssistantEnhanced(_PluginBase):
         self.stop_service()
 
         raw_config, should_persist = self._normalize_persisted_config(config or {})
+        # 仅保存插件配置，不触发宿主配置写回（否则会覆盖 CC 配置中的一次性开关）
+        one_shot = {
+            key: bool(raw_config.get(key)) for key in ("onlyonce", "reset_task", "backfill_best_version_now")
+        }
         self._config = PluginConfig(raw_config)
 
         # 依赖注入：构造即可用且不触发外部网络，供洗版、下载、补搜等业务域写库与查询。
@@ -190,7 +194,10 @@ class SubscribeAssistantEnhanced(_PluginBase):
             raw_config["backfill_best_version_now"] = False
             should_persist = True
         if should_persist:
-            self.update_config(raw_config)
+            # 恢复一次性开关原值再写回，避免覆盖宿主配置；开关消费由 CC 插件入口负责
+            persist_config = dict(raw_config)
+            persist_config.update(one_shot)
+            self.update_config(persist_config)
             self._config = PluginConfig(raw_config)
 
         # 启动摘要：一眼看清各业务域开关，排查"某能力为何不生效"先看这条
@@ -662,14 +669,24 @@ class SubscribeAssistantEnhanced(_PluginBase):
         return services
 
     def run_all_checks(self):
-        """一次性执行所有周期检查；各检查会按功能开关自行跳过。"""
+        """一次性执行所有周期检查；各检查会按功能开关自行跳过。
+
+        每个域单独隔离异常：单项失败只记录日志，不中断其余巡检（与 MP 定时任务各自独立执行语义一致）。
+        """
         logger.info("立即运行一次：开始全量巡检")
-        self.run_meta_check()
-        self.run_download_timeout_check()
-        self.run_best_version_check()
+        checks = [
+            ("元数据巡检", self.run_meta_check),
+            ("下载任务检查", self.run_download_timeout_check),
+            ("洗版订阅检查", self.run_best_version_check),
+        ]
         if self._config.verify_enabled:
-            self.run_completion_verify()
-        self.run_common_check()
+            checks.append(("自动纠错检查", self.run_completion_verify))
+        checks.append(("通用巡检", self.run_common_check))
+        for label, fn in checks:
+            try:
+                fn()
+            except Exception as err:
+                logger.warning(f"立即运行一次：{label}失败，已跳过并继续后续巡检：{err}")
 
     def _reset_task_data(self):
         """先恢复增强版持有的订阅状态，再清空全部插件任务数据。"""
@@ -1796,6 +1813,10 @@ class SubscribeAssistantEnhanced(_PluginBase):
         if not self._storage_chain or not fileitem_dict:
             return False
         from app import schemas
+        if isinstance(fileitem_dict, schemas.FileItem):
+            path = getattr(fileitem_dict, "path", None)
+            logger.info(f"订阅清理：删除媒体文件 {truncate_log_value(path or fileitem_dict)}（不可逆）")
+            return self._storage_chain.delete_media_file(fileitem_dict)
         path = fileitem_dict.get("path") if isinstance(fileitem_dict, dict) else None
         logger.info(f"订阅清理：删除媒体文件 {truncate_log_value(path or fileitem_dict)}（不可逆）")
         return self._storage_chain.delete_media_file(schemas.FileItem(**fileitem_dict))

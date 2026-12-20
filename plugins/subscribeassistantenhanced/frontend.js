@@ -117,7 +117,9 @@ function makeApi() {
 
 try {
   const ConfigComponent = await (async () => {
-    const mod = await import(urls["${__SAE_CONFIG_FILE__}"] || urlOf("${__SAE_CONFIG_FILE__}"));
+    // 联邦产物中的入口文件依赖 __federation_fn_import 的共享模块状态，必须先加载入口依赖
+    const entryUrl = urlOf("${__SAE_CONFIG_FILE__}");
+    const mod = await import(entryUrl);
     return mod.default || mod;
   })();
   const V = window.Vue;
@@ -271,12 +273,12 @@ export function install(sdk) {
         return { success: false, message: String((err && err.message) || err || "网络错误"), data: null };
       }
     };
-    window.__saeConfigInitial = () => (active && typeof active.initial === "function" ? active.initial() : {});
+    window.__saeConfigInitial = () => (active && active.pluginId === PLUGIN_ID && typeof active.initial === "function" ? active.initial() : {});
     window.__saeConfigSave = (cfg) => {
-      if (active && typeof active.save === "function") active.save(cfg);
+      if (active && active.pluginId === PLUGIN_ID && typeof active.save === "function") active.save(cfg);
     };
     window.__saeConfigClose = () => {
-      if (active && typeof active.close === "function") active.close();
+      if (active && active.pluginId === PLUGIN_ID && typeof active.close === "function") active.close();
     };
   }
 
@@ -358,6 +360,7 @@ export function install(sdk) {
       let frame = null;
       let dialogEl = null;
       let disposed = false;
+      const isCurrentPlugin = () => !props.extensionKey || String(props.extensionKey).toLowerCase() === PLUGIN_ID;
 
       const ensureHost = () => {
         try {
@@ -391,6 +394,7 @@ export function install(sdk) {
         const coerced = coerceHostConfig(base, cfg);
         const next = Object.assign({}, base, coerced);
         emit("update:modelValue", next);
+        await nextTick();
         await nextTick();
         const dlg = dialogEl || (box.value && box.value.closest(".v-dialog"));
         const btn = dlg && dlg.querySelector(".standard-config-dialog-actions .app-save-button");
@@ -427,8 +431,14 @@ export function install(sdk) {
       };
 
       onMounted(async () => {
+        if (!isCurrentPlugin()) {
+          loading.value = false;
+          error.value = "配置组件绑定异常：扩展键不匹配";
+          return;
+        }
         ensureHost();
         active = {
+          pluginId: PLUGIN_ID,
           initial: () => {
             const base = props.modelValue;
             if (!base || typeof base !== "object") return {};
@@ -458,7 +468,7 @@ export function install(sdk) {
 
       onUnmounted(() => {
         disposed = true;
-        if (active && active.close) active = null;
+        if (active && active.pluginId === PLUGIN_ID) active = null;
         try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch (e) {}
         frame = null;
         try { if (dialogEl) dialogEl.classList.remove("sae-mp-host"); } catch (e) {}

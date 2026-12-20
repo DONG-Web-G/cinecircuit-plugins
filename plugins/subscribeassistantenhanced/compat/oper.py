@@ -137,21 +137,6 @@ def resolve_subscription_for_task(task: Any, oper: Optional["SubscribeOper"] = N
     media = task.get("media") if isinstance(task.get("media"), dict) else {}
     meta = task.get("metadata") if isinstance(task.get("metadata"), dict) else {}
     sub_id = str(media.get("subscription_id") or meta.get("subscription_id") or "").strip()
-    if not sub_id:
-        try:
-            from app.modules.downloads.task_media import DownloadTaskMedia
-
-            stored = None
-            try:
-                stored = DownloadTaskMedia._stored_media_payload(
-                    None,
-                    added_on=int(task.get("added_on") or 0),
-                )
-            except Exception:
-                stored = None
-            del stored
-        except Exception:
-            pass
     if sub_id:
         subscribe = oper.get(sub_id)
         if subscribe is not None:
@@ -193,6 +178,11 @@ def resolve_subscription_for_task(task: Any, oper: Optional["SubscribeOper"] = N
         try:
             for item in oper.list():
                 if item.state in {"N", "R", "P"} and str(item.name or "").strip() == title:
+                    # 剧集按季号过滤，避免误归属到其他季
+                    if season_val is not None:
+                        item_season = str(getattr(item, "season", "") or "").lstrip("Ss")
+                        if item_season.isdigit() and int(item_season) != season_val:
+                            continue
                     return item, str(item.id)
         except Exception:
             pass
@@ -366,7 +356,8 @@ class Subscribe:
                 sources = task.get("pending_sources")
                 active = bool(sources) if isinstance(sources, dict) else task.get("state") == "P"
                 lifecycle = _int(self._data.get("lifecycle_version"), 1)
-                if active and _int(extra.get("_pending_cc_lifecycle"), -1) == lifecycle:
+                pending_lifecycle = extra.get("_pending_cc_lifecycle")
+                if active and pending_lifecycle is not None and _int(pending_lifecycle, -1) == lifecycle:
                     return "P"
             except Exception:
                 pass
@@ -656,10 +647,10 @@ class SubscribeOper:
             cc_payload["source_key"] = cc_source(payload.pop("media_source"))
         if "media_id" in payload:
             cc_payload["source_id"] = str(payload.pop("media_id"))
-        for flag in ("best_version", "best_version_full", "search_imdbid"):
+        # MP state 允许在 payload 里以 state 字段形式出现（已经单独 pop 处理）；其余只读派生字段入扩展数据
+        for flag in ("best_version", "best_version_full", "search_imdbid", "prefer_complete_season"):
             if flag in payload:
                 cc_payload[flag] = _bool(payload.pop(flag))
-        # 其余 MoviePilot 字段（activity_key 等只读/派生字段）仅保留在扩展数据中，不写 CC 行。
         if payload:
             extra_updates.update(payload)
 
@@ -960,6 +951,8 @@ class TransferHistoryOper:
         return results
 
     def delete(self, history_id: Any) -> bool:
+        if history_id is None or not str(history_id).strip():
+            return False
         try:
             from app.modules.organizer.history_service import OrganizerHistoryService
 

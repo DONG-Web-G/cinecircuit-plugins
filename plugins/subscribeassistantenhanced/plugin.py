@@ -171,7 +171,19 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
         instance = sae.SubscribeAssistantEnhanced()
         rt.target_plugin = instance
-        instance.init_plugin(cfg)
+        try:
+            instance.init_plugin(cfg)
+        finally:
+            # init_plugin 会执行 reset_task / backfill_best_version_now 并记录结果；
+            # 执行完毕（成功或失败）后消费对应开关，防止每次 bootstrap 重复执行。
+            # onlyonce 不在 bootstrap 中消费，由 _run_manual/_run_tick 执行全量巡检后复位。
+            executed = [
+                key
+                for key in ("reset_task", "backfill_best_version_now")
+                if cfg.get(key)
+            ]
+            if executed:
+                self._consume_one_shot_switches(rt, cfg, executed)
         return rt, instance, cfg
 
     # ------------------------------------------------------------------ jobs
@@ -215,6 +227,8 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         if action in {"summary", "status"}:
             return self._api_summary(context)
         if action == "subscribe_toggle":
+            if str(getattr(request, "method", "") or "POST").upper() != "POST":
+                return {"success": False, "message": "请使用 POST 请求", "data": None}
             return self._api_toggle_subscribe(context, payload, query)
         raise KeyError("不支持的插件接口")
 
@@ -228,6 +242,8 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         try:
             ns = context.state.scoped("data")
             tasks = ns.get("k:subscribes")
+            if isinstance(tasks, dict) and tasks.get("__chunked__"):
+                tasks = None
             if isinstance(tasks, dict):
                 pending = sum(
                     1
@@ -235,8 +251,11 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                     if isinstance(task, dict) and task.get("state") == "P"
                 )
             torrents = ns.get("k:torrents")
+            if isinstance(torrents, dict) and torrents.get("__chunked__"):
+                torrents = None
             if isinstance(torrents, dict):
-                monitored = len(torrents)
+                # 占位值（True）不计入真实监控数
+                monitored = sum(1 for value in torrents.values() if isinstance(value, dict))
         except Exception:
             pass
         data = {
@@ -314,7 +333,9 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         try:
             rows = rt.config_service.get_subscriptions() or []
         except Exception:
-            rows = []
+            # 读取订阅失败时不要写空快照，否则下一次会误判为全部新增/删除
+            rt.log("warning", "同步订阅快照失败：读取订阅列表异常，本轮跳过")
+            return
         current: Dict[str, Dict[str, Any]] = {}
         for row in rows:
             if not isinstance(row, dict) or not row.get("id"):
@@ -385,7 +406,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             old_total = int(old.get("total_episode") or 0)
             new_total = int(snapshot.get("total_episode") or 0)
             if old_total != new_total and new_total > 0:
-                self._dispatch_episodes_refresh(rt, instance, {"id": sid, "total_episode": new_total})
+                self._dispatch_episodes_refresh(rt, instance, {"id": sid, "total_episode": new_total}, previous_total=old_total)
             # 洗版标记变化
             if bool(old.get("best_version")) == bool(snapshot.get("best_version")) and bool(old.get("best_version_full")) == bool(snapshot.get("best_version_full")):
                 continue
@@ -464,11 +485,16 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         summary = {"scanned": 0, "registered": 0, "completed": 0}
         helper = DownloaderHelper()
         try:
-            tasks = helper.list_tasks(limit=500)
+            tasks = helper.list_tasks(500)
         except Exception as exc:
             rt.log("warning", f"下载任务同步失败：{exc}")
             return summary
         summary["scanned"] = len(tasks)
+        # 一次任务列表读取同时用于清理过期占位，避免重复请求下载器
+        try:
+            self._cleanup_stale_tracking(rt, tasks)
+        except Exception:
+            pass
         oper = SubscribeOper()
         task_data = rt.get_data("torrents", {}) or {}
         if not isinstance(task_data, dict):
@@ -486,7 +512,9 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 subscribe, sub_id = resolve_subscription_for_task(task, oper)
                 if subscribe is None or not sub_id:
                     continue
-                if torrent_hash in task_data:
+                existing = task_data.get(torrent_hash)
+                # 仅真实种子任务记录（dict）视为已登记；旧的布尔占位不阻止重新登记
+                if isinstance(existing, dict):
                     continue
                 downloader_id = str(task.get("downloader_id") or "")
                 episodes = self._episodes_from_task(task, task.get("media") if isinstance(task.get("media"), dict) else {})
@@ -518,13 +546,46 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                         "cc_task": task,
                     },
                 )
-                task_data[torrent_hash] = True
+                # 下载监控处理器负责把真实种子任务写入 torrents（dict）；不再追加布尔占位，
+                # 避免占位记录与真实记录并存或被误判为“已登记”。
                 summary["registered"] += 1
                 if float(task.get("progress") or 0) >= 99.999 or bool(task.get("completed")):
                     summary["completed"] += 1
             except Exception as exc:
                 rt.log("warning", f"同步下载任务 {task.get('name') if isinstance(task, dict) else task} 失败：{exc}")
         return summary
+
+    def _cleanup_stale_tracking(self, rt: Any) -> None:
+        """清理已未在下载器存在的遗留占位记录（True）与过期种子任务，避免监控表只增不减。"""
+        try:
+            from .compat.chain import DownloaderHelper
+            from .compat.oper import is_subscription_download_task
+
+            helper = DownloaderHelper()
+            tasks = helper.list_tasks(limit=500) or []
+            alive = {
+                str(t.get("hash") or t.get("id") or "").strip().lower()
+                for t in tasks
+                if isinstance(t, dict)
+            }
+            torrents = rt.get_data("torrents", {}) or {}
+            if not isinstance(torrents, dict):
+                return
+            removed = 0
+            for key in list(torrents.keys()):
+                value = torrents.get(key)
+                # 仅清理插件自身登记的布尔占位；真实种子任务记录由 monitor 维护
+                if value is True and key not in alive:
+                    torrents.pop(key, None)
+                    removed += 1
+                elif isinstance(value, dict):
+                    # 已无下载器任务且最近一次检查时间过久的种子任务由 monitor 的缺失阈值逻辑处理，不在此处删
+                    pass
+            if removed:
+                rt.save_data("torrents", torrents)
+                del is_subscription_download_task
+        except Exception as exc:
+            rt.log("warning", f"清理过期下载任务跟踪失败：{exc}")
 
     @staticmethod
     def _episodes_from_task(task: Dict[str, Any], media: Dict[str, Any]) -> List[int]:
@@ -550,7 +611,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
         return eventmanager.dispatch(event_type, Event(_SafeEvent(payload, event_type=event_type)), instance)
 
-    def _dispatch_episodes_refresh(self, rt: Any, instance: Any, row: Dict[str, Any]) -> None:
+    def _dispatch_episodes_refresh(self, rt: Any, instance: Any, row: Dict[str, Any], previous_total: int = 0) -> None:
         """CineCircuit 集数刷新（edge 变化）→ 模拟 MP SubscribeEpisodesRefresh 链式事件。"""
         from .compat.core import SubscribeEpisodesRefreshEventData
         from .compat.oper import SubscribeOper
@@ -573,6 +634,11 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 current_total_episode=total,
                 scene="cc_total_changed",
             )
+            # 把上次总集数作为基线写入 data，供波动记录按变化判断
+            try:
+                data.previous_total_episode = int(previous_total or 0)
+            except Exception:
+                pass
             self._dispatch_mp_event(instance, "SubscribeEpisodesRefresh", data)
         except Exception as exc:
             rt.log("warning", f"模拟集数刷新事件失败 id={row.get('id')}: {exc}")
@@ -658,6 +724,23 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             except Exception as exc:
                 rt.log("warning", f"完成守卫预判失败：{exc}")
 
+    def _spawn_delayed_search(self, rt: Any, instance: Any, subscribe_id: str) -> None:
+        """手动运行路径下 also 为删除后补搜等短延迟搜索提供定时触发（tick 环境已由原始 Timer 处理）。"""
+        try:
+            chain = getattr(instance, "_subscribe_chain", None)
+            sid = str(subscribe_id or "")
+            if chain is None or not sid:
+                return
+            # 仅当配置开启自动补搜时立即在后台触发（手动路径没有后续 Timer 的 tick 上下文）
+            cfg = getattr(instance, "_config", None)
+            if cfg is None or not getattr(cfg, "auto_search_when_delete", True):
+                return
+            import threading
+
+            threading.Timer(8.0, lambda: chain.search(sid=sid)).start()
+        except Exception as exc:
+            rt.log("warning", f"安排删种后补搜失败 id={subscribe_id}: {exc}")
+
     # ------------------------------------------------------------------ tick / manual
     def _run_manual(self, context: PluginContext) -> Dict[str, Any]:
         rt = None
@@ -666,6 +749,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             if not cfg.get("enabled"):
                 return {"status": "idle", "skipped": True, "reason": "plugin_disabled"}
             self._sync_subscription_snapshot(rt)
+            self._sync_download_tasks(rt, instance)
             instance._onlyonce = False
             instance.run_all_checks()
             self._sync_subscription_snapshot(rt)
@@ -683,9 +767,13 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 rt.log("error", f"手动运行失败：{exc}")
             return {"status": "error", "message": str(exc)}
 
-    def _consume_one_shot_switches(self, rt: Any, cfg: Dict[str, Any]) -> None:
-        """一次性开关已执行：写回配置复位（CC 配置自身不消费开关，插件主动清理避免重复执行）。"""
-        flags = [key for key in ("onlyonce", "reset_task", "backfill_best_version_now") if cfg.get(key) or cfg.get(f"_consumed_{key}")]
+    def _consume_one_shot_switches(self, rt: Any, cfg: Dict[str, Any], keys: Optional[List[str]] = None) -> None:
+        """一次性开关已执行：写回配置复位（CC 配置自身不消费开关，插件主动清理避免重复执行）。
+
+        只复位本次实际执行的开关；未命中的开关保留原值，由后续 tick 继续处理。
+        """
+        target_keys = list(keys or ["onlyonce", "reset_task", "backfill_best_version_now"])
+        flags = [key for key in target_keys if cfg.get(key) and not cfg.get(f"_consumed_{key}")]
         if not flags or rt.context is None:
             return
         try:
@@ -714,21 +802,17 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 state = {}
             executed: List[str] = []
 
-            # 自动纠错存量回填一次性开关：init_plugin 执行后已复位，仅在尚未执行时补触达
-            if cfg.get("backfill_best_version_now"):
-                try:
-                    backfill = getattr(instance, "_run_backfill_now", None)
-                    if callable(backfill):
-                        backfill()
-                    executed.append("backfill")
-                    self._consume_one_shot_switches(rt, cfg)
-                except Exception as exc:
-                    rt.log("warning", f"存量洗版回填失败：{exc}")
-            # 一次性动作：立即运行一次（由 init_plugin 消费开关但不会自动跑，这里补跑）
+            # 一次性动作：立即运行一次（CC 每次 bootstrap 都会重新执行 init_plugin，
+            # 只有 _run_tick 内显式调度 run_all_checks，避免只设置 _onlyonce 却漏跑）
             if cfg.get("onlyonce"):
                 rt.log("info", "立即运行一次：开始全量巡检")
                 self._sync_subscription_snapshot(rt)
-                instance.run_all_checks()
+                try:
+                    self._sync_download_tasks(rt, instance)
+                    instance.run_all_checks()
+                finally:
+                    # 无论巡检是否成功都复位开关，避免每次 tick 重复触发全量巡检
+                    self._consume_one_shot_switches(rt, cfg, ["onlyonce"])
                 state.update(
                     {
                         "meta": now,
@@ -740,7 +824,6 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 )
                 rt.save_data("scheduler_state", state)
                 self._sync_subscription_snapshot(rt)
-                self._consume_one_shot_switches(rt, cfg)
                 return {"success": True, "executed": ["onlyonce"]}
 
             self._sync_subscription_snapshot(rt)
@@ -867,17 +950,18 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             "mediainfo": mediainfo.to_dict() if mediainfo is not None else None,
         }
         self._dispatch_mp_event(instance, EventType.SubscribeAdded, event_data)
-        # 同步快照，避免下一次 tick 重复触发新增事件
+        # 同步快照（重新读取事件处理后的状态），避免下一次 tick 重复触发新增事件或误报状态变更
         snapshot = rt.get_data("sub_snapshot", {}) or {}
         if isinstance(snapshot, dict):
+            fresh = oper.get(sid) or subscribe
             snapshot[sid] = {
-                "state": str(getattr(subscribe, "state", "") or ""),
-                "enabled": bool(getattr(subscribe, "enabled", True)),
-                "title": getattr(subscribe, "name", ""),
-                "season": getattr(subscribe, "season", None),
-                "total_episode": int(getattr(subscribe, "total_episode", 0) or 0),
-                "best_version": bool(getattr(subscribe, "best_version", False)),
-                "best_version_full": bool(getattr(subscribe, "best_version_full", False)),
+                "state": str(getattr(fresh, "state", "") or "").upper(),
+                "enabled": bool(getattr(fresh, "enabled", True)),
+                "title": getattr(fresh, "name", ""),
+                "season": getattr(fresh, "season", None),
+                "total_episode": int(getattr(fresh, "total_episode", 0) or 0),
+                "best_version": bool(getattr(fresh, "best_version", False)),
+                "best_version_full": bool(getattr(fresh, "best_version_full", False)),
             }
             rt.save_data("sub_snapshot", snapshot)
         return {"status": "ok", "subscription_id": sid}
@@ -892,7 +976,8 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         downloader_id = str(data.get("downloader_id") or "").strip()
         if not torrent_hash:
             return {"status": "ignored", "reason": "missing_hash"}
-        if not rt.get_data("torrents", {}).get(torrent_hash):
+        monitored = rt.get_data("torrents", {}).get(torrent_hash)
+        if not isinstance(monitored, dict):
             return {"status": "ignored", "reason": "not_monitored"}
         helper = DownloaderHelper()
         task = None
@@ -1031,7 +1116,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
     @staticmethod
     def _match_organizer_record_by_identity(rows: Any, subscribe_id: str, item_name: str = "") -> Any:
         """整理完成事件缺 hash/路径时，按订阅身份匹配最近的同订阅成功整理记录。"""
-        from .compat.oper import SubscribeOper, _from_organizer_row, _query_success_histories
+        from .compat.oper import SubscribeOper, _from_organizer_row
 
         try:
             subscribe = SubscribeOper().get(subscribe_id)
@@ -1041,22 +1126,19 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             return None
         target_source = str(subscribe.media_source.value if hasattr(subscribe.media_source, "value") else subscribe.media_source)
         target_id = str(subscribe.media_id)
-        cc_type = "tv" if str(subscribe.type or "").startswith("电视剧") else "movie"
         for row in rows:
             if not getattr(row, "subscription_id", None):
                 continue
             if str(getattr(row, "subscription_id", "")) != str(subscribe_id):
                 continue
             record = _from_organizer_row(row)
-            record_source = str(record.source_key or "")
-            record_id = str(record.source_id or "")
-            # 仅当记录带有媒体身份时比对；无身份记录的 subscription_id 已一致即可
+            # record.source_key 已是 CC 规范（tmdb/douban...）；media_id 为媒体身份 ID
+            record_source = str(getattr(record, "source_key", "") or "")
+            record_id = str(getattr(record, "media_id", "") or "")
             if target_source and record_source and record_source != target_source:
                 continue
             if target_id and record_id and record_id != target_id:
                 continue
-            del cc_type
             return record
-        del _query_success_histories
         return None
 

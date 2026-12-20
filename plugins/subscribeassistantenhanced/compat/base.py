@@ -224,6 +224,16 @@ def _post_message(kwargs: Dict[str, Any]) -> Any:
         if gateway is None:
             logger.info(f"[通知] {title}: {text}")
             return None
+        # 插件 config.notify 是订阅助手的通知总开关；Gateway.enabled 可能来自 notification_enabled 等宿主字段
+        # 需要与插件配置保持一致：未显式开启时不走网关，避免默认值被忽略导致订阅通知静默不达。
+        try:
+            rt_cfg = getattr(runtime, "config", {}) or {}
+            if rt_cfg.get("notify") is False:
+                logger.info(f"[通知已关闭] {title}")
+                return None
+        except Exception:
+            pass
+        # 插件配置 notify=True 且插件已启用时确保网关放行（CC 网关 enabled 可能来自未显式保存的宿主开关）
         if hasattr(gateway, "enabled"):
             gateway.enabled = True
         payload = text if isinstance(text, str) else str(text or "")

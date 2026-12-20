@@ -90,6 +90,19 @@ def _tmdb_episodes_sync(tmdbid: Any, season: Any, episode_group: Optional[str] =
                 log_warning(f"TMDB 分集查询失败 tmdb={tmdb_id} S{season_number}: {exc}")
                 return []
             episodes = list((data or {}).get("episodes") or [])
+            if not episodes:
+                # 部分 TMDB 特别季/未开播季 season 接口返回空集表；回退到剧集详情下一集/上一集字段
+                try:
+                    detail = await adapter.get_json(f"/3/tv/{tmdb_id}", params=params)
+                    season_row = next(
+                        (item for item in (detail or {}).get("seasons") or [] if int(item.get("season_number") or 0) == season_number),
+                        None,
+                    )
+                    last_ep = (detail or {}).get("last_episode_to_air") or {}
+                    if season_row and last_ep.get("season_number") == season_number and int(last_ep.get("episode_number") or 0) > 0:
+                        episodes = [last_ep]
+                except Exception:
+                    pass
         result = []
         for item in episodes:
             if not isinstance(item, dict):
@@ -782,13 +795,16 @@ class StorageChain:
         pass
 
     def delete_media_file(self, fileitem: Any) -> bool:
-        """删除本地媒体文件；仅支持本机挂载路径，拒绝空路径。"""
+        """删除本地媒体文件；仅支持本机挂载路径，拒绝空路径与非本地存储。"""
         path = ""
+        storage = "local"
         if isinstance(fileitem, dict):
             path = str(fileitem.get("path") or "")
+            storage = str(fileitem.get("storage") or fileitem.get("type") or "local")
         else:
             path = str(getattr(fileitem, "path", "") or "")
-        if not path:
+            storage = str(getattr(fileitem, "storage", "") or getattr(fileitem, "type", "") or "local")
+        if not path or storage not in {"local", "", "LocalStorage"}:
             return False
         try:
             if not os.path.isfile(path):
@@ -822,7 +838,7 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
         qb_state = "error"
     elif completed:
         qb_state = "uploading"
-    elif task.get("paused"):
+    elif task.get("paused") or "paused" in lowered or "stopped" in lowered:
         qb_state = "pausedDL"
     elif "queued" in lowered or "pending" in lowered:
         qb_state = "queueddl"
@@ -969,6 +985,9 @@ def _torrent_completed(row: Dict[str, Any]) -> bool:
         progress = float(row.get("progress") if row.get("progress") is not None else 0)
     except (TypeError, ValueError):
         progress = 0.0
+    # CC 标准任务 progress 为 0~100；部分适配器偶见 0~1 小数，兼容判断
+    if 0 < progress <= 1:
+        progress *= 100
     return progress >= 99.999 or bool(row.get("completed"))
 
 

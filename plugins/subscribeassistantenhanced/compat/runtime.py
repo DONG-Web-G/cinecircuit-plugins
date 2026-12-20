@@ -28,6 +28,7 @@ class Runtime:
         self.state = None
         self.target_plugin: Any = None
         self.module_cache: Dict[str, Any] = {}
+        self._data_scopes: Dict[int, Any] = {}
         self.logger = context.logger if context is not None else None
         try:
             from app.modules.config.service import ConfigService
@@ -52,7 +53,11 @@ class Runtime:
             self.state = self.context.state
         if self.state is None:
             raise RuntimeError("插件状态存储不可用")
-        return self.state.scoped("data")
+        scope = self._data_scopes.get(id(self.state))
+        if scope is None:
+            scope = self.state.scoped("data")
+            self._data_scopes[id(self.state)] = scope
+        return scope
 
     def get_data(self, key: str, default: Any = None) -> Any:
         name = str(key)
@@ -103,6 +108,14 @@ class Runtime:
             chunks = [encoded[i : i + chunk_size] for i in range(0, len(encoded), chunk_size)]
             for i, chunk in enumerate(chunks):
                 ns.set(f"c:{name}:{i}", chunk)
+            # 清理旧版本多余的尾部分块
+            if isinstance(old, dict) and old.get("__chunked__"):
+                old_count = int(old.get("count") or 0)
+                for i in range(len(chunks), old_count):
+                    try:
+                        ns.delete(f"c:{name}:{i}")
+                    except Exception:
+                        pass
             ns.set(
                 "k:" + name,
                 {
@@ -195,6 +208,13 @@ def _async_box() -> Dict[str, Any]:
 
 def run_async(coro: Any, timeout: float = 90.0) -> Any:
     """在扩展服务进程内常驻事件循环执行协程（同步调用方使用）。"""
+    try:
+        running = asyncio.get_running_loop()
+    except RuntimeError:
+        running = None
+    if running is not None:
+        # 已在事件循环线程内（如宿主协程里误调用同步兼容函数）：不能阻塞等待同一循环
+        raise RuntimeError("run_async 不能在已运行的事件循环线程中调用")
     with _ASYNC_LOCK:
         box = _async_box()
         loop = box.get("loop")
@@ -209,4 +229,10 @@ def run_async(coro: Any, timeout: float = 90.0) -> Any:
             thread = threading.Thread(target=_runner, name="sae-async", daemon=True)
             thread.start()
             box["thread"] = thread
-    return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=timeout)
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    try:
+        return future.result(timeout=timeout)
+    except BaseException:
+        # 超时/取消时取消底层任务，避免遗留协程继续占用资源
+        future.cancel()
+        raise
