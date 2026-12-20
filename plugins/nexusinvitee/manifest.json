@@ -1,7 +1,7 @@
 {
   "id": "nexusinvitee",
   "name": "后宫管理系统",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
   "icon": "mdi-account-group-outline",
   "api_version": 1,
@@ -37,10 +37,10 @@
         "section": "recalc"
       },
       {
-        "key": "notify",
+        "key": "notification_enabled",
         "input_type": "switch",
         "label": "发送通知",
-        "description": "刷新完成后通过 CineCircuit 系统通知渠道推送刷新结果与统计",
+        "description": "刷新完成后通过 CineCircuit 系统通知渠道推送刷新结果与统计（原“发送通知”开关）",
         "default": false,
         "icon": "mdi-bell-ring-outline",
         "section": "recalc"

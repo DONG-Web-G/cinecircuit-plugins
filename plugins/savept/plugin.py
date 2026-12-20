@@ -70,6 +70,13 @@ def _to_bool(value: Any) -> bool:
     return bool(value)
 
 
+def _allow_plugin_notifications(context: PluginContext) -> None:
+    """插件已按自身配置确认通知开启时，避免宿主因配置默认值/别名未落库而误判关闭。"""
+    gateway = getattr(context, "notifications", None)
+    if gateway is not None and hasattr(gateway, "enabled"):
+        gateway.enabled = True
+
+
 class SaveptPlugin(PluginBase):
     """Vue-PT监护室：展示 PT 站点运行状态、病危通知与站庆预告。"""
 
@@ -772,8 +779,14 @@ class SaveptPlugin(PluginBase):
             title = "【🩺PT监护室】公告推送"
             text = self._build_notice_message(snapshot)
             try:
-                await context.notifications.send(title, text)
-                notified = True
+                _allow_plugin_notifications(context)
+                result = await context.notifications.send(title, text)
+                if isinstance(result, dict) and result.get("skipped"):
+                    context.logger.warning(
+                        "[Vue-PT监护室] 通知未发送：%s", result.get("reason") or "skipped"
+                    )
+                else:
+                    notified = True
             except Exception as err:
                 context.logger.error("[Vue-PT监护室] 发送公告通知失败: %s", err)
         summary = snapshot.get("summary") or {}

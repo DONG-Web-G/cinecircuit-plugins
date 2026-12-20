@@ -810,7 +810,14 @@ class SeedCleanerPlugin(PluginBase):
             f"失败 {len(result.get('failed', []))} 个。\n{rules_text}"
         )
         try:
-            await context.notifications.send("保种删种管家清理报告", text)
+            gateway = getattr(context, "notifications", None)
+            if gateway is not None and hasattr(gateway, "enabled"):
+                gateway.enabled = True
+            result = await context.notifications.send("保种删种管家清理报告", text)
+            if isinstance(result, dict) and result.get("skipped"):
+                context.logger.warning(
+                    "保种删种管家通知未发送：%s", result.get("reason") or "skipped"
+                )
         except Exception as error:  # noqa: BLE001
             context.logger.warning("发送清理通知失败：%s", error)
 

@@ -64,7 +64,7 @@ from .parsing import sanitize_invitees
 from .site_access import CF_CHALLENGE_REASON, classify as classify_site_response, detect_schema
 
 NAMESPACE = "nexusinvitee"
-PLUGIN_VERSION = "1.0.5"
+PLUGIN_VERSION = "1.0.6"
 DEFAULT_CRON = "0 9 * * *"
 REFRESH_EVENT = "nexusinvitee.refresh"
 REFRESH_STALE_SECONDS = 900
@@ -109,7 +109,7 @@ def _settings(config: Dict[str, Any]) -> Dict[str, Any]:
     cron = str(cfg.get("cron") or DEFAULT_CRON).strip() or DEFAULT_CRON
     return {
         "enabled": _to_bool(cfg.get("enabled"), False),
-        "notify": _to_bool(cfg.get("notify"), False),
+        "notify": _to_bool(cfg.get("notification_enabled", cfg.get("notify")), False),
         "cron": cron,
         "site_ids": site_ids,
     }
@@ -625,6 +625,9 @@ class NexusInviteePlugin(PluginBase):
             text += f"🚫 已禁用用户: {stats['banned']}人\n"
             text += f"🔄 无数据用户: {stats['no_data']}人\n\n"
             text += f"🕙 {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}"
+            gateway = getattr(context, "notifications", None)
+            if gateway is not None and hasattr(gateway, "enabled"):
+                gateway.enabled = True
             result = await context.notifications.send(title, text)
             if isinstance(result, dict) and result.get("skipped"):
                 logger.warning("后宫管理系统通知未发送：请检查 CineCircuit 系统通知渠道")

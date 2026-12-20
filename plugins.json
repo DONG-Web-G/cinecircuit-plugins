@@ -100,7 +100,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.10",
+        "version": "1.0.11",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -190,8 +190,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.10-16babe49651fd5ac.zip",
-      "sha256": "16babe49651fd5acb7acf0c7afccb2e197516b80ee344ef268032302684500d5",
+      "package_url": "packages/savept-1.0.11-12efe8b9360ad100.zip",
+      "sha256": "12efe8b9360ad100aa43ad4b9e0439e075145fbcb37d8a9c5f4306131429a90c",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -201,7 +201,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -496,8 +496,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.8-829ba9de0181431f.zip",
-      "sha256": "829ba9de0181431f41823ababd12c84dc3c212de4b90233e9c96b20da288d602",
+      "package_url": "packages/fengchaosignin-1.0.9-dca8aff3e2635816.zip",
+      "sha256": "dca8aff3e2635816e31335b118b4a2227caea7762fd6cb3e56c732f75af081cc",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -584,7 +584,7 @@
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.13",
+        "version": "1.0.14",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -716,8 +716,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.13-6567cd67a69fea8a.zip",
-      "sha256": "6567cd67a69fea8a83d0e1a0d13ea8f014ebade3b31df6fc1bac7c47aa7c235f",
+      "package_url": "packages/seedcleaner-1.0.14-a4a949dd13bf8afd.zip",
+      "sha256": "a4a949dd13bf8afdda88847e8c10b71a1fd55a05818ab413e434918342d40b30",
       "documentation": {
         "readme": "plugins/seedcleaner/README.md",
         "changelog": "plugins/seedcleaner/CHANGELOG.md"
@@ -727,7 +727,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -854,8 +854,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.7-b1e2eac1c815503b.zip",
-      "sha256": "b1e2eac1c815503bd6d58e28a98a80d37d7eba1ab6aa14e0ba70b5027df7d50d",
+      "package_url": "packages/subscribereminder-1.0.8-8b43a28af6e7f94e.zip",
+      "sha256": "8b43a28af6e7f94ef8e1b4c6f41e17c481a8062fe73eebd2ad25d92c27e1472e",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
@@ -865,7 +865,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.18",
+        "version": "1.0.19",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -969,8 +969,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.18-263b2daa037b2f69.zip",
-      "sha256": "263b2daa037b2f6997d1939908098aca83cd593d5b2179d79bd495a393ab0bdc",
+      "package_url": "packages/sitedailystatistic-1.0.19-a89ba1f2d0cd9d82.zip",
+      "sha256": "a89ba1f2d0cd9d8217fd0f6ef64c314458707dff3ae74a14c6dcf24f0bbe1eea",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -1937,7 +1937,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -1972,10 +1972,10 @@
               "section": "recalc"
             },
             {
-              "key": "notify",
+              "key": "notification_enabled",
               "input_type": "switch",
               "label": "发送通知",
-              "description": "刷新完成后通过 CineCircuit 系统通知渠道推送刷新结果与统计",
+              "description": "刷新完成后通过 CineCircuit 系统通知渠道推送刷新结果与统计（原“发送通知”开关）",
               "default": false,
               "icon": "mdi-bell-ring-outline",
               "section": "recalc"
@@ -2024,8 +2024,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.5-8f66f2d59c0db98b.zip",
-      "sha256": "8f66f2d59c0db98b64d4e8939275d7d2178c498aaa2285b79950eabb31d35698",
+      "package_url": "packages/nexusinvitee-1.0.6-46ed405b0ebc03e4.zip",
+      "sha256": "46ed405b0ebc03e410808a188aa45666244f60d81d1ada72d43554dac9ee4e4a",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"
@@ -2124,7 +2124,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.1.7",
+        "version": "1.1.8",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2281,8 +2281,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.1.7-30c7c62f828e3405.zip",
-      "sha256": "30c7c62f828e340598346a2a5511e31d52a4edbadb5e930b65c2f7e7387539a8",
+      "package_url": "packages/magicflow-1.1.8-cb74b62f8d235b48.zip",
+      "sha256": "cb74b62f8d235b480eacd93bcb198392f956588d9d36a102293c8f6321a7a432",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"

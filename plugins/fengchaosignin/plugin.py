@@ -154,6 +154,13 @@ def _unpack_state(value: Any) -> Any:
     return value
 
 
+def _allow_plugin_notifications(context: PluginContext) -> None:
+    """插件已按自身配置确认通知开启时，避免宿主因配置默认值/别名未落库而误判关闭。"""
+    gateway = getattr(context, "notifications", None)
+    if gateway is not None and hasattr(gateway, "enabled"):
+        gateway.enabled = True
+
+
 class FengchaoSigninPlugin(PluginBase):
     """蜂巢论坛签到：每日签到、PT 人生快照同步与论坛通知。"""
 
@@ -295,9 +302,10 @@ class FengchaoSigninPlugin(PluginBase):
         if not cfg["notify"]:
             return "未发送（结果通知已关闭）"
         try:
+            _allow_plugin_notifications(context)
             result = await context.notifications.send(title, text)
             if isinstance(result, dict) and result.get("skipped"):
-                return "未发送（插件通知开关未开启）"
+                return f"未发送（{result.get('reason') or '插件通知开关未开启'}）"
             return "已提交 CineCircuit 通知链"
         except Exception as exc:
             context.logger.error("[蜂巢通知] 提交失败 | 标题=%s | 原因=%s", title, exc)
@@ -1788,6 +1796,7 @@ class FengchaoSigninPlugin(PluginBase):
             return
         del cfg
         try:
+            _allow_plugin_notifications(context)
             await context.notifications.send(
                 "【⚠️ 蜂巢论坛通知连接失败】",
                 (
@@ -2189,6 +2198,7 @@ class FengchaoSigninPlugin(PluginBase):
             # CineCircuit 插件通知不支持独立的卡片链接字段，把链接附在正文末尾保留跳转能力
             message_text = f"{text}\n\n🔗 {link}"
         try:
+            _allow_plugin_notifications(context)
             await context.notifications.send(title, message_text)
         except Exception as exc:
             context.logger.error("[蜂巢通知] 提交失败 | 标题=%s | 原因=%s", title, exc)

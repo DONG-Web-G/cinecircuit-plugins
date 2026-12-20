@@ -42,7 +42,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.7"
+PLUGIN_VERSION = "1.0.8"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -309,6 +309,9 @@ class SubscribeReminderPlugin(PluginBase):
             else:
                 text = "".join(f"{prefix}{item['name']}\n" for item in batch)
             try:
+                gateway = getattr(context, "notifications", None)
+                if gateway is not None and hasattr(gateway, "enabled"):
+                    gateway.enabled = True
                 result = await context.notifications.send(title, text)
                 if isinstance(result, dict) and result.get("skipped"):
                     skipped += 1

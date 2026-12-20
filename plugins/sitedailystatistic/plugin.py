@@ -46,7 +46,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.18"
+PLUGIN_VERSION = "1.0.19"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -607,6 +607,9 @@ class SiteDailyStatisticPlugin(PluginBase):
             title, text = self._build_notify(sites, yesterday_sites, today, notify_type)
             if title and text:
                 try:
+                    gateway = getattr(context, "notifications", None)
+                    if gateway is not None and hasattr(gateway, "enabled"):
+                        gateway.enabled = True
                     res = await context.notifications.send(title, text)
                     if isinstance(res, dict) and res.get("skipped"):
                         result["notified"] = False

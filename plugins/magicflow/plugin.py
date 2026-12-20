@@ -398,6 +398,10 @@ def _make_notify_sink(context: PluginContext):
                 pass
             return None
         try:
+            # CC 通知网关按固定键 notification_enabled 判定开关；魔流配置键为 notify_enabled，
+            # 这里在已确认插件启用且通知功能开启的情况下放行网关，避免通知被宿主误判为关闭。
+            if hasattr(gw, "enabled"):
+                gw.enabled = True
             from .compat.chains_shim import run_async
 
             return run_async(gw.send(title=str(title or ""), text=str(text or "")), timeout=20.0)

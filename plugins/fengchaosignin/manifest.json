@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-calendar-check-outline",
   "api_version": 2,
