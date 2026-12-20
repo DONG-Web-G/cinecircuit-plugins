@@ -340,8 +340,11 @@ class _Mutation:
     def update(self, subscribe_id: Any, payload: Dict[str, Any], actor: Any = None, scene: str = "") -> Optional[Dict[str, Any]]:
         from .oper import SubscribeOper
 
+        del actor, scene
         oper = SubscribeOper()
-        updated = oper.update(str(subscribe_id), dict(payload or {}))
+        data = dict(payload or {})
+        # MP 语义：mutation.update 写入 mp 字段；state=N 的待定/启用由 update 状态映射处理
+        updated = oper.update(str(subscribe_id), data)
         return updated.to_dict() if updated is not None else None
 
 
@@ -759,8 +762,19 @@ class TorrentsChain:
         pass
 
     def get_subscribe_cache_candidates(self, subscribe: Any = None, **kwargs: Any) -> List[Any]:
-        # CC 插件运行时无主程序站点缓存候选读取接口；返回空列表即安全跳过站点证据扫描。
-        return []
+        """读取 CineCircuit 订阅来源缓存（/config/cache/subscription-sources）中与订阅匹配的候选。
+
+        仅做只读扫描；候选上下文带上订阅的规范媒体身份，供站点证据扫描归一为 S 信号快照。
+        """
+        if subscribe is None:
+            return []
+        try:
+            from ._site_candidates import collect_subscribe_cache_candidates
+
+            return collect_subscribe_cache_candidates(subscribe, **kwargs)
+        except Exception as exc:
+            log_warning(f"读取站点缓存候选失败：{exc}")
+            return []
 
 
 class StorageChain:
@@ -910,6 +924,54 @@ def _organizer_completed_task(torrent_hash: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+class _ExecutedTorrents:
+    """MoviePilot Downloader.instance.get_torrents 返回的列表支持 for/all/delete 等便捷方法。"""
+
+    def __init__(self, rows: List[Dict[str, Any]]) -> None:
+        self._rows = list(rows or [])
+
+    def __iter__(self):
+        return iter(self._rows)
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __getitem__(self, index: Any) -> Any:
+        return self._rows[index]
+
+    def __bool__(self) -> bool:
+        return bool(self._rows)
+
+    def all(self) -> "_ExecutedTorrents":
+        return self
+
+    def first(self) -> Optional[Dict[str, Any]]:
+        return self._rows[0] if self._rows else None
+
+    def completed(self) -> "_ExecutedTorrents":
+        return _ExecutedTorrents([row for row in self._rows if _torrent_completed(row)])
+
+    def downloading(self) -> "_ExecutedTorrents":
+        return _ExecutedTorrents([row for row in self._rows if not _torrent_completed(row)])
+
+    def paused(self) -> "_ExecutedTorrents":
+        return _ExecutedTorrents([
+            row for row in self._rows
+            if str(row.get("state") or "").lower() in {"pauseddl", "pausedup", "stoppeddl", "stoppedup"}
+        ])
+
+
+def _torrent_completed(row: Dict[str, Any]) -> bool:
+    state = str(row.get("state") or "").lower()
+    if state in {"uploading", "stalledup", "checkingup", "pausedup", "stoppedup", "queuedup", "forcedup", "seeding"}:
+        return True
+    try:
+        progress = float(row.get("progress") if row.get("progress") is not None else 0)
+    except (TypeError, ValueError):
+        progress = 0.0
+    return progress >= 99.999 or bool(row.get("completed"))
+
+
 class _DownloaderInstanceProxy:
     def __init__(self, helper: "DownloaderHelper", downloader: Dict[str, Any]) -> None:
         self._helper = helper
@@ -934,12 +996,14 @@ class _DownloaderInstanceProxy:
             if hashes:
                 for torrent_hash in hashes:
                     task = await adapter.find_task(torrent_hash)
+                    if not task:
+                        completed = _organizer_completed_task(torrent_hash)
+                        if completed:
+                            rows.append(completed)
+                            continue
+                        task = await adapter.find_task(torrent_hash.lower())
                     if task:
                         rows.append(_task_to_qb_like(task))
-                        continue
-                    completed = _organizer_completed_task(torrent_hash)
-                    if completed:
-                        rows.append(completed)
             else:
                 tag = current_runtime().config_service.get_download_task_tag()
                 tasks = await adapter.list_tasks(tag, include_completed=True, limit=500)
@@ -948,9 +1012,9 @@ class _DownloaderInstanceProxy:
 
         try:
             rows = _run(load(), timeout=30)
-            return rows, None
+            return _ExecutedTorrents(rows), None
         except Exception as exc:
-            return [], str(exc)
+            return _ExecutedTorrents([]), str(exc)
 
     def delete_torrents(self, delete_file: bool = True, ids: Any = None) -> bool:
         hashes = ids if isinstance(ids, (list, tuple, set)) else [ids]
@@ -967,6 +1031,48 @@ class _DownloaderInstanceProxy:
         except Exception as exc:
             log_warning(f"删除下载任务失败 hash={hashes}: {exc}")
             return False
+
+    def pause_torrents(self, ids: Any = None) -> bool:
+        hashes = ids if isinstance(ids, (list, tuple, set)) else [ids]
+        hashes = [str(item) for item in hashes if item]
+
+        async def pause() -> None:
+            adapter = self._adapter()
+            for torrent_hash in hashes:
+                await adapter.operate(torrent_hash, "pause")
+
+        try:
+            _run(pause(), timeout=30)
+            return True
+        except Exception as exc:
+            log_warning(f"暂停下载任务失败 hash={hashes}: {exc}")
+            return False
+
+    def resume_torrents(self, ids: Any = None) -> bool:
+        hashes = ids if isinstance(ids, (list, tuple, set)) else [ids]
+        hashes = [str(item) for item in hashes if item]
+
+        async def resume() -> None:
+            adapter = self._adapter()
+            for torrent_hash in hashes:
+                await adapter.operate(torrent_hash, "resume")
+
+        try:
+            _run(resume(), timeout=30)
+            return True
+        except Exception as exc:
+            log_warning(f"恢复下载任务失败 hash={hashes}: {exc}")
+            return False
+
+    def has_torrent(self, torrent_hash: str) -> Optional[bool]:
+        """探测种子是否存在于该下载器；查询失败返回 None。"""
+        target = str(torrent_hash or "").strip()
+        if not target:
+            return None
+        hashes, error = self.get_torrents(ids=[target])
+        if error:
+            return None
+        return bool(hashes)
 
 
 class _DownloaderServiceProxy:
@@ -1030,6 +1136,16 @@ class DownloaderHelper:
             return services[target]
         for item in self._downloaders():
             if str(item.get("uid") or "") == target or str(item.get("name") or "") == target:
+                return _DownloaderServiceProxy(self, item)
+        # 未指定下载器或名称未命中（CC 任务可能只带 uid/类型）时回退首个可用下载器
+        if not name or target.lower() in {"default", "unknown", "none"}:
+            for key in ("active", ""):
+                pass
+            items = self._downloaders()
+            if items:
+                return _DownloaderServiceProxy(self, items[0])
+        for item in self._downloaders():
+            if str(item.get("type") or "").lower() == target.lower():
                 return _DownloaderServiceProxy(self, item)
         return None
 

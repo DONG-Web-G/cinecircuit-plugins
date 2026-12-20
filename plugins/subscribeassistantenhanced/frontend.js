@@ -224,6 +224,7 @@ const __SAE_HOST_STYLE__ = [
   ".sae-mp-spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(128,128,128,.28);border-top-color:rgb(var(--v-theme-primary,25,118,210));animation:sae-mp-spin .8s linear infinite}",
   "@keyframes sae-mp-spin{to{transform:rotate(360deg)}}",
   ".sae-mp-error{padding:20px;font-size:13px;color:rgb(var(--v-theme-error,198,40,40));white-space:pre-wrap;word-break:break-word}",
+  ".sae-group-nav__help{display:none!important}",
   "@media(max-width:959px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{position:fixed!important;inset:0!important;width:calc(100vw - 16px)!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:none!important;margin:auto!important;border-radius:14px!important}}",
   "@media(max-width:480px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{width:calc(100vw - 8px)!important;height:calc(100dvh - 8px)!important;border-radius:12px!important}}",
 ].join("\n");

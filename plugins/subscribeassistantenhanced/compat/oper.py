@@ -102,6 +102,103 @@ def _parse_iso_local(value: Any) -> str:
 
 
 # ------------------------------------------------------------------ 插件扩展数据
+def _cc_task_tag() -> str:
+    try:
+        return str(current_runtime().config_service.get_download_task_tag() or "")
+    except Exception:
+        return ""
+
+
+def is_subscription_download_task(task: Any) -> bool:
+    """判断 CC 下载任务是否属于订阅下载（带订阅归属或订阅任务标签）。"""
+    if not isinstance(task, dict):
+        return False
+    media = task.get("media") if isinstance(task.get("media"), dict) else {}
+    if str(media.get("subscription_id") or "").strip():
+        return True
+    meta = task.get("metadata") if isinstance(task.get("metadata"), dict) else {}
+    if str(meta.get("subscription_id") or "").strip():
+        return True
+    tag = _cc_task_tag()
+    if tag:
+        tags = task.get("tags")
+        if isinstance(tags, str):
+            tags = [part.strip() for part in tags.replace("，", ",").split(",") if part.strip()]
+        if isinstance(tags, (list, tuple, set)) and tag in {str(item) for item in tags}:
+            return True
+    return False
+
+
+def resolve_subscription_for_task(task: Any, oper: Optional["SubscribeOper"] = None) -> Tuple[Optional["Subscribe"], str]:
+    """按 CC 下载任务的媒体归属/标题解析关联订阅，返回 (订阅, 订阅ID)。"""
+    if not isinstance(task, dict):
+        return None, ""
+    oper = oper or SubscribeOper()
+    media = task.get("media") if isinstance(task.get("media"), dict) else {}
+    meta = task.get("metadata") if isinstance(task.get("metadata"), dict) else {}
+    sub_id = str(media.get("subscription_id") or meta.get("subscription_id") or "").strip()
+    if not sub_id:
+        try:
+            from app.modules.downloads.task_media import DownloadTaskMedia
+
+            stored = None
+            try:
+                stored = DownloadTaskMedia._stored_media_payload(
+                    None,
+                    added_on=int(task.get("added_on") or 0),
+                )
+            except Exception:
+                stored = None
+            del stored
+        except Exception:
+            pass
+    if sub_id:
+        subscribe = oper.get(sub_id)
+        if subscribe is not None:
+            return subscribe, sub_id
+    # 回退：按 source_key/source_id + season + media_type 精确匹配
+    source_key = str(media.get("source_key") or meta.get("source_key") or "").strip().lower()
+    source_id = str(media.get("source_id") or meta.get("source_id") or "").strip()
+    title = str(media.get("title") or "").strip()
+    season_raw = str(media.get("season_episode") or media.get("season") or "").strip()
+    if source_key and source_id:
+        try:
+            rows = current_runtime().config_service.get_subscriptions() or []
+        except Exception:
+            rows = []
+        season_val: Optional[int] = None
+        try:
+            sm = re.search(r"S(\d{1,2})", season_raw, re.I)
+            if sm:
+                season_val = int(sm.group(1))
+        except Exception:
+            season_val = None
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if str(row.get("source_key") or "").lower() != source_key:
+                continue
+            if str(row.get("source_id") or "") != source_id:
+                continue
+            if season_val is not None:
+                row_season = str(row.get("season") or "").lstrip("Ss")
+                if row_season.isdigit() and int(row_season) != season_val:
+                    continue
+            try:
+                item = Subscribe(oper, row)
+                return item, str(row.get("id") or "")
+            except Exception:
+                continue
+    if title:
+        try:
+            for item in oper.list():
+                if item.state in {"N", "R", "P"} and str(item.name or "").strip() == title:
+                    return item, str(item.id)
+        except Exception:
+            pass
+    return None, ""
+
+
 def _extras() -> Dict[str, Dict[str, Any]]:
     value = current_runtime().get_data("sub_extra", {})
     return value if isinstance(value, dict) else {}
@@ -212,6 +309,15 @@ class Subscribe:
         return str(value or "")
 
     @property
+    def original_title(self) -> str:
+        return str(self._data.get("original_title") or self._data.get("en_title") or "")
+
+    @property
+    def aliases(self) -> List[str]:
+        value = self._data.get("aliases")
+        return [str(item) for item in value] if isinstance(value, (list, tuple)) else []
+
+    @property
     def year(self) -> str:
         return str(self._val("year", self._data.get("year") or ""))
 
@@ -279,12 +385,13 @@ class Subscribe:
         return bool(self._data.get("enabled", True))
 
     @property
-    def best_version(self) -> bool:
-        return _bool(self._val("best_version", self._data.get("best_version")))
+    def best_version(self) -> int:
+        # MoviePilot 中 best_version 为 0/1 整数档位；CC 为布尔字段
+        return 1 if _bool(self._val("best_version", self._data.get("best_version"))) else 0
 
     @property
-    def best_version_full(self) -> bool:
-        return _bool(self._val("best_version_full", self._data.get("best_version_full")))
+    def best_version_full(self) -> int:
+        return 1 if _bool(self._val("best_version_full", self._data.get("best_version_full"))) else 0
 
     @property
     def episode_priority(self) -> Dict[str, Any]:
@@ -524,6 +631,23 @@ class SubscribeOper:
         for src_key, dst_key in mapping.items():
             if src_key in payload:
                 cc_payload[dst_key] = payload.pop(src_key)
+        # MoviePilot 规则别名：sites→sources、quality_style 等；CC 只接收合法来源 uid
+        if "sites" in payload:
+            sites_value = payload.pop("sites")
+            if isinstance(sites_value, (list, tuple)):
+                try:
+                    from app.modules.config.source_instance_config import source_instances
+
+                    valid_ids = {
+                        str(item.get("uid"))
+                        for item in source_instances(self._config_service._load())
+                        if isinstance(item, dict) and item.get("uid")
+                    }
+                except Exception:
+                    valid_ids = set()
+                selected = [str(item) for item in sites_value if not valid_ids or str(item) in valid_ids]
+                if selected:
+                    cc_payload["sources"] = selected
         if "type" in payload:
             cc_payload["media_type"] = cc_media_type(payload.pop("type"))
         if "media_type" in payload:

@@ -137,13 +137,18 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             configuration = None
         for key in ("onlyonce", "reset_task", "backfill_best_version_now"):
             value = False
+            consumed_ok = False
             if configuration is not None:
                 try:
                     value = bool(configuration.consume_switch(key))
+                    consumed_ok = True
                 except Exception:
                     value = bool(raw.get(key))
             else:
                 value = bool(raw.get(key))
+            if not consumed_ok:
+                # 无法自复位的一次性开关退回 raw 配置，避免每次 tick 重复触发（依赖 cc_config_update 字段按需清位）
+                value = bool(raw.get(key)) and not bool(raw.get(f"_consumed_{key}"))
             cfg[key] = value
             consumed[key] = value
         # CC 多选/下拉字段按字符串保存，数值配置统一保留原值由 PluginConfig 解析。
@@ -209,6 +214,8 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             }
         if action in {"summary", "status"}:
             return self._api_summary(context)
+        if action == "subscribe_toggle":
+            return self._api_toggle_subscribe(context, payload, query)
         raise KeyError("不支持的插件接口")
 
     # ------------------------------------------------------------------ runtime helpers
@@ -249,6 +256,47 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         }
         return {"success": True, "message": "", "data": data}
 
+    def _api_toggle_subscribe(self, context: PluginContext, payload: Dict[str, Any], query: Dict[str, Any]) -> Dict[str, Any]:
+        """POST /api/subscribe_toggle {"keyword": "订阅名或ID"}：切换订阅启用(R)/禁用(S)。"""
+        keyword = str(payload.get("keyword") or payload.get("arg_str") or query.get("keyword") or query.get("arg_str") or "").strip()
+        if not keyword:
+            return {"success": False, "message": "请提供订阅名称或 ID", "data": None}
+        try:
+            rt, instance, cfg = self._bootstrap(context)
+            if not cfg.get("enabled"):
+                return {"success": False, "message": "插件未启用", "data": None}
+            self._sync_subscription_snapshot(rt)
+            from .compat.oper import SubscribeOper
+
+            oper = SubscribeOper()
+            subscribes = oper.list() or []
+            if keyword.isdigit():
+                matched = [s for s in subscribes if str(s.id) == keyword]
+            else:
+                matched = [s for s in subscribes if str(s.name or "").strip() == keyword]
+            if not matched:
+                return {"success": False, "message": "没有找到符合要求的订阅", "data": None}
+            if len(matched) > 1:
+                return {
+                    "success": False,
+                    "message": "匹配到多个同名订阅，请使用订阅 ID",
+                    "data": {"candidates": [{"id": str(s.id), "name": s.name} for s in matched]},
+                }
+            subscribe = matched[0]
+            lifecycle = getattr(instance, "_modules", {}).get("lifecycle")
+            if lifecycle is None:
+                return {"success": False, "message": "订阅生命周期未就绪，无法切换订阅状态", "data": None}
+            result = lifecycle.toggle_subscribe_by_user_command(subscribe)
+            new_state = result.state or ("S" if subscribe.state != "S" else "R")
+            self._sync_subscription_snapshot(rt)
+            return {
+                "success": True,
+                "message": f"{subscribe.name} 已{'禁用' if new_state == 'S' else '启用'}",
+                "data": {"subscribe_id": str(subscribe.id), "name": subscribe.name, "state": new_state},
+            }
+        except Exception as exc:
+            return {"success": False, "message": str(exc), "data": None}
+
     def _update_scheduler_state(self, rt: Any, **updates: Any) -> Dict[str, Any]:
         state = rt.get_data("scheduler_state", {}) or {}
         if not isinstance(state, dict):
@@ -258,7 +306,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         return state
 
     def _sync_subscription_snapshot(self, rt: Any) -> None:
-        """检测 CC 新增/删除的订阅并触发插件事件（CineCircuit 无订阅变更事件）。"""
+        """检测 CC 新增/删除/状态/总集数变化并触发插件事件（CineCircuit 无订阅变更事件）。"""
         from .compat.core import Event, EventType
         from .compat.oper import SubscribeOper
 
@@ -278,6 +326,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 "season": row.get("season"),
                 "total_episode": int(row.get("total_episode") or 0),
                 "best_version": bool(row.get("best_version")),
+                "best_version_full": bool(row.get("best_version_full")),
             }
         previous = rt.get_data("sub_snapshot", {}) or {}
         if not isinstance(previous, dict):
@@ -307,14 +356,49 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             old = previous.get(sid)
             if not isinstance(old, dict):
                 continue
-            if bool(old.get("best_version")) == bool(snapshot.get("best_version")):
+            # 状态变化 / 用户启停：映射外部暂停/恢复归属，避免外部暂停被自动恢复误接管
+            old_state = str(old.get("state") or "").upper()
+            new_state = str(snapshot.get("state") or "").upper()
+            old_enabled = bool(old.get("enabled", True))
+            new_enabled = bool(snapshot.get("enabled", True))
+            state_changed = old_state != new_state or old_enabled != new_enabled
+            if state_changed:
+                try:
+                    subscribe = oper.get(sid)
+                    if subscribe is not None:
+                        info = subscribe.to_dict()
+                        old_info = {**info, "state": self._effective_state(old_state, old_enabled)}
+                        new_info = {**info, "state": self._effective_state(new_state, new_enabled)}
+                        self._dispatch_mp_event(
+                            instance,
+                            EventType.SubscribeModified,
+                            {
+                                "subscribe_id": sid,
+                                "subscribe_info": new_info,
+                                "old_subscribe_info": old_info,
+                                "fields": ["state"],
+                            },
+                        )
+                except Exception as exc:
+                    rt.log("warning", f"模拟订阅状态变更事件失败 id={sid}: {exc}")
+            # 分集总集数变化：刷新波动记录/站点证据消费/待定观察
+            old_total = int(old.get("total_episode") or 0)
+            new_total = int(snapshot.get("total_episode") or 0)
+            if old_total != new_total and new_total > 0:
+                self._dispatch_episodes_refresh(rt, instance, {"id": sid, "total_episode": new_total})
+            # 洗版标记变化
+            if bool(old.get("best_version")) == bool(snapshot.get("best_version")) and bool(old.get("best_version_full")) == bool(snapshot.get("best_version_full")):
                 continue
             try:
                 subscribe = oper.get(sid)
                 if subscribe is None:
                     continue
                 info = subscribe.to_dict()
-                old_info = {**info, "best_version": bool(old.get("best_version"))}
+                old_info = {
+                    **info,
+                    "best_version": bool(old.get("best_version")),
+                    "best_version_full": bool(old.get("best_version_full")),
+                }
                 self._dispatch_mp_event(
                     instance,
                     EventType.SubscribeModified,
@@ -322,7 +406,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                         "subscribe_id": sid,
                         "subscribe_info": info,
                         "old_subscribe_info": old_info,
-                        "fields": ["best_version"],
+                        "fields": ["best_version", "best_version_full"],
                     },
                 )
             except Exception as exc:
@@ -342,23 +426,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
             try:
                 archived = history_by_id.get(sid)
                 if archived:
-                    from .compat.oper import Subscribe as MPSubscribe
-
-                    sub = MPSubscribe(oper, dict(archived))
-                    mediainfo = None
-                    try:
-                        mediainfo = instance._recognize_mediainfo(sub)
-                    except Exception:
-                        mediainfo = None
-                    self._dispatch_mp_event(
-                        instance,
-                        EventType.SubscribeComplete,
-                        {
-                            "subscribe_id": sid,
-                            "subscribe_info": sub.to_dict(),
-                            "mediainfo": mediainfo.to_dict() if mediainfo is not None else None,
-                        },
-                    )
+                    self._dispatch_subscribe_complete(rt, instance, sid)
                 else:
                     self._dispatch_mp_event(
                         instance,
@@ -370,6 +438,13 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         rt.save_data("sub_snapshot", current)
 
     @staticmethod
+    def _effective_state(state: str, enabled: bool) -> str:
+        state = str(state or "").upper()
+        if not enabled and state in {"S", "C"}:
+            return "S"
+        return state or "R"
+
+    @staticmethod
     def _dispatch_mp_event(instance: Any, event_type: Any, data: Any) -> int:
         from .compat.base import eventmanager
         from .compat.core import Event
@@ -378,9 +453,13 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
     def _sync_download_tasks(self, rt: Any, instance: Any) -> Dict[str, Any]:
         """把 CC 下载器中属于订阅的任务同步到插件下载监控与下载待定。"""
-        from .compat.chain import DownloaderHelper, _task_to_qb_like
-        from .compat.core import Event, EventType, MetaInfo, TorrentInfo
-        from .compat.oper import SubscribeOper
+        from .compat.chain import DownloaderHelper
+        from .compat.core import EventType, MetaInfo, TorrentInfo
+        from .compat.oper import (
+            SubscribeOper,
+            is_subscription_download_task,
+            resolve_subscription_for_task,
+        )
 
         summary = {"scanned": 0, "registered": 0, "completed": 0}
         helper = DownloaderHelper()
@@ -394,7 +473,6 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         task_data = rt.get_data("torrents", {}) or {}
         if not isinstance(task_data, dict):
             task_data = {}
-        seen_hashes = set()
         for task in tasks:
             try:
                 if not isinstance(task, dict):
@@ -402,56 +480,50 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 torrent_hash = str(task.get("hash") or task.get("id") or "").strip().lower()
                 if not torrent_hash:
                     continue
-                media = task.get("media") if isinstance(task.get("media"), dict) else {}
-                sub_id = str(media.get("subscription_id") or "").strip()
-                if not sub_id:
+                # 仅处理属于订阅的下载任务（带订阅归属或订阅任务标签），避免污染手动下载监控
+                if not is_subscription_download_task(task):
                     continue
-                subscribe = oper.get(sub_id)
-                if subscribe is None:
+                subscribe, sub_id = resolve_subscription_for_task(task, oper)
+                if subscribe is None or not sub_id:
                     continue
-                seen_hashes.add(torrent_hash)
+                if torrent_hash in task_data:
+                    continue
                 downloader_id = str(task.get("downloader_id") or "")
-                progress = float(task.get("progress") or 0)
-                episodes = self._episodes_from_task(task, media)
+                episodes = self._episodes_from_task(task, task.get("media") if isinstance(task.get("media"), dict) else {})
                 torrent_info = TorrentInfo(
                     hash=torrent_hash,
                     title=str(task.get("name") or ""),
                     name=str(task.get("name") or ""),
                     description=str(task.get("name") or ""),
-                    enclosure=str(task.get("tracker_url") or "") or None,
-                    site_name=str(task.get("site_name") or media.get("site_name") or ""),
+                    enclosure=str(task.get("tracker_url") or task.get("download_url") or task.get("magnet") or "") or None,
+                    site_name=str(task.get("site_name") or (task.get("media") or {}).get("site_name") or ""),
                     episode_list=episodes,
                     pri_order=0,
                 )
-                # 已存在任务记录则跳过登记；仅补齐媒体/集数信息
-                if torrent_hash not in task_data:
-                    origin = "Subscribe|" + json.dumps({"id": sub_id}, ensure_ascii=False)
-                    context_obj = SimpleNamespace(
-                        torrent_info=torrent_info,
-                        media_info=None,
-                        meta_info=MetaInfo(title=str(task.get("name") or "")),
-                    )
-                    event_data = {
+                context_obj = SimpleNamespace(
+                    torrent_info=torrent_info,
+                    media_info=None,
+                    meta_info=MetaInfo(title=str(task.get("name") or "")),
+                )
+                self._dispatch_mp_event(
+                    instance,
+                    EventType.DownloadAdded,
+                    {
                         "hash": torrent_hash,
-                        "source": origin,
+                        "source": "Subscribe|" + json.dumps({"id": sub_id}, ensure_ascii=False),
                         "downloader": downloader_id,
                         "episodes": episodes,
                         "context": context_obj,
-                    }
-                    self._dispatch_mp_event(instance, EventType.DownloadAdded, event_data)
-                    summary["registered"] += 1
-                    task_data[torrent_hash] = True
-                if progress >= 99.999 or bool(task.get("completed")):
-                    # 下载完成但尚未整理：仍保持待定，等待 organizer.completed 释放
+                        # CC 事件补充：便于部分场景按任务直接关联
+                        "cc_task": task,
+                    },
+                )
+                task_data[torrent_hash] = True
+                summary["registered"] += 1
+                if float(task.get("progress") or 0) >= 99.999 or bool(task.get("completed")):
                     summary["completed"] += 1
             except Exception as exc:
                 rt.log("warning", f"同步下载任务 {task.get('name') if isinstance(task, dict) else task} 失败：{exc}")
-        # 已从下载器消失的任务：若整理历史已成功记录，模拟 TransferComplete 清理待定
-        for stale_hash in list(task_data.keys()):
-            if stale_hash in seen_hashes or not isinstance(task_data.get(stale_hash), bool):
-                continue
-            # 只处理插件自行登记的 True 占位；真实任务记录由插件模块维护
-            continue
         return summary
 
     @staticmethod
@@ -471,6 +543,74 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         if not episodes and meta.begin_episode:
             episodes = [int(meta.begin_episode)]
         return episodes
+
+    def _emit_event(self, instance: Any, event_type: Any, payload: Any) -> int:
+        from .compat.base import eventmanager
+        from .compat.core import Event
+
+        return eventmanager.dispatch(event_type, Event(_SafeEvent(payload, event_type=event_type)), instance)
+
+    def _dispatch_episodes_refresh(self, rt: Any, instance: Any, row: Dict[str, Any]) -> None:
+        """CineCircuit 集数刷新（edge 变化）→ 模拟 MP SubscribeEpisodesRefresh 链式事件。"""
+        from .compat.core import SubscribeEpisodesRefreshEventData
+        from .compat.oper import SubscribeOper
+
+        try:
+            sid = str(row.get("id") or "")
+            if not sid:
+                return
+            subscribe = SubscribeOper().get(sid)
+            if subscribe is None:
+                return
+            total = int(row.get("total_episode") or 0)
+            data = SubscribeEpisodesRefreshEventData(
+                subscribe_id=sid,
+                subscribe=subscribe,
+                mediainfo=instance._recognize_mediainfo(subscribe),
+                media_source=subscribe.media_source,
+                media_id=subscribe.media_id,
+                season=subscribe.season,
+                current_total_episode=total,
+                scene="cc_total_changed",
+            )
+            self._dispatch_mp_event(instance, "SubscribeEpisodesRefresh", data)
+        except Exception as exc:
+            rt.log("warning", f"模拟集数刷新事件失败 id={row.get('id')}: {exc}")
+
+    def _dispatch_subscribe_complete(self, rt: Any, instance: Any, sid: str) -> None:
+        """优先从 CC 订阅历史中读取完成记录，模拟 MP SubscribeComplete。"""
+        from .compat.core import EventType
+        from .compat.oper import Subscribe as MPSubscribe
+        from .compat.oper import SubscribeOper
+
+        archived = None
+        try:
+            for item in rt.config_service.get_subscription_history(limit=100) or []:
+                if isinstance(item, dict) and str(item.get("id") or "") == str(sid):
+                    archived = item
+                    break
+        except Exception:
+            archived = None
+        if archived is None:
+            return
+        try:
+            sub = MPSubscribe(SubscribeOper(), dict(archived))
+            mediainfo = None
+            try:
+                mediainfo = instance._recognize_mediainfo(sub)
+            except Exception:
+                mediainfo = None
+            self._dispatch_mp_event(
+                instance,
+                EventType.SubscribeComplete,
+                {
+                    "subscribe_id": str(sid),
+                    "subscribe_info": sub.to_dict(),
+                    "mediainfo": mediainfo.to_dict() if mediainfo is not None else None,
+                },
+            )
+        except Exception as exc:
+            rt.log("warning", f"模拟订阅完成事件失败 id={sid}: {exc}")
 
     def _run_guard_precheck(self, rt: Any, instance: Any) -> None:
         """对 CC 判定即将完成的电视剧订阅执行完成守卫预判；否决时进入待定（暂停）。"""
@@ -543,6 +683,24 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 rt.log("error", f"手动运行失败：{exc}")
             return {"status": "error", "message": str(exc)}
 
+    def _consume_one_shot_switches(self, rt: Any, cfg: Dict[str, Any]) -> None:
+        """一次性开关已执行：写回配置复位（CC 配置自身不消费开关，插件主动清理避免重复执行）。"""
+        flags = [key for key in ("onlyonce", "reset_task", "backfill_best_version_now") if cfg.get(key) or cfg.get(f"_consumed_{key}")]
+        if not flags or rt.context is None:
+            return
+        try:
+            from app.modules.plugins.sdk import PluginConfigurationGateway
+            from app.modules.plugins.service import PluginService
+
+            gateway = PluginConfigurationGateway(PluginService(), rt.plugin_id)
+            for key in flags:
+                try:
+                    gateway.consume_switch(key)
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
     def _run_tick(self, context: PluginContext) -> Dict[str, Any]:
         rt = None
         try:
@@ -556,6 +714,16 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 state = {}
             executed: List[str] = []
 
+            # 自动纠错存量回填一次性开关：init_plugin 执行后已复位，仅在尚未执行时补触达
+            if cfg.get("backfill_best_version_now"):
+                try:
+                    backfill = getattr(instance, "_run_backfill_now", None)
+                    if callable(backfill):
+                        backfill()
+                    executed.append("backfill")
+                    self._consume_one_shot_switches(rt, cfg)
+                except Exception as exc:
+                    rt.log("warning", f"存量洗版回填失败：{exc}")
             # 一次性动作：立即运行一次（由 init_plugin 消费开关但不会自动跑，这里补跑）
             if cfg.get("onlyonce"):
                 rt.log("info", "立即运行一次：开始全量巡检")
@@ -572,6 +740,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 )
                 rt.save_data("scheduler_state", state)
                 self._sync_subscription_snapshot(rt)
+                self._consume_one_shot_switches(rt, cfg)
                 return {"success": True, "executed": ["onlyonce"]}
 
             self._sync_subscription_snapshot(rt)
@@ -664,7 +833,9 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 return self._handle_subscription_created(rt, instance, data)
             if event_type == "organizer.completed":
                 return self._handle_organizer_completed(rt, instance, data)
-            if event_type in {"download.deleted", "download.paused", "download.resumed"}:
+            if event_type == "download.deleted":
+                return self._handle_download_deleted(rt, instance, data)
+            if event_type in {"download.paused", "download.resumed"}:
                 return {"status": "ok", "event": event_type}
             if event_type in {"sync.completed", "metadata.scrape.completed", "storage.acquired", "cast-profile.media-refresh"}:
                 return {"status": "ok", "event": event_type}
@@ -706,9 +877,95 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 "season": getattr(subscribe, "season", None),
                 "total_episode": int(getattr(subscribe, "total_episode", 0) or 0),
                 "best_version": bool(getattr(subscribe, "best_version", False)),
+                "best_version_full": bool(getattr(subscribe, "best_version_full", False)),
             }
             rt.save_data("sub_snapshot", snapshot)
         return {"status": "ok", "subscription_id": sid}
+
+    def _handle_download_deleted(self, rt: Any, instance: Any, data: Dict[str, Any]) -> Dict[str, Any]:
+        """CineCircuit 手动删种事件 → 清监控任务、恢复缺集并按配置补搜（仅处理订阅来源任务）。"""
+        from .compat.chain import DownloaderHelper
+        from .compat.core import EventType, MetaInfo, TorrentInfo
+        from .compat.oper import SubscribeOper, is_subscription_download_task, resolve_subscription_for_task
+
+        torrent_hash = str(data.get("task_id") or data.get("hash") or "").strip().lower()
+        downloader_id = str(data.get("downloader_id") or "").strip()
+        if not torrent_hash:
+            return {"status": "ignored", "reason": "missing_hash"}
+        if not rt.get_data("torrents", {}).get(torrent_hash):
+            return {"status": "ignored", "reason": "not_monitored"}
+        helper = DownloaderHelper()
+        task = None
+        for item in helper.list_tasks(limit=500):
+            if str(item.get("hash") or "").strip().lower() == torrent_hash:
+                task = item
+                break
+        if task is None:
+            return {"status": "ignored", "reason": "not_subscription_task"}
+        if not is_subscription_download_task(task):
+            return {"status": "ignored", "reason": "not_subscription_task"}
+        oper = SubscribeOper()
+        subscribe, sub_id = resolve_subscription_for_task(task, oper)
+        if subscribe is None or not sub_id:
+            return {"status": "ignored", "reason": "subscription_missing"}
+        episodes = self._episodes_from_task(task, task.get("media") if isinstance(task.get("media"), dict) else {})
+        torrent_info = TorrentInfo(
+            hash=torrent_hash,
+            title=str(task.get("name") or ""),
+            name=str(task.get("name") or ""),
+            description=str(task.get("name") or ""),
+            enclosure=str(task.get("tracker_url") or task.get("download_url") or task.get("magnet") or "") or None,
+            site_name=str(task.get("site_name") or (task.get("media") or {}).get("site_name") or ""),
+            episode_list=episodes,
+            pri_order=0,
+        )
+        context_obj = SimpleNamespace(
+            torrent_info=torrent_info,
+            media_info=None,
+            meta_info=MetaInfo(title=str(task.get("name") or "")),
+        )
+        self._dispatch_mp_event(
+            instance,
+            EventType.DownloadAdded,
+            {
+                "hash": torrent_hash,
+                "source": "Subscribe|" + __import__("json").dumps({"id": sub_id}, ensure_ascii=False),
+                "downloader": downloader_id or str(task.get("downloader_id") or ""),
+                "episodes": episodes,
+                "context": context_obj,
+            },
+        )
+        # CC 自身已把任务从下载器删除且会清理任务媒体元数据：登记种子任务以便按"手动删除"善后
+        monitor = getattr(instance, "_modules", {}).get("download_monitor")
+        cleanup = getattr(instance, "_modules", {}).get("torrent_cleanup")
+        if monitor is not None and cleanup is not None:
+            try:
+                monitor._init_torrent_task(torrent_info)
+            except Exception:
+                pass
+            cfg = getattr(instance, "_config", None)
+            manual_enabled = bool(
+                cfg is not None
+                and getattr(cfg, "download_monitor_enabled", False)
+                and getattr(cfg, "manual_delete_listen", False)
+            )
+            try:
+                if manual_enabled:
+                    cleanup.handle_torrent_deleted(
+                        subscribe,
+                        torrent_hash,
+                        reason="manual",
+                        delete_from_downloader=False,
+                        # 删种后自动补搜：仅在下载管理启用且配置开启时传 True（内部在 cleanup 已按需判断）
+                        search_enabled=bool(getattr(cfg, "auto_search_when_delete", True)) and bool(cfg and getattr(cfg, "download_monitor_enabled", False)),
+                    )
+                else:
+                    cleanup._clean_torrent_task(torrent_hash)
+                    cleanup._clean_subscribe_torrent_task(sub_id, torrent_hash)
+                    monitor.clear_download_pending(sub_id, torrent_hash)
+            except Exception as exc:
+                rt.log("warning", f"手动删种善后处理失败 hash={torrent_hash}: {exc}")
+        return {"status": "ok", "subscription_id": sub_id, "hash": torrent_hash}
 
     def _handle_organizer_completed(self, rt: Any, instance: Any, data: Dict[str, Any]) -> Dict[str, Any]:
         from .compat.core import Event, EventType, MediaInfo, MetaInfo
@@ -716,18 +973,33 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
         destination = str(data.get("destination") or data.get("path") or "")
         item_name = str(data.get("item_name") or data.get("title") or "")
+        # organizer.completed 的 items 数组携带相对媒体路径；优先用相对路径片段匹配
+        rel_paths: List[str] = []
+        for item in data.get("items") or []:
+            if isinstance(item, dict):
+                rel = str(item.get("relative_media_path") or item.get("media_path") or "")
+                if rel:
+                    rel_paths.append(rel)
+        rows = list(_query_success_histories(200))
         record = None
-        for row in _query_success_histories(200):
+        for row in rows:
             row_dest = str(getattr(row, "destination", "") or "")
             row_name = str(getattr(row, "item_name", "") or "")
             if destination and row_dest != destination:
-                continue
+                if not any(rel and (row_dest.endswith(rel.lstrip("/")) or rel in row_dest) for rel in rel_paths):
+                    continue
             if item_name and row_name and row_name != item_name and item_name not in row_dest:
-                continue
+                if not any(item_name in str(getattr(row, "media_summary", "")) for _ in (0,)):
+                    continue
             record = _from_organizer_row(row)
             break
         subscribe_id = str(record.subscription_id) if record else str(data.get("subscription_id") or "")
         download_hash = str(record.download_hash) if record else ""
+        # 事件本身不带 hash 时按信息识别兜底：仅按媒体身份匹配最近成功整理记录（时间窗内）
+        if not record and subscribe_id:
+            record = self._match_organizer_record_by_identity(rows, subscribe_id, item_name)
+            if record is not None:
+                download_hash = str(record.download_hash)
         if download_hash:
             transfer_info = SimpleNamespace(transfer_type="move", target_path=destination)
             event_data = {
@@ -755,3 +1027,36 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
                 except Exception:
                     pass
         return {"status": "ok", "subscription_id": subscribe_id, "hash": download_hash}
+
+    @staticmethod
+    def _match_organizer_record_by_identity(rows: Any, subscribe_id: str, item_name: str = "") -> Any:
+        """整理完成事件缺 hash/路径时，按订阅身份匹配最近的同订阅成功整理记录。"""
+        from .compat.oper import SubscribeOper, _from_organizer_row, _query_success_histories
+
+        try:
+            subscribe = SubscribeOper().get(subscribe_id)
+        except Exception:
+            subscribe = None
+        if subscribe is None:
+            return None
+        target_source = str(subscribe.media_source.value if hasattr(subscribe.media_source, "value") else subscribe.media_source)
+        target_id = str(subscribe.media_id)
+        cc_type = "tv" if str(subscribe.type or "").startswith("电视剧") else "movie"
+        for row in rows:
+            if not getattr(row, "subscription_id", None):
+                continue
+            if str(getattr(row, "subscription_id", "")) != str(subscribe_id):
+                continue
+            record = _from_organizer_row(row)
+            record_source = str(record.source_key or "")
+            record_id = str(record.source_id or "")
+            # 仅当记录带有媒体身份时比对；无身份记录的 subscription_id 已一致即可
+            if target_source and record_source and record_source != target_source:
+                continue
+            if target_id and record_id and record_id != target_id:
+                continue
+            del cc_type
+            return record
+        del _query_success_histories
+        return None
+
