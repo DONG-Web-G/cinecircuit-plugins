@@ -2424,7 +2424,7 @@
               "input_type": "select",
               "label": "通用巡检周期（分钟）",
               "description": "站点采样、待定释放、无下载处理和清理周期",
-              "default": 30,
+              "default": "30",
               "icon": "mdi-tune-variant",
               "section": "global",
               "options": [
@@ -2459,7 +2459,7 @@
               "input_type": "select",
               "label": "下载检查周期（分钟）",
               "description": "下载检查的周期，定时检查下载任务状态",
-              "default": 10,
+              "default": "10",
               "icon": "mdi-tune-variant",
               "section": "global",
               "options": [
@@ -2494,7 +2494,7 @@
               "input_type": "select",
               "label": "元数据检查周期（小时）",
               "description": "元数据检查的周期，定时复核订阅元数据状态",
-              "default": 3,
+              "default": "3",
               "icon": "mdi-tune-variant",
               "section": "global",
               "options": [
@@ -3016,7 +3016,7 @@
               "input_type": "select",
               "label": "补搜间隔（小时）",
               "description": "同一订阅两次补搜的最小间隔",
-              "default": 72,
+              "default": "72",
               "icon": "mdi-radar",
               "section": "completion",
               "options": [
@@ -3291,8 +3291,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1-ec3afe4e7a42a6d3.zip",
-      "sha256": "ec3afe4e7a42a6d33ad8cb1343d54338b59bcca7d1aac1b082fb8598ed681e44",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1-2f63807dff458b5b.zip",
+      "sha256": "2f63807dff458b5b1adb0156a61f649d9df7d9672f0260af499f4de791900ccf",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
