@@ -22,7 +22,7 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.15"
+PLUGIN_VERSION = "1.0.17"
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
@@ -133,7 +133,7 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     cfg = dict(DEFAULT_CONFIG)
     if not isinstance(raw, dict):
         return cfg
-    cfg["enabled"] = _to_bool(raw.get("enabled"), False)
+    cfg["enabled"] = _to_bool(raw.get("enabled"), True)
     cfg["run_once"] = _to_bool(raw.get("run_once"), False)
     cfg["onlyonce"] = _to_bool(raw.get("onlyonce"), False)
     cfg["cron"] = str(raw.get("cron") or DEFAULT_CONFIG["cron"]).strip() or DEFAULT_CONFIG["cron"]

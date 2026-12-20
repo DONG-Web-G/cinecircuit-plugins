@@ -505,7 +505,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.16",
+        "version": "1.0.17",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -571,8 +571,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.16-ab9dfe3df6c57e17.zip",
-      "sha256": "ab9dfe3df6c57e17d84f9f6d08a40add26ac226b83abe0c7dddc9c1cd2425772",
+      "package_url": "packages/ptdepilermp-1.0.17-2cc038494ec00c62.zip",
+      "sha256": "2cc038494ec00c62720aea0d52064010ccff5a7045228314c0bc09989b81bda4",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -863,7 +863,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.16",
+        "version": "1.0.17",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -889,9 +889,10 @@
             {
               "key": "enabled",
               "input_type": "switch",
-              "label": "启用插件",
-              "default": false,
-              "icon": "mdi-power"
+              "label": "启用定时统计",
+              "default": true,
+              "icon": "mdi-power",
+              "description": "关闭后定时任务将跳过统计；仍可手动点击「刷新数据」立即采集。"
             },
             {
               "key": "run_once",
@@ -966,8 +967,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.16-3c83a9d4e0905b98.zip",
-      "sha256": "3c83a9d4e0905b985d62a5b6aad41412181128ac81f38eb2bc2416fddc8ebf11",
+      "package_url": "packages/sitedailystatistic-1.0.17-ea88dab8093a7377.zip",
+      "sha256": "ea88dab8093a737767d3e8d966b4358475659c3ae52068d98b78836bacfb67f9",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"

@@ -295,7 +295,7 @@ class PtDepilerPlugin(PluginBase):
         bonus = _to_number(_pick("bonus"))
         user_level = _pick("user_level", "userLevel", "user_class", "level")
         join_at = _pick("join_at", "joined_at", "joinAt", "registered")
-        seeding = _to_number(_pick("seeding", "seedingCount", "seeders"))
+        seeding = _to_number(_pick("seeding", "seedingCount", "seeding_count", "seeders"))
         leeching = _to_number(_pick("leeching", "leechingCount", "leechers"))
         seeding_size = parse_size(_pick("seeding_size", "seedingSize"))
         return {
@@ -394,17 +394,23 @@ class PtDepilerPlugin(PluginBase):
                     return
             if not isinstance(stats, dict):
                 return
+            # 实时刷新返回的是完整账号统计（user_level/joined_at/上传/下载/分享率/魔力/做种等），
+            # 全部合并回站点快照，并同步 checked_at，避免页面继续显示刷新前的数据时间与旧流量数值。
             values = {
                 key: stats.get(key)
-                for key in ("user_level", "joined_at", "join_at", "username")
+                for key in (
+                    "username", "uid", "user_level", "uploaded", "downloaded", "ratio",
+                    "bonus", "seeding_bonus", "seeding_size", "seeding_count",
+                    "bonus_per_hour", "published_count", "joined_at", "join_at",
+                )
                 if stats.get(key) not in (None, "")
             }
+            cfg = site.setdefault("config", {})
+            last_check = cfg.get("last_check")
+            if not isinstance(last_check, dict):
+                last_check = {}
+                cfg["last_check"] = last_check
             if values:
-                cfg = site.setdefault("config", {})
-                last_check = cfg.get("last_check")
-                if not isinstance(last_check, dict):
-                    last_check = {}
-                    cfg["last_check"] = last_check
                 account = last_check.get("account_statistics")
                 if not isinstance(account, dict):
                     account = {}
@@ -412,8 +418,6 @@ class PtDepilerPlugin(PluginBase):
                 merged = dict(account.get("values") or {})
                 merged.update(values)
                 account["values"] = merged
-            cfg = site.setdefault("config", {})
-            last_check = cfg.get("last_check") if isinstance(cfg.get("last_check"), dict) else {}
             data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
             for src_key, dst_key in (
                 ("uploaded", "uploaded"),
@@ -421,10 +425,16 @@ class PtDepilerPlugin(PluginBase):
                 ("ratio", "ratio"),
                 ("bonus", "bonus"),
             ):
-                if data.get(src_key) in (None, "") and stats.get(dst_key) not in (None, ""):
-                    data[src_key] = stats.get(dst_key)
+                if stats.get(src_key) not in (None, ""):
+                    data[dst_key] = stats.get(src_key)
             if data:
                 last_check["data"] = data
+            stamp = stats.get("updated_at") or stats.get("checked_at") or stats.get("account_checked_at")
+            if stamp not in (None, ""):
+                last_check["checked_at"] = stamp
+            status = str(stats.get("status") or "").strip().lower()
+            if values or status not in {"unavailable", "pending", ""}:
+                last_check["ok"] = True
 
         tasks = [asyncio.create_task(enrich_one(uid, site, flag)) for uid, site, flag in targets]
         done, pending = await asyncio.wait(tasks, timeout=50.0)
