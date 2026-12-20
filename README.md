@@ -23,7 +23,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | nexusinvitee | 后宫管理系统 | 1.0.6 |
 | bilibili-explore | B站探索 | 1.0.1 |
 | magicflow | 魔流 | 1.1.10 |
-| subscribeassistantenhanced | 订阅助手（增强版） | 0.8.1 |
+| subscribeassistantenhanced | 订阅助手（增强版） | 0.8.1.3 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构

@@ -28,6 +28,36 @@ from app.modules.plugins.contracts import (
 
 _MANIFEST_PATH = Path(__file__).resolve().parent / "manifest.json"
 
+# 配置页前端资源白名单：逻辑名 -> 插件目录内相对路径
+_SAE_ASSET_FILES = {
+    "vue": "vendor/vue.global.prod.js",
+    "vuetify": "vendor/vuetify.min.js",
+    "vuetify_css": "vendor/vuetify.css",
+    "mdi_css": "vendor/mdi.css",
+    "css": "frontend/dist/assets/__federation_expose_Config-Dy8hRsQb.css",
+    "__federation_fn_import-JrT3xvdd.js": "frontend/dist/assets/__federation_fn_import-JrT3xvdd.js",
+    "__federation_expose_Config-rnnEWBQH.js": "frontend/dist/assets/__federation_expose_Config-rnnEWBQH.js",
+}
+_ASSET_CACHE: Dict[str, str] = {}
+
+
+def _load_asset_b64(name: str) -> Tuple[bool, str]:
+    import base64
+
+    rel = _SAE_ASSET_FILES.get(str(name or ""))
+    if not rel:
+        return False, "未知资源"
+    cached = _ASSET_CACHE.get(rel)
+    if cached is not None:
+        return True, cached
+    try:
+        raw = (Path(__file__).resolve().parent / rel).read_bytes()
+        b64 = base64.b64encode(raw).decode("ascii")
+        _ASSET_CACHE[rel] = b64
+        return True, b64
+    except Exception as exc:
+        return False, f"读取资源失败: {exc}"
+
 
 def _load_manifest() -> PluginManifest:
     return PluginManifest.from_dict(json.loads(_MANIFEST_PATH.read_text(encoding="utf-8")))
@@ -92,8 +122,8 @@ class _SafeEvent:
 
 class SubscribeAssistantEnhancedPlugin(PluginBase):
     manifest = _load_manifest()
-    api_action_timeouts = {"summary": 20}
-    disabled_read_actions = ("summary",)
+    api_action_timeouts = {"summary": 20, "asset": 60}
+    disabled_read_actions = ("summary", "asset")
 
     # ------------------------------------------------------------------ bootstrap
     def _build_config(self, context: PluginContext) -> Dict[str, Any]:
@@ -163,19 +193,61 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
     async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
         action = str(request.action or "").strip().lower()
+        payload = dict(getattr(request, "payload", None) or {})
+        query = dict(getattr(request, "query", None) or {})
+        if action == "asset":
+            name = str(payload.get("name") or query.get("name") or "")
+            ok, data = _load_asset_b64(name)
+            if not ok:
+                return {"success": False, "message": data, "data": None}
+            # CC 会截断插件 API 响应中的普通长字符串（内联图片 data URL 例外），
+            # 使用 data:image/png;base64, 前缀包裹，前端再剥离前缀解码。
+            return {
+                "success": True,
+                "message": "",
+                "data": {"name": name, "b64": "data:image/png;base64," + data},
+            }
         if action in {"summary", "status"}:
-            return await asyncio.to_thread(self._api_summary, context)
+            return self._api_summary(context)
         raise KeyError("不支持的插件接口")
 
     # ------------------------------------------------------------------ runtime helpers
     def _api_summary(self, context: PluginContext) -> Dict[str, Any]:
+        defaults = _field_defaults()
+        cfg = dict(defaults)
+        cfg.update(dict(getattr(context, "config", None) or {}))
+        pending = 0
+        monitored = 0
         try:
-            rt, instance, cfg = self._bootstrap(context)
-            del rt, cfg
-            summary = instance._api_summary()
-            return {"success": True, "data": summary}
-        except Exception as exc:
-            return {"success": False, "message": str(exc), "data": {}}
+            ns = context.state.scoped("data")
+            tasks = ns.get("k:subscribes")
+            if isinstance(tasks, dict):
+                pending = sum(
+                    1
+                    for task in tasks.values()
+                    if isinstance(task, dict) and task.get("state") == "P"
+                )
+            torrents = ns.get("k:torrents")
+            if isinstance(torrents, dict):
+                monitored = len(torrents)
+        except Exception:
+            pass
+        data = {
+            "domains": {
+                "完结守卫模式": str(cfg.get("completion_guard_mode") or "balanced"),
+                "待定增强": bool(cfg.get("pending_enhanced_enabled")),
+                "暂停优化": bool(cfg.get("pause_enhanced_enabled")),
+                "自动洗版": str(cfg.get("best_version_type") or "no") != "no",
+                "下载管理": bool(cfg.get("download_monitor_enabled")),
+                "完成后验证": bool(cfg.get("verify_enabled")),
+                "站点集数探测": bool(cfg.get("site_total_probe_enabled")),
+                "站点完结信号": bool(cfg.get("site_completion_evidence_enabled")),
+                "识别增强": str(cfg.get("recognition_guard_mode") or "off"),
+            },
+            "pending_count": pending,
+            "monitored_torrents": monitored,
+        }
+        return {"success": True, "message": "", "data": data}
 
     def _update_scheduler_state(self, rt: Any, **updates: Any) -> Dict[str, Any]:
         state = rt.get_data("scheduler_state", {}) or {}
