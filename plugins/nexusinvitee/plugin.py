@@ -26,10 +26,10 @@ from .log import logger
 from .manifest import manifest
 from .module_loader import ModuleLoader
 from .parsing import sanitize_invitees
-from .site_access import classify as classify_site_response, detect_schema
+from .site_access import CF_CHALLENGE_REASON, classify as classify_site_response, detect_schema
 
 NAMESPACE = "nexusinvitee"
-PLUGIN_VERSION = "1.0.2"
+PLUGIN_VERSION = "1.0.4"
 DEFAULT_CRON = "0 9 * * *"
 REFRESH_EVENT = "nexusinvitee.refresh"
 REFRESH_STALE_SECONDS = 900
@@ -433,6 +433,17 @@ class NexusInviteePlugin(PluginBase):
             else:
                 test_response = session.get(site_url, timeout=(10, 30))
                 access_reason = classify_site_response(test_response)
+                if access_reason == CF_CHALLENGE_REASON:
+                    # 部分站点（如 UBits）只对首页/邀请页加 Cloudflare 挑战，控制面板可正常访问；
+                    # 改用 usercp.php 探测可用性，避免在进入站点处理器前就整站判失败。
+                    try:
+                        probe_response = session.get(urljoin(site_url, "usercp.php"), timeout=(10, 30))
+                    except Exception:  # noqa: BLE001
+                        probe_response = None
+                    if probe_response is not None and probe_response.status_code < 400:
+                        if not classify_site_response(probe_response):
+                            test_response = probe_response
+                            access_reason = None
                 if access_reason:
                     logger.error("站点 %s 访问验证失败: %s", site_name, access_reason)
                     return self._fail_payload(access_reason)

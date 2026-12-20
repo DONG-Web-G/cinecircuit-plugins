@@ -20,7 +20,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | media-library-scraper | 媒体库刮削 | 1.2.3 |
 | media-server-refresh | 媒体库服务器刷新 | 1.1.3 |
 | person-meta | 演职人员刮削 | 1.1.4 |
-| nexusinvitee | 后宫管理系统 | 1.0.3 |
+| nexusinvitee | 后宫管理系统 | 1.0.4 |
 | bilibili-explore | B站探索 | 1.0.0 |
 | magicflow | 魔流 | 1.1.6 |
 <!-- PLUGIN-TABLE-END -->

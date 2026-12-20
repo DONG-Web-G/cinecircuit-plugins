@@ -7,6 +7,7 @@ from urllib.parse import urljoin
 import traceback
 
 from .. import http_compat as requests
+from ..site_access import CF_CHALLENGE_REASON, classify as classify_site_response
 from bs4 import BeautifulSoup
 
 try:
@@ -42,6 +43,7 @@ class NexusPhpHandler(_ISiteHandler):
             "agsvpt",               # 红豆饭
 
             "audiences",            # 观众
+            "ubits",                # UBits
             "hdpt",                 # HD盘他
             "wintersakura",         # 冬樱
 
@@ -135,6 +137,11 @@ class NexusPhpHandler(_ISiteHandler):
                 logger.debug(f"站点 {site_name} 尝试访问邀请页面: {invite_url}")
                 try:
                     response = session.get(invite_url, timeout=(10, 30))
+
+                    # 邀请页被 Cloudflare 验证保护时，改用可访问的控制面板/积分商店构建基础邀请信息
+                    if response.status_code in (403, 429, 503) and classify_site_response(response) == CF_CHALLENGE_REASON:
+                        logger.warning(f"站点 {site_name} 邀请页面受 Cloudflare 验证保护，改用控制面板与积分商店读取数据")
+                        return self._build_fallback_from_profile(site_name, site_url, session)
 
                     # Check HTTP status code
                     if response.status_code >= 400:
@@ -1044,6 +1051,104 @@ class NexusPhpHandler(_ISiteHandler):
         
         return result
 
+    @staticmethod
+    def _parse_usercp_invite_counts(html_content: str) -> tuple[int, int]:
+        """从控制面板解析可用邀请名额（兼容 UBits 的 邀请 [发送]: 0(0) 格式）。"""
+        soup = BeautifulSoup(html_content or "", "html.parser")
+        text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+        match = re.search(
+            r"邀请\s*\[?\s*发送\s*\]?\s*[:：]\s*(\d+)(?:\s*[\(（]\s*(\d+)\s*[\)）])?",
+            text,
+        )
+        if match:
+            return int(match.group(1)), int(match.group(2) or 0)
+        for row in soup.select("tr"):
+            cells = row.select("td")
+            if len(cells) < 2:
+                continue
+            label = cells[0].get_text(" ", strip=True)
+            if label in {"邀请", "邀請"}:
+                cell_text = cells[1].get_text(" ", strip=True)
+                nums = re.findall(r"\d+", cell_text)
+                if nums:
+                    return int(nums[0]), int(nums[1]) if len(nums) > 1 else 0
+        return 0, 0
+
+    def _build_fallback_from_profile(
+        self, site_name: str, site_url: str, session: requests.Session
+    ) -> Dict[str, Any]:
+        """邀请页被 Cloudflare 挑战时，用 usercp.php 与 mybonus.php 可访问内容构建基础结果。"""
+        permanent = temporary = 0
+        bonus = 0.0
+        perm_price = 0.0
+        temp_price = 0.0
+        unit_label = "魔力值"
+        profile_ok = False
+        try:
+            profile_response = session.get(urljoin(site_url, "usercp.php"), timeout=(10, 30))
+            if profile_response.status_code < 400 and not classify_site_response(profile_response):
+                permanent, temporary = self._parse_usercp_invite_counts(profile_response.text)
+                profile_ok = True
+        except Exception as err:  # noqa: BLE001
+            logger.warning(f"站点 {site_name} 读取控制面板失败: {err}")
+        try:
+            bonus_response = session.get(urljoin(site_url, "mybonus.php"), timeout=(10, 30))
+            if bonus_response.status_code == 200:
+                if "U币" in (bonus_response.text or ""):
+                    unit_label = "U币"
+                bonus_data = self._parse_bonus_shop(site_name, bonus_response.text)
+                bonus = float(bonus_data.get("bonus") or 0)
+                perm_price = float(bonus_data.get("permanent_invite_price") or 0)
+                temp_price = float(bonus_data.get("temporary_invite_price") or 0)
+        except Exception as err:  # noqa: BLE001
+            logger.warning(f"站点 {site_name} 读取积分商店失败: {err}")
+
+        can_buy_perm = int(bonus / perm_price) if bonus > 0 and perm_price > 0 else 0
+        can_buy_temp = int(bonus / temp_price) if bonus > 0 and temp_price > 0 else 0
+        total_invites = permanent + temporary
+        can_invite = bool(total_invites > 0 or can_buy_perm > 0 or can_buy_temp > 0)
+        if total_invites > 0:
+            reason = f"当前可用邀请名额 {permanent} 个" + (
+                f"，临时邀请 {temporary} 个" if temporary else ""
+            )
+            if can_buy_perm > 0:
+                reason += f"，{unit_label}还可购买永久邀请 {can_buy_perm} 个"
+            if can_buy_temp > 0:
+                reason += f"，{unit_label}还可购买临时邀请 {can_buy_temp} 个"
+        elif can_buy_perm > 0 or can_buy_temp > 0:
+            reason = "当前没有可用邀请名额"
+            buy_parts = []
+            if can_buy_perm > 0:
+                buy_parts.append(f"可购买永久邀请 {can_buy_perm} 个")
+            if can_buy_temp > 0:
+                buy_parts.append(f"可购买临时邀请 {can_buy_temp} 个")
+            reason += "，" + "、".join(buy_parts)
+        else:
+            reason = "当前没有可用邀请名额"
+            price_parts = []
+            if perm_price > 0:
+                price_parts.append(f"1 个邀请名额需 {int(perm_price):,} {unit_label}")
+            if temp_price > 0:
+                price_parts.append(f"1 个临时邀请名额需 {int(temp_price):,} {unit_label}")
+            if price_parts:
+                reason += "（" + "，".join(price_parts) + "）"
+        if not profile_ok:
+            reason += "；控制面板未能读取" if reason else "控制面板未能读取"
+        reason += "；邀请页面受 Cloudflare 验证保护，暂未读取后宫成员列表"
+        return {
+            "invite_status": {
+                "can_invite": can_invite,
+                "reason": reason,
+                "permanent_count": int(permanent),
+                "temporary_count": int(temporary),
+                "bonus": bonus,
+                "permanent_invite_price": perm_price,
+                "temporary_invite_price": temp_price,
+            },
+            "invitees": [],
+            "fetch_fallback": "cloudflare_profile",
+        }
+
     def _parse_bonus_shop(self, site_name: str, html_content: str) -> Dict[str, Any]:
         """
         解析魔力值商店页面
@@ -1094,6 +1199,9 @@ class NexusPhpHandler(_ISiteHandler):
                         r'当前([\d,\.]+)[^)]*工分',
                         
                         # 特殊站点魔力值格式
+                        r'U币[^(（]*[（(]\s*当前\s*([\d,\.]+)',
+                        r'用你的U币[^(（]*[（(]\s*当前\s*([\d,\.]+)',
+                        r'当前\s*([\d,\.]+)\s*[)）]?[^)]*U币',
                         r'杏仁值[^(]*\(当前([\d,\.]+)[^)]*\)',
                         r'UCoin[^(]*\(当前([\d,\.]+)[^)]*\)',
                         r'麦粒[^(]*\(当前([\d,\.]+)[^)]*\)',
@@ -1232,6 +1340,9 @@ class NexusPhpHandler(_ISiteHandler):
                     r'([\d,\.]+)\s*个工分',
                     
                     # 特殊站点魔力值格式
+                    r'用你的U币[^(（]*[（(]?\s*当前\s*([\d,\.]+)',
+                    r'U币\s*[:：]\s*([\d,\.]+)',
+                    r'当前\s*([\d,\.]+)[^)]*U币',
                     r'杏仁值\s*[:：]\s*([\d,\.]+)',
                     r'UCoin\s*[:：]\s*([\d,\.]+)',
                     r'麦粒\s*[:：]\s*([\d,\.]+)',
@@ -1343,7 +1454,7 @@ class NexusPhpHandler(_ISiteHandler):
                 headers = table.select('td.colhead, th.colhead, td, th')
                 header_text = ' '.join([h.get_text().lower() for h in headers])
                 
-                bonus_keywords = ['魔力值', '积分', 'bonus', '工分', '杏仁值', 'ucoin', '麦粒', '银元', 
+                bonus_keywords = ['魔力值', '积分', 'bonus', '工分', 'u币', '杏仁值', 'ucoin', '麦粒', '银元', 
                                  '电力值','松子','松子值', '憨豆', '茉莉', '蟹币', '蟹币值', '鲸币', '蝌蚪', '灵石', '爆米花', 
                                  '冰晶', '魅力值', '猫粮', '星焱', '音浪', '金元宝']
                 
