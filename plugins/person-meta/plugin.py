@@ -185,6 +185,7 @@ class PersonMetaPlugin(PluginBase):
 
     def _event_targets(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         targets: list[dict[str, Any]] = []
+        seen: set[str] = set()
         for value in data.get("items") or []:
             if not isinstance(value, dict):
                 continue
@@ -207,7 +208,15 @@ class PersonMetaPlugin(PluginBase):
                 }
             target["external_ids"] = external_ids
             if target.get("title") or external_ids:
-                targets.append(target)
+                fingerprint = repr((
+                    sorted((str(k), str(v)) for k, v in external_ids.items()),
+                    str(target.get("title") or ""),
+                    str(target.get("year") or ""),
+                    str(target.get("media_type") or target.get("type") or ""),
+                ))
+                if fingerprint not in seen:
+                    seen.add(fingerprint)
+                    targets.append(target)
         return targets
 
     @staticmethod
@@ -662,13 +671,38 @@ class PersonMetaPlugin(PluginBase):
             return state.profiles[key]
         metadata: dict[str, Any] = {}
         if person.get("Id"):
-            try:
-                metadata = await context.media_servers.item_metadata(server_id, str(person["Id"]))
-            except Exception as error:
+            last_error: Exception | None = None
+            for attempt in range(2):
+                try:
+                    metadata = await context.media_servers.item_metadata(
+                        server_id, str(person["Id"])
+                    )
+                    state.metadata_streak = 0
+                    last_error = None
+                    break
+                except Exception as error:  # noqa: BLE001
+                    last_error = error
+                    state.metadata_streak += 1
+                    if attempt == 0 and state.metadata_streak < 4:
+                        context.logger.info(
+                            "人物现有资料读取失败，1.5 秒后重试：%s（%s）",
+                            person.get("Name"),
+                            type(error).__name__,
+                        )
+                        await asyncio.sleep(1.5)
+                        continue
+                    break
+            if last_error is not None:
                 state.failures += 1
                 if media is not None:
                     state.retry_media.add(str(media.get("id")))
-                context.logger.debug("人物现有资料读取失败：%s - %s", person.get("Name"), error)
+                detail = str(last_error).strip()
+                context.logger.warning(
+                    "人物现有资料读取失败：%s - %s%s",
+                    person.get("Name"),
+                    type(last_error).__name__,
+                    f": {detail}" if detail else "",
+                )
                 return {"_lookup_complete": False}
             if not metadata:
                 return {"_lookup_complete": False}

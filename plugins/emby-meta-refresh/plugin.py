@@ -365,7 +365,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
             return
         episodes: list[dict[str, Any]] = []
         if season > 0:
-            response = await client.get(
+            response = await self._request(
+                client,
+                "GET",
                 f"{base}/Shows/{series_id}/Episodes",
                 params={"Season": season, "IsMissing": "false", "api_key": api_key},
             )
@@ -442,7 +444,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         """
         if not title:
             return None
-        response = await client.get(
+        response = await self._request(
+            client,
+            "GET",
             f"{base}/Items",
             params={
                 "SearchTerm": title,
@@ -480,7 +484,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
             summary["errors"].append("Emby 没有可用用户")
             return
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        response = await client.get(
+        response = await self._request(
+            client,
+            "GET",
             f"{base}/Users/{user_id}/Items",
             params={
                 "Limit": 1000,
@@ -959,7 +965,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         elif content[:6] in (b"GIF87a", b"GIF89a"):
             content_type = "image/gif"
         try:
-            response = await client.post(
+            response = await self._request(
+                client,
+                "POST",
                 f"{base}/Items/{item_id}/Images/Primary",
                 params={"api_key": api_key},
                 content=content,
@@ -988,8 +996,38 @@ class EmbyMetaRefreshPlugin(PluginBase):
             base = base + "/emby"
         return base
 
+    @staticmethod
+    async def _request(
+        client: httpx.AsyncClient,
+        method: str,
+        url: str,
+        *,
+        attempts: int = 3,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        """对 Emby 请求的网络超时与 429/5xx 做有限重试，避免一次抖动让整轮任务失败。"""
+
+        last_error: Exception | None = None
+        response: httpx.Response | None = None
+        for attempt in range(max(1, attempts)):
+            try:
+                response = await client.request(method, url, **kwargs)
+                if response.status_code in {429, 502, 503, 504} and attempt + 1 < attempts:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                    continue
+                return response
+            except httpx.TransportError as error:
+                last_error = error
+                if attempt + 1 >= attempts:
+                    raise
+                await asyncio.sleep(1.5 * (attempt + 1))
+        if last_error is not None:
+            raise last_error
+        assert response is not None
+        return response
+
     async def _user_id(self, client: httpx.AsyncClient, base: str, api_key: str) -> str:
-        response = await client.get(f"{base}/Users", params={"api_key": api_key})
+        response = await self._request(client, "GET", f"{base}/Users", params={"api_key": api_key})
         if response.status_code != 200:
             return ""
         rows = list(response.json() or [])
@@ -1015,7 +1053,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
         if fields:
             params["Fields"] = fields
         path = f"{base}/Users/{user_id}/Items/{item_id}" if user_id else f"{base}/Items/{item_id}"
-        response = await client.get(path, params=params)
+        response = await self._request(client, "GET", path, params=params)
         if response.status_code != 200:
             return {}
         payload = response.json()
@@ -1030,7 +1068,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         item_info: dict[str, Any],
     ) -> bool:
         try:
-            response = await client.post(
+            response = await self._request(
+                client,
+                "POST",
                 f"{base}/Items/{item_id}",
                 params={"api_key": api_key, "reqformat": "json"},
                 json=item_info,
@@ -1055,7 +1095,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         meta_flag = refresh_meta or state["replace_meta"]
         image_flag = refresh_image or state["replace_images"]
         try:
-            response = await client.post(
+            response = await self._request(
+                client,
+                "POST",
                 f"{base}/Items/{item_id}/Refresh",
                 params={
                     "Recursive": "true",
@@ -1073,9 +1115,11 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 summary["items"].append(item_id)
         except Exception as error:  # noqa: BLE001
             summary["failed"] += 1
+            detail = str(error).strip()
+            text = f"{type(error).__name__}{': ' + detail if detail else ''}"
             if len(summary["errors"]) < 10:
-                summary["errors"].append(f"{item_id}: {error}")
-            state["context"].logger.warning("通知 Emby 刷新失败：%s - %s", item_id, error)
+                summary["errors"].append(f"{item_id}: {text}")
+            state["context"].logger.warning("通知 Emby 刷新失败：%s - %s", item_id, text)
 
     async def _refresh_item(
         self,

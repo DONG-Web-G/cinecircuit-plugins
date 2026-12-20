@@ -30,6 +30,7 @@ class RunState:
     no_chinese_role: int = 0
     unmatched_people: int = 0
     request_failures: int = 0
+    metadata_streak: int = 0
     skipped_people: int = 0
     cache_hits: int = 0
     resumed_media: int = 0

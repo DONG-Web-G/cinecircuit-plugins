@@ -1438,7 +1438,7 @@
       "manifest": {
         "id": "emby-meta-refresh",
         "name": "Emby元数据刷新",
-        "version": "1.2.4",
+        "version": "1.2.5",
         "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
         "icon": "mdi-movie-open-cog-outline",
         "api_version": 1,
@@ -1609,8 +1609,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/emby-meta-refresh-1.2.4-a707c8a65c48407c.zip",
-      "sha256": "a707c8a65c48407c86c3be8b3482b3559f5c2d98d840ce7d45d8c659cbd86fa2",
+      "package_url": "packages/emby-meta-refresh-1.2.5-acf20fa25085e21d.zip",
+      "sha256": "acf20fa25085e21dca7e5a144de72e19356ee086d137bd93d28ea2469581d8c2",
       "documentation": {
         "readme": "plugins/emby-meta-refresh/README.md",
         "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
@@ -1816,7 +1816,7 @@
       "manifest": {
         "id": "person-meta",
         "name": "演职人员刮削",
-        "version": "1.1.5",
+        "version": "1.1.6",
         "description": "刮削演职人员图片以及中文名称。",
         "icon": "mdi-account-star-outline",
         "api_version": 1,
@@ -1926,8 +1926,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/person-meta-1.1.5-2fb00f5eb63cc4f5.zip",
-      "sha256": "2fb00f5eb63cc4f5b6211881d4e239e33c0f50fb0fe5dcf2e047c966e513043b",
+      "package_url": "packages/person-meta-1.1.6-25d2defaf432a89e.zip",
+      "sha256": "25d2defaf432a89e3af6c98607fc4df01da2c0f3f9fd1515d6b7eded6de815fe",
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"
