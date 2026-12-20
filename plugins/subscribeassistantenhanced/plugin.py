@@ -402,8 +402,7 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
 
     def _run_guard_precheck(self, rt: Any, instance: Any) -> None:
         """对 CC 判定即将完成的电视剧订阅执行完成守卫预判；否决时进入待定（暂停）。"""
-        from .compat.core import Event, EventType
-        from .compat.oper import SubscribeOper, _evaluate_availability
+        from .compat.oper import SubscribeOper
 
         guard = getattr(instance, "_modules", {}).get("guard")
         oper = SubscribeOper()
