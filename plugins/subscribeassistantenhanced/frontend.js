@@ -201,6 +201,25 @@ try {
     }).observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
   } catch (e) {}
   app.mount("#app");
+  // 隐藏 MoviePilot 配置页侧栏底部的「关于插件」信息块（CineCircuit 配置页自带插件说明）
+  function hideAboutBlock() {
+    try {
+      document.querySelectorAll(".sae-group-nav__help, .sae-config .sae-group-nav__help").forEach((el) => {
+        el.style.setProperty("display", "none", "important");
+        el.style.setProperty("height", "0", "important");
+        el.style.setProperty("overflow", "hidden", "important");
+        el.style.setProperty("padding", "0", "important");
+        el.style.setProperty("margin", "0", "important");
+      });
+    } catch (e) {}
+  }
+  const _hideStyle = document.createElement("style");
+  _hideStyle.textContent = ".sae-group-nav__help{display:none!important;height:0!important;overflow:hidden!important;padding:0!important;margin:0!important}";
+  document.head.appendChild(_hideStyle);
+  hideAboutBlock();
+  const _hideObserver = new MutationObserver(hideAboutBlock);
+  _hideObserver.observe(document.body, { childList: true, subtree: true });
+  // 注：仅隐藏 About 信息块，不隐藏其子元素（避免影响按钮布局）
 } catch (err) {
   const box = document.getElementById("app");
   if (box) box.innerHTML = '<pre style="white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;">订阅助手配置页加载失败：\\n' + ((err && (err.stack || err.message)) || err) + '</pre>';
@@ -224,7 +243,7 @@ const __SAE_HOST_STYLE__ = [
   ".sae-mp-spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(128,128,128,.28);border-top-color:rgb(var(--v-theme-primary,25,118,210));animation:sae-mp-spin .8s linear infinite}",
   "@keyframes sae-mp-spin{to{transform:rotate(360deg)}}",
   ".sae-mp-error{padding:20px;font-size:13px;color:rgb(var(--v-theme-error,198,40,40));white-space:pre-wrap;word-break:break-word}",
-  ".sae-group-nav__help{display:none!important}",
+  ".sae-group-nav__help,[class*=\"sae-group-nav__help\"]{display:none!important;visibility:hidden!important;position:absolute!important;width:0!important;height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;padding:0!important;margin:0!important;border:0!important;pointer-events:none!important}",
   "@media(max-width:959px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{position:fixed!important;inset:0!important;width:calc(100vw - 16px)!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:none!important;margin:auto!important;border-radius:14px!important}}",
   "@media(max-width:480px){.v-dialog[data-dialog-kind]:has(.sae-mp-host-box) > .v-overlay__content{width:calc(100vw - 8px)!important;height:calc(100dvh - 8px)!important;border-radius:12px!important}}",
 ].join("\n");
