@@ -1148,7 +1148,7 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.1.4",
+        "version": "2.1.5",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-message-badge-outline",
         "api_version": 1,
@@ -1160,6 +1160,10 @@
           "event_consumer",
           "statistics_page"
         ],
+        "notification_channel": {
+          "label": "MeoW 消息通知（自用）",
+          "icon": "mdi-message-badge-outline"
+        },
         "events": [
           "organizer.completed",
           "sync.completed",
@@ -1421,14 +1425,10 @@
           ]
         },
         "frontend_module": "frontend.js",
-        "navigation": {},
-        "notification_channel": {
-          "label": "MeoW 消息通知（自用）",
-          "icon": "mdi-message-badge-outline"
-        }
+        "navigation": {}
       },
-      "package_url": "packages/meow-notify-2.1.4-fc62ebdeb6d1cdc0.zip",
-      "sha256": "fc62ebdeb6d1cdc0cded373c204b99a217d5acebfd0c2959cd044ee5f9bbde8d",
+      "package_url": "packages/meow-notify-2.1.5-ca73da438975d9f7.zip",
+      "sha256": "ca73da438975d9f72018ff30d27655b6ab201b348b09711c14bcaac5c108182e",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"

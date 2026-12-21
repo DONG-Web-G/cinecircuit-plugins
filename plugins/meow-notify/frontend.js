@@ -130,6 +130,7 @@ export function install(sdk) {
   const MeowPage = defineComponent({
     name: "MeowNotifyPage",
     setup() {
+      const mobile = useMobile(640);
       const state = useSnapshot(15000);
       const busy = ref("");
 
@@ -265,9 +266,9 @@ export function install(sdk) {
           ["Agent 可回复", snap.agent_enabled ? (snap.ai_available ? (snap.task_active ? "已启用 · 可回复任务活跃" : "已启用 · 等待首条可回复通知") : "已启用 · 助手不可用") : "未启用"],
         ].map((entry) => h("div", {
           key: entry[0],
-          style: { display: "flex", gap: "12px", padding: "6px 0", borderBottom: "1px solid " + tokens.border, fontSize: "13px" },
+          style: { display: "flex", gap: mobile.value ? "8px" : "12px", padding: "6px 0", borderBottom: "1px solid " + tokens.border, fontSize: mobile.value ? "12.5px" : "13px" },
         }, [
-          h("span", { style: { color: tokens.mutedText, minWidth: "96px", flex: "0 0 auto" } }, entry[0]),
+          h("span", { style: { color: tokens.mutedText, minWidth: mobile.value ? "78px" : "96px", flex: "0 0 auto" } }, entry[0]),
           h("span", { style: { color: tokens.text, wordBreak: "break-word" } }, entry[1]),
         ]));
 
@@ -279,6 +280,27 @@ export function install(sdk) {
           padding: "7px 8px", textAlign: "left", fontSize: "12px", color: tokens.mutedText,
           borderBottom: "1px solid " + tokens.border, whiteSpace: "nowrap",
         }, text);
+
+        const historyMobile = history.length
+          ? h("div", { style: { display: "grid", gap: "8px" } }, history.map((item, index) => h("div", {
+              key: "m" + index,
+              style: { padding: "9px 10px", borderRadius: "10px", border: "1px solid " + tokens.border, background: tokens.surface, display: "grid", gap: "4px" },
+            }, [
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } }, [
+                h("span", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 } }, String(item.title || "-")),
+                h(ui.Chip, { size: "small", variant: "tonal", color: statusColor(item), style: { flexShrink: 0 } },
+                  { default: () => statusLabel(item) }),
+              ]),
+              h("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 8px", fontSize: "11.5px", color: tokens.mutedText } }, [
+                h("span", null, String(item.time || "-")),
+                h("span", null, String(item.category || "其它")),
+                h("span", null, String(item.mode || "-") + (item.height ? " · " + item.height + "px" : "")),
+              ]),
+              item.detail && String(item.detail) !== "OK"
+                ? h("div", { style: { fontSize: "11.5px", color: tokens.mutedText, wordBreak: "break-word" } }, String(item.detail))
+                : null,
+            ])))
+          : h("div", { style: { padding: "18px 4px", color: tokens.mutedText, fontSize: "13px" } }, "暂无推送记录");
 
         const historyTable = history.length
           ? h("div", { style: { overflowX: "auto" } }, [
@@ -313,12 +335,12 @@ export function install(sdk) {
             : null,
         ]);
 
-        return h("div", { style: { padding: "20px", maxWidth: "1100px", margin: "0 auto" } }, [
+        return h("div", { style: { padding: mobile.value ? "12px" : "20px", maxWidth: "1100px", margin: "0 auto" } }, [
           header,
           ...notices,
-          h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", marginBottom: "12px" } },
+          h("div", { style: { display: "grid", gridTemplateColumns: mobile.value ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(190px, 1fr))", gap: mobile.value ? "8px" : "12px", marginBottom: mobile.value ? "10px" : "12px" } },
             summaryCards),
-          h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px", marginBottom: "14px" } },
+          h("div", { style: { display: "grid", gridTemplateColumns: mobile.value ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(170px, 1fr))", gap: mobile.value ? "8px" : "12px", marginBottom: mobile.value ? "10px" : "14px" } },
             metricCards),
           h(ui.Card, { variant: "flat", style: cssCard({ padding: "12px 14px", marginBottom: "14px" }) }, {
             default: () => [
@@ -332,8 +354,8 @@ export function install(sdk) {
               ...configRows,
             ],
           }),
-          h(ui.Card, { variant: "flat", style: cssCard({ padding: "14px" }) }, {
-            default: () => [historyToolbar, historyTable],
+          h(ui.Card, { variant: "flat", style: cssCard({ padding: mobile.value ? "10px" : "14px" }) }, {
+            default: () => [historyToolbar, mobile.value ? historyMobile : historyTable],
           }),
         ]);
       };
@@ -375,7 +397,7 @@ export function install(sdk) {
             h(ui.Chip, { size: "small", variant: "tonal", color: snap.ready ? "success" : "warning" },
               { default: () => (snap.ready ? snap.nickname || "运行中" : "未就绪") }),
           ]),
-          h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "8px", marginBottom: "10px" } }, metrics),
+          h("div", { style: { display: "grid", gridTemplateColumns: mobile.value ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(130px, 1fr))", gap: "8px", marginBottom: "10px" } }, metrics),
           history.length
             ? h("div", { style: { display: "grid", gap: "6px" } }, history.map((item, index) => h("div", {
                 key: String(index),
