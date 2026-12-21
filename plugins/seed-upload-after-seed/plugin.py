@@ -8,7 +8,8 @@
    「115 上传目录」：
        /media1/downloads/seed/电视剧/国漫/xxx
        /media1/downloads/115/电视剧/国漫/xxx
-   对应关系与 CineCircuit 的「目录配置」一致（一行一组，从上到下）。
+   对应关系与 CineCircuit 的「目录配置」一致（一行一组；多行可共用同一保种目录，
+   按任务媒体类型选择对应的行，规则见 _pair_meta_for_save_path）。
 5. CineCircuit 的 115 网盘「上传整理」已启用目录监控（monitor_type=directory），
    检测到 115 上传目录出现新文件后会自动上传到网盘，插件不直接调用上传接口。
 
@@ -47,8 +48,11 @@ from .manifest import manifest
 
 NAMESPACE = "seed-upload-after-seed"
 PLUGIN_ID = NAMESPACE
-PLUGIN_VERSION = "1.6.7"
+PLUGIN_VERSION = "1.6.8"
 LAST_RUN_KEY = "last_run"
+# 最近一次真正执行的计划巡检时间（epoch）；宿主每 60 秒唤醒一次，插件按「检查间隔」自行节流
+LAST_SCHEDULED_KEY = "last_scheduled_run"
+SCHEDULE_TOLERANCE_SECONDS = 10.0
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
 MAX_SCAN_PER_DOWNLOADER = 5000
@@ -646,7 +650,7 @@ def _looks_like_task_dir(name: str) -> bool:
     return True
 
 
-def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots: List[str], *, kind: str = "") -> bool:
+def _history_source_matches(item: Dict[str, Any], keys: List[str], roots: List[str], *, kind: str = "") -> bool:
     """整理记录 source 是否与任务匹配。
 
     匹配维度：
@@ -670,7 +674,7 @@ def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots:
     elif kind == "upload":
         if str(item.get("kind") or "").strip().lower() != "upload":
             return False
-    if upload_roots and not any(source == root or source.startswith(root.rstrip("/") + "/") for root in upload_roots):
+    if roots and not any(source == root or source.startswith(root.rstrip("/") + "/") for root in roots):
         return False
     src_base = os.path.basename(source.rstrip("/"))
     segments = [seg for seg in source.split("/") if seg]
@@ -951,18 +955,34 @@ def _seed_roots(config: Dict[str, Any]) -> List[str]:
 
 
 
-def _pair_meta_for_save_path(save_path: str, config: Dict[str, Any]) -> Optional[Tuple[str, str, str, str]]:
-    """找到 save_path 所属的（名称, 媒体类型, 保种目录, 115上传目录）；选最长前缀匹配。"""
+def _pair_meta_for_save_path(
+    save_path: str, config: Dict[str, Any], media_type: str = ""
+) -> Optional[Tuple[str, str, str, str]]:
+    """找到 save_path 所属的（名称, 媒体类型, 保种目录, 115上传目录）。
+
+    先取保种目录是 save_path 前缀的所有行，再按以下顺序选择：
+    1. 任务媒体类型已知：优先「媒体类型与任务一致」的行，其次「未限制媒体类型」的行；
+    2. 其余情况：取保种目录最长的那行（目录更具体的优先）。
+    这样多行共用同一保种目录、仅媒体类型不同时，每一行都能被命中。
+    同一优先级内保种目录长度相同时保持配置里的先后顺序。
+    """
     save_path = _norm_path(save_path)
     if not save_path:
         return None
-    matched: List[Tuple[str, str, str, str]] = []
-    for meta in _explicit_pair_metas(config):
-        _name, _mtype, src, _dst = meta
-        if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
-            matched.append(meta)
+    matched = [
+        meta
+        for meta in _explicit_pair_metas(config)
+        if save_path == meta[2] or save_path.startswith(meta[2].rstrip("/") + "/")
+    ]
     if not matched:
         return None
+    if media_type:
+        typed = [meta for meta in matched if meta[1] == media_type]
+        untyped = [meta for meta in matched if not meta[1]]
+        if typed:
+            matched = typed
+        elif untyped:
+            matched = untyped
     matched.sort(key=lambda item: len(item[2]), reverse=True)
     return matched[0]
 
@@ -1067,6 +1087,21 @@ def _save_last_run(context: PluginContext, summary: Dict[str, Any]) -> None:
         if not isinstance(history, list):
             history = []
         store.set("history", ([summary] + history)[:HISTORY_LIMIT])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _last_scheduled_run(context: PluginContext) -> float:
+    """最近一次真正执行的计划巡检时间（epoch），没有记录时返回 0。"""
+    try:
+        return max(0.0, float(_state(context).get(LAST_SCHEDULED_KEY) or 0.0))
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _mark_scheduled_run(context: PluginContext) -> None:
+    try:
+        _state(context).set(LAST_SCHEDULED_KEY, time.time())
     except Exception:  # noqa: BLE001
         pass
 
@@ -1321,7 +1356,16 @@ class SeedUploadAfterSeedPlugin(PluginBase):
     async def run(self, context: PluginContext) -> Dict[str, Any]:
         cfg = _restore_config_if_empty(context, dict(context.config or {}))
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
-        if trigger != "manual" and not cfg["enabled"]:
+        if trigger == "scheduled":
+            if not cfg["enabled"]:
+                return {"status": "skipped", "reason": "disabled"}
+            # 宿主按 manifest.schedule_seconds 固定唤醒；「检查间隔」由这里节流。
+            # 未到点返回 idle：宿主不会把 idle 的计划运行写入运行记录。
+            interval = max(1, _to_int(cfg.get("check_interval_minutes"), 30)) * 60.0
+            if time.time() - _last_scheduled_run(context) < interval - SCHEDULE_TOLERANCE_SECONDS:
+                return {"status": "idle", "reason": "interval_not_reached"}
+            _mark_scheduled_run(context)
+        elif not cfg["enabled"]:
             return {"status": "skipped", "reason": "disabled"}
         # 一次性「立即扫描一次」开关：仅预演扫描，不改变配置。
         try:
@@ -1386,11 +1430,13 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 scanned += 1
                 save_path = _norm_path(task.get("save_path") or "")
-                pair_meta = _pair_meta_for_save_path(save_path, cfg)
-                if not save_path or not pair_meta:
+                if not save_path:
+                    continue
+                task_media_type = _task_media_type(task, host_media_types)
+                pair_meta = _pair_meta_for_save_path(save_path, cfg, task_media_type)
+                if not pair_meta:
                     continue
                 pair_name, pair_media_type, pair_src, pair_dst = pair_meta
-                task_media_type = _task_media_type(task, host_media_types)
                 if not task_media_type:
                     # 任务元数据没给类型时，按该行所属保种目录推断（同一目录只配了一种类型才推断）
                     inferred = _infer_media_type_from_save_path(save_path, cfg)

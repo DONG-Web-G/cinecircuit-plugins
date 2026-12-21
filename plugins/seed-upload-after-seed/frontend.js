@@ -1158,7 +1158,7 @@ export function install(sdk) {
             }, [
               sectionTitle(
                 "目录配置",
-                "按从上到下顺序匹配：每行左侧是本地保种目录，右侧是对应的 115 上传目录（CC 115 网盘「上传整理」监控的本地目录）。",
+                "每行左侧是本地保种目录，右侧是对应的 115 上传目录（CC 115 网盘「上传整理」监控的本地目录）。多行可共用同一保种目录：优先选媒体类型与任务一致的行，其次选未限制类型的行，再取目录最具体的行。",
                 h(ui.Button, {
                   icon: dirCollapsed.value ? "mdi-chevron-down" : "mdi-chevron-up",
                   size: "small",
