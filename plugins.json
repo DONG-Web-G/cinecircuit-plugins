@@ -1452,6 +1452,7 @@
           "scheduled_task",
           "workflow_operator"
         ],
+        "events": [],
         "schedule_seconds": 86400,
         "config_schema": {
           "layout": {
@@ -1546,7 +1547,9 @@
               "description": "每行一条「本地存储根目录=本地存储 UID」。CineCircuit 刮削工作流会校验媒体路径必须位于所选本地存储的 root_path 内，按最长前缀匹配。"
             }
           ]
-        }
+        },
+        "frontend_module": "",
+        "navigation": {}
       },
       "package_url": "packages/media-library-scraper-1.2.6-19b984536992ff62.zip",
       "sha256": "19b984536992ff6203972197eb84361428118f1ca4e3a4aef3635934b50cbf09",
