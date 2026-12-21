@@ -631,8 +631,6 @@ export function install(sdk) {
               modelValue: props.modelValue,
               disabled: props.disabled,
               pluginId: PLUGIN_ID,
-              extensionDomain: "plugin",
-              extensionKey: PLUGIN_ID,
               fields: others,
               "onUpdate:modelValue": onSchemaUpdate,
             })];
