@@ -48,7 +48,7 @@ from .manifest import manifest
 
 NAMESPACE = "seed-upload-after-seed"
 PLUGIN_ID = NAMESPACE
-PLUGIN_VERSION = "1.6.1"
+PLUGIN_VERSION = "1.6.2"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
