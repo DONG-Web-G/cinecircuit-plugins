@@ -228,7 +228,7 @@ export function install(sdk) {
               h("span", null, "目录对应 " + ((snap.dir_pairs || []).map((p) => (p.seed_dir || "") + " → " + (p.upload_dir || "")).join("；") || "未设置")),
               h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
               h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
-              h("span", null, "联动删除整理记录 自动（" + deleteScopeLabel(snap.cleanup_delete_scope) + "）"),
+              h("span", null, "联动删除整理记录 " + (snap.cleanup_history_enabled ? "已开启（" + deleteScopeLabel(snap.cleanup_delete_scope) + "）" : "未开启")),
               h("span", null, "最近运行 " + (lastRun.time || "-")),
             ]),
             h("div", {
@@ -813,10 +813,20 @@ export function install(sdk) {
             gap: "12px",
           },
         }, [
-          sectionTitle("联动删除整理记录", "自动功能：文件从本地保种目录移动到 115 上传目录完成后，自动删除该任务对应的本地硬链接整理记录（无需手动开启）。"),
+          sectionTitle("联动删除整理记录", "文件从本地保种目录移动到 115 上传目录完成后，自动删除该任务对应的本地硬链接整理记录（kind=local）。"),
           h("div", {
             style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
           }, [
+            h("div", { style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
+              h(ui.Switch, {
+                modelValue: !!(props.modelValue && props.modelValue.cleanup_history_enabled),
+                "onUpdate:modelValue": (v) => updateField({ cleanup_history_enabled: _truthy(v) }),
+                color: "primary",
+                disabled: props.disabled,
+                hideDetails: true,
+              }),
+              h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
+            ]),
             h("div", { style: { minWidth: "240px", flex: "1 1 260px" } }, [
               fieldLabel("删除范围（默认：删除历史记录和媒体库文件）"),
               boxed(h(ui.Select, {

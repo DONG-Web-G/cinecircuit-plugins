@@ -47,7 +47,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.5.0"
+PLUGIN_VERSION = "1.5.1"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -261,7 +261,7 @@ def _default_config() -> Dict[str, Any]:
         "check_interval_minutes": 30,
         "required_tags": "",
         "exclude_tags": "",
-        "cleanup_history_enabled": True,
+        "cleanup_history_enabled": False,
         "cleanup_delete_scope": DEFAULT_DELETE_SCOPE,
         "run_once": False,
     }
@@ -288,8 +288,8 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
         cfg["min_seed_hours"] = max(1, _to_int(raw.get("min_seed_hours"), 72))
     if "check_interval_minutes" in raw:
         cfg["check_interval_minutes"] = max(5, _to_int(raw.get("check_interval_minutes"), 30))
-    # 联动删除为自动功能：配置里不再暴露开关；旧配置若保存过 false 仍视为自动（忽略该字段）
-    cfg["cleanup_history_enabled"] = True
+    if "cleanup_history_enabled" in raw:
+        cfg["cleanup_history_enabled"] = _to_bool(raw.get("cleanup_history_enabled"), False)
     if "cleanup_delete_scope" in raw:
         scope = str(raw.get("cleanup_delete_scope") or "").strip()
         if scope in DELETE_SCOPE_CHOICES:
@@ -1401,7 +1401,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         # 只处理 moved 状态里 cleanup != done 的任务（本次新移动的 + 以前移动但还没删到记录的 pending），
         # 匹配到并删除后标记 cleanup=done 避免重复；预演模式不删除。
         cleanup_result: Dict[str, Any] = {"enabled": False}
-        if not dry_run and moved_or_pending:
+        if bool(cfg.get("cleanup_history_enabled")) and not dry_run and moved_or_pending:
             try:
                 processed_after = _load_processed(context)
                 pending_states = _pending_move_states(processed_after)
@@ -1531,7 +1531,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
-            "cleanup_history_enabled": True,
+            "cleanup_history_enabled": bool(cfg.get("cleanup_history_enabled", False)),
             "cleanup_delete_scope": str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE),
             "counts": {
                 "waiting": len(waiting),
