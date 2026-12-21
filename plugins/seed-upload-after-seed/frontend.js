@@ -1141,14 +1141,16 @@ export function install(sdk) {
                   onClick: () => { dirCollapsed.value = !dirCollapsed.value; },
                 }),
               ),
-              h(ui.Button, {
-                size: "small",
-                variant: "tonal",
-                color: "primary",
-                prependIcon: "mdi-plus",
-                disabled: props.disabled,
-                onClick: addPair,
-              }, { default: () => "添加目录" }),
+              dirCollapsed.value
+                ? null
+                : h(ui.Button, {
+                  size: "small",
+                  variant: "tonal",
+                  color: "primary",
+                  prependIcon: "mdi-plus",
+                  disabled: props.disabled,
+                  onClick: addPair,
+                }, { default: () => "添加目录" }),
             ]),
             dirCollapsed.value
               ? null
@@ -1156,7 +1158,7 @@ export function install(sdk) {
                 ? pairs.value.map((item, index) => rowCard(item, index))
                 : h("div", {
                     style: { padding: "16px", textAlign: "center", fontSize: "12px", color: tokens.mutedText },
-                  }, "还没有目录对应，点击右上角「添加目录」新增一行。")),
+                  }, "还没有目录对应，点击「添加目录」新增一行。")),
           ]),
 
           cleanupCard(),
