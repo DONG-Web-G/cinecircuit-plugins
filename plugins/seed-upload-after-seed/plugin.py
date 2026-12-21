@@ -42,7 +42,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.3.0"
+PLUGIN_VERSION = "1.3.1"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -431,13 +431,29 @@ def _pair_for_save_path(save_path: str, config: Dict[str, Any]) -> Tuple[str, st
 
 
 def _media_type_allowed(media_type: str, row_media_type: str) -> bool:
-    """行的媒体类型过滤：行为空=全部；否则任务 media_type 必须匹配。"""
+    """行的媒体类型过滤：行为空=全部；任务类型匹配放行；任务类型未知时按目录推断（由调用方传入）。"""
     if not row_media_type:
         return True
     if not media_type:
-        # 任务未知媒体类型时：不拦截（保守放行，避免误跳过）
+        # 任务未知媒体类型：不拦截（保守放行，避免误跳过）；若目录能推断出类型，调用方会传入推断值
         return True
     return media_type == row_media_type
+
+
+def _infer_media_type_from_save_path(save_path: str, config: Dict[str, Any]) -> str:
+    """按目录对应关系反推媒体类型：同一保种目录内，只有一种行类型时返回它。"""
+    save_path = _norm_path(save_path)
+    if not save_path:
+        return ""
+    matched: List[Tuple[str, str, str, str]] = []
+    for meta in _explicit_pair_metas(config):
+        _name, _mtype, src, _dst = meta
+        if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
+            matched.append(meta)
+    types = {m for _n, m, _s, _d in matched if m}
+    if len(types) == 1:
+        return next(iter(types))
+    return ""
 
 
 def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
@@ -849,6 +865,11 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 pair_name, pair_media_type, pair_src, pair_dst = pair_meta
                 task_media_type = _task_media_type(task, host_media_types)
+                if not task_media_type:
+                    # 任务元数据没给类型时，按该行所属保种目录推断（同一目录只配了一种类型才推断）
+                    inferred = _infer_media_type_from_save_path(save_path, cfg)
+                    if inferred and pair_media_type and inferred == pair_media_type:
+                        task_media_type = inferred
                 if not _media_type_allowed(task_media_type, pair_media_type):
                     if not _is_completed(task) or not _tag_allowed(task, required_tags, excluded_tags):
                         continue

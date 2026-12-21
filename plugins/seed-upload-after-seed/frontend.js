@@ -440,6 +440,12 @@ export function install(sdk) {
   }
 
 
+  // 与 CC 原生 icon-button 一致的圆形图标按钮（用 VIcon 渲染，避免 emoji 风格不统一）
+  const vIcon = (name, size) => h("i", {
+    class: "mdi " + name,
+    style: { fontSize: (size || 18) + "px", lineHeight: 1, display: "inline-flex" },
+  });
+
   // CC 风格本地目录选择器（复用 CC 的 /config/local-folders 接口）：
   // 面包屑 + 文件夹列表 + 底部「选择当前目录」，与截图一致。
   const LocalDirPicker = defineComponent({
@@ -521,41 +527,59 @@ export function install(sdk) {
         const close = () => emit("update:modelValue", false);
         const bc = crumbs();
         const list = [];
+        const emptyState = (text, isError) => h("div", {
+          style: {
+            display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
+            minHeight: "160px", textAlign: "center", fontSize: "13px",
+            color: isError ? "rgb(var(--v-theme-error))" : tokens.mutedText,
+            border: "1px dashed " + tokens.border, borderRadius: "10px",
+            background: tokens.mutedSurface, padding: "0 12px",
+          },
+        }, text);
         if (loading.value) {
-          list.push(h("div", { style: { padding: "28px 0", textAlign: "center", fontSize: "12.5px", color: tokens.mutedText } }, "正在加载本地目录…"));
+          list.push(emptyState("正在加载本地目录…", false));
         } else if (error.value) {
-          list.push(h("div", { style: { padding: "20px 0", textAlign: "center", fontSize: "12.5px", color: "rgb(var(--v-theme-error))" } }, error.value));
+          list.push(emptyState(error.value, true));
         } else if (folders.value.length) {
           for (const f of folders.value) {
-            list.push(h("div", {
+            // 与 CC 网盘「本地目录选择器」的 .folder-row 一致：底部细分隔线、左侧文件夹图标 + 名称、右侧选中图标
+            list.push(h("article", {
               key: f.path,
               style: {
-                display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px",
-                padding: "8px 10px", borderRadius: "8px", border: "1px solid " + tokens.border,
-                background: tokens.surface, marginBottom: "6px",
+                display: "grid", gridTemplateColumns: "minmax(0, 1fr) 34px",
+                alignItems: "center", gap: "8px",
+                borderBottom: "1px solid " + tokens.border,
               },
             }, [
               h("button", {
                 type: "button",
                 style: {
-                  flex: "1 1 auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap: "8px",
-                  background: "transparent", border: "none", color: tokens.text, cursor: "pointer",
-                  fontSize: "13px", textAlign: "left", padding: "2px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                  display: "flex", alignItems: "center", gap: "9px", minWidth: 0, minHeight: "46px",
+                  padding: "0 4px", background: "transparent", border: "none", cursor: "pointer",
+                  color: tokens.text, fontSize: "13px", textAlign: "left",
                 },
                 title: f.name,
                 onClick: () => load(f.path),
               }, [
-                h("span", { style: { color: tokens.mutedText } }, "📁"),
-                h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, f.name),
+                h("span", { style: { color: "rgb(var(--v-theme-primary))", display: "inline-flex", flexShrink: 0 } }, vIcon("mdi-folder-outline", 18)),
+                h("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, f.name),
               ]),
-              h(ui.Button, {
-                size: "small", variant: "tonal", color: "primary",
+              h("button", {
+                type: "button",
+                title: "选择此目录",
+                "aria-label": "选择此目录",
+                style: {
+                  display: "inline-flex", alignItems: "center", justifyContent: "center",
+                  width: "34px", height: "34px", borderRadius: "8px",
+                  border: "none", background: "transparent",
+                  color: "rgb(var(--v-theme-primary))", cursor: "pointer",
+                },
                 onClick: () => choose(f.path),
-              }, { default: () => "选择" }),
+              }, [vIcon("mdi-check", 18)]),
             ]));
           }
         } else {
-          list.push(h("div", { style: { padding: "20px 0", textAlign: "center", fontSize: "12.5px", color: tokens.mutedText } }, "该目录下没有子目录"));
+          list.push(emptyState("该目录下没有子目录", false));
         }
 
         return h(ui.Dialog, {
@@ -578,8 +602,8 @@ export function install(sdk) {
                 },
               }, [
                 h("div", { style: { minWidth: 0 } }, [
-                  h("div", { style: { fontSize: "11.5px", color: "rgb(var(--v-theme-primary))", fontWeight: 600 } }, props.title || "选择本地目录"),
-                  h("div", { style: { marginTop: "2px", fontSize: "14px", fontWeight: 600, color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                  h("div", { style: { fontSize: "11.5px", color: "rgb(var(--v-theme-primary))", fontWeight: 600, letterSpacing: "0.02em" } }, props.title || "选择本地目录"),
+                  h("div", { style: { marginTop: "2px", fontSize: "15px", fontWeight: 600, color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
                     (crumbs().slice(-1)[0] || {}).name || "本地目录"),
                 ]),
                 h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
@@ -743,37 +767,52 @@ export function install(sdk) {
           });
         };
 
-        // 目录输入：既可手写路径，也可点击右侧按钮从 CC 目录选择器选择（兼容手写）
-        const dirField = (opts) => h("div", {
+        // 统一字段标签样式：使用显式小标签 + 无浮动 label，避免不同控件高度/内边距不一致
+        const fieldLabel = (text) => h("div", {
           style: {
-            display: "flex", alignItems: "center", gap: "6px",
-            border: "1px solid " + tokens.border, borderRadius: "10px",
-            background: tokens.surface, padding: "2px 4px 2px 0",
+            fontSize: "11px", fontWeight: 500, lineHeight: "16px",
+            color: tokens.mutedText, marginBottom: "4px",
+            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
           },
-        }, [
-          h(ui.TextField, {
-            label: opts.label,
-            placeholder: opts.placeholder,
-            modelValue: opts.value || "",
-            "onUpdate:modelValue": (v) => opts.onInput(String(v || "")),
-            disabled: props.disabled,
-            variant: "plain",
-            density: "comfortable",
-            hideDetails: true,
-            style: { flex: "1 1 auto", minWidth: 0 },
-            "prepend-inner-icon": opts.icon,
-          }),
-          h(ui.Button, {
-            icon: "mdi-folder-search-outline",
-            size: "small",
-            variant: "tonal",
-            color: "primary",
-            title: "从目录选择器选择",
-            "aria-label": "从目录选择器选择",
-            disabled: props.disabled,
-            onClick: opts.onPick,
-          }),
+        }, text);
+
+        // 目录输入：既可手写路径，也可点击右侧按钮从 CC 目录选择器选择（兼容手写）
+        const dirField = (opts) => h("div", { style: { minWidth: 0, flex: "1 1 0" } }, [
+          fieldLabel(opts.label),
+          h("div", {
+            style: {
+              display: "flex", alignItems: "center", gap: "4px",
+              height: "42px", boxSizing: "border-box",
+              border: "1px solid " + tokens.border, borderRadius: "10px",
+              background: tokens.surface, padding: "0 4px 0 4px",
+            },
+          }, [
+            h(ui.TextField, {
+              placeholder: opts.placeholder,
+              modelValue: opts.value || "",
+              "onUpdate:modelValue": (v) => opts.onInput(String(v || "")),
+              disabled: props.disabled,
+              variant: "plain",
+              density: "compact",
+              hideDetails: true,
+              style: { flex: "1 1 auto", minWidth: 0 },
+              "prepend-inner-icon": opts.icon,
+            }),
+            h(ui.Button, {
+              icon: "mdi-folder-search-outline",
+              size: "x-small",
+              variant: "text",
+              color: "primary",
+              title: "从目录选择器选择",
+              "aria-label": "从目录选择器选择",
+              disabled: props.disabled,
+              onClick: opts.onPick,
+              style: { width: "28px", height: "28px", minWidth: "28px", flexShrink: 0 },
+            }),
+          ]),
         ]);
+
+        const metaField = (label, child) => h("div", { style: { minWidth: 0 } }, [fieldLabel(label), child]);
 
         const rowCard = (item, index) => h("div", {
           key: index,
@@ -783,20 +822,30 @@ export function install(sdk) {
             background: tokens.surface,
             padding: "12px 14px",
             display: "grid",
-            gap: "10px",
+            gap: "12px",
           },
         }, [
+          // 第一行：序号 + 名称 + 媒体类型过滤 + 行操作按钮，同一基线对齐
           h("div", {
-            style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" },
+            style: { display: "flex", alignItems: "flex-end", gap: "8px", minWidth: 0 },
           }, [
-            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0, flex: "1 1 auto", flexWrap: "wrap" } }, [
-              h("span", {
-                style: {
-                  display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  width: "26px", height: "26px", borderRadius: "8px", flexShrink: 0,
-                  background: tokens.mutedSurface, color: tokens.mutedText, fontSize: "12px", fontWeight: 600,
-                },
-              }, String(index + 1)),
+            h("span", {
+              style: {
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                width: "28px", height: "42px", borderRadius: "8px", flexShrink: 0,
+                background: tokens.mutedSurface, color: tokens.mutedText, fontSize: "12px", fontWeight: 600,
+                boxSizing: "border-box",
+              },
+            }, String(index + 1)),
+            metaField("名称", h("div", {
+              style: {
+                display: "flex", alignItems: "center",
+                height: "42px", boxSizing: "border-box",
+                border: "1px solid " + tokens.border, borderRadius: "10px",
+                background: tokens.mutedSurface, padding: "0 4px 0 4px",
+                minWidth: "0", flex: "1 1 0",
+              },
+            }, [
               h(ui.TextField, {
                 modelValue: item.name || "",
                 placeholder: "名称（如 电视剧 / 电影）",
@@ -805,8 +854,18 @@ export function install(sdk) {
                 variant: "plain",
                 density: "compact",
                 hideDetails: true,
-                style: { width: "170px", minWidth: "120px", flex: "0 1 170px" },
+                style: { flex: "1 1 auto", minWidth: 0 },
               }),
+            ])),
+            metaField("媒体类型过滤", h("div", {
+              style: {
+                display: "flex", alignItems: "center",
+                height: "42px", boxSizing: "border-box",
+                border: "1px solid " + tokens.border, borderRadius: "10px",
+                background: tokens.mutedSurface, padding: "0 4px 0 4px",
+                width: "140px", flexShrink: 0,
+              },
+            }, [
               h(ui.Select, {
                 modelValue: item.media_type || "",
                 items: [
@@ -814,22 +873,22 @@ export function install(sdk) {
                   { title: "电影", value: "movie" },
                   { title: "电视剧", value: "tv" },
                 ],
-                label: "媒体类型过滤",
                 "onUpdate:modelValue": (v) => updatePair(index, "media_type", String(v || "")),
                 disabled: props.disabled,
-                variant: "outlined",
+                variant: "plain",
                 density: "compact",
                 hideDetails: true,
-                style: { width: "150px", minWidth: "120px", flex: "0 1 150px" },
+                style: { flex: "1 1 auto", minWidth: 0 },
               }),
-            ]),
-            h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 } }, [
+            ])),
+            h("div", { style: { display: "flex", alignItems: "center", gap: "0px", flexShrink: 0, height: "42px" } }, [
               iconBtn("mdi-content-copy", () => copyPair(index), "复制此行"),
               iconBtn("mdi-arrow-up", () => movePair(index, -1), "上移", { disabled: props.disabled || index === 0 }),
               iconBtn("mdi-arrow-down", () => movePair(index, 1), "下移", { disabled: props.disabled || index === pairs.value.length - 1 }),
               iconBtn("mdi-close", () => removePair(index), "删除此行", { color: "error" }),
             ]),
           ]),
+          // 第二行：保种目录 → 上传目录，等高输入框 + 居中箭头
           h("div", {
             style: {
               display: "grid",
@@ -846,7 +905,13 @@ export function install(sdk) {
               onInput: (v) => updatePair(index, "seed_dir", String(v || "")),
               onPick: () => openPicker(index, "seed_dir", "本地保种目录"),
             }),
-            h("span", { style: { color: tokens.mutedText, fontSize: "18px" } }, "→"),
+            h("span", {
+              style: {
+                color: tokens.mutedText, fontSize: "16px", lineHeight: "16px",
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                paddingTop: "20px", flexShrink: 0,
+              },
+            }, vIcon("mdi-arrow-right", 18)),
             dirField({
               label: "115 上传目录",
               placeholder: "/media1/downloads/115",
