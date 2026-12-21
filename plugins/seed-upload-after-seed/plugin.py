@@ -1755,14 +1755,23 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 empty_dirs_removed = 0
 
         # 清理已从下载器消失的任务状态，确保「保种等待中」等跟踪列表与下载器一致。
+        # 规则：
+        # - 本次成功读取且当前存在的任务（live_task_keys）保留；
+        # - 本次某下载器读取失败时，该下载器名下的旧状态保留（避免误删），
+        #   其它已消失/未在任何活动下载器中的状态（包括未选中下载器遗留的）一律清理。
         stale_tasks_removed = 0
         if not dry_run and readable_downloader_ids:
+            failed_downloader_ids = {
+                str(d.get("uid") or "").lower()
+                for d in downloaders
+                if str(d.get("uid") or "").lower() not in readable_downloader_ids
+            }
             try:
                 before = _load_processed(context)
                 for key, state in before.items():
                     dl_id = str(state.get("downloader_id") or key.split(":", 1)[0] or "").lower()
-                    # 只处理本次成功读取的下载器名下的任务；未读取/读取失败的下载器不动
-                    if dl_id not in readable_downloader_ids:
+                    # 读取失败的下载器：其名下状态暂不清理，等下次读取成功后判断
+                    if dl_id in failed_downloader_ids:
                         continue
                     if key.lower() not in live_task_keys:
                         if _delete_task_state(context, key):
