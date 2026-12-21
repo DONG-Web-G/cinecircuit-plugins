@@ -3,6 +3,13 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.6.12] - 2026-12-21
+
+- 新增「移动完成后删除下载器任务（不删除源文件）」开关（默认关闭）：文件成功移动到 115 上传目录后，调用 torrents 能力将对应任务从 qBittorrent / Transmission 移除，qB 传 `deleteFiles=false`、Transmission 传 `delete-local-data=false`，已移动的文件保留。
+  - manifest 新增 `downloader:delete_task` 权限。
+  - 删除失败时记录到任务状态（`task_delete_error`）与日志，不影响已完成的一次移动；运行统计新增 `tasks_deleted`。
+  - 仅“实际移动”且非预演模式下执行；需在配置页打开该开关才生效。
+
 ## [1.6.11] - 2026-12-21
 
 - **清理范围补全**：除「已从所选下载器消失」的任务外，之前选中过、现已不在配置里的下载器遗留的任务状态（例如 Transmission 残留的等待项）也会在本次巡检时一并清理，确保「保种等待中」与当前管理的下载器真正一致。

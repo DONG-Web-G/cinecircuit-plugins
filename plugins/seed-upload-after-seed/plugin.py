@@ -259,6 +259,7 @@ def _default_config() -> Dict[str, Any]:
         "exclude_tags": "",
         "cleanup_history_enabled": False,
         "cleanup_delete_scope": DEFAULT_DELETE_SCOPE,
+        "delete_task_after_move": False,
         "run_once": False,
     }
 
@@ -290,6 +291,8 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
         scope = str(raw.get("cleanup_delete_scope") or "").strip()
         if scope in DELETE_SCOPE_CHOICES:
             cfg["cleanup_delete_scope"] = scope
+    if "delete_task_after_move" in raw:
+        cfg["delete_task_after_move"] = _to_bool(raw.get("delete_task_after_move"), False)
     return cfg
 
 
@@ -329,7 +332,7 @@ def _sync_config_to_host(restored: Dict[str, Any]) -> bool:
         cur = {k: v for k, v in (restored or {}).items() if k in {
             "enabled", "notification_enabled", "downloaders", "dir_pairs", "min_seed_hours",
             "check_interval_minutes", "required_tags", "exclude_tags", "cleanup_history_enabled",
-            "cleanup_delete_scope", "dry_run",
+            "cleanup_delete_scope", "delete_task_after_move", "dry_run",
         }}
         cur["run_once"] = False
         status, data = _host_request("PATCH", f"/plugins/{getattr(manifest, 'id', NAMESPACE)}", {"config": cur}, timeout=15.0)
@@ -351,6 +354,7 @@ def _cfg_meaningful(cfg: Dict[str, Any]) -> bool:
         or _to_bool(cfg.get("notification_enabled"), False)
         or _to_bool(cfg.get("cleanup_history_enabled"), False)
         or str(cfg.get("cleanup_delete_scope") or "").strip()
+        or _to_bool(cfg.get("delete_task_after_move"), False)
         or _to_bool(cfg.get("dry_run"), True) is False
     )
 
@@ -1310,6 +1314,38 @@ async def _list_downloader_tasks(context: PluginContext, downloader_id: str) -> 
     return tasks
 
 
+async def _delete_downloader_task(
+    context: PluginContext, downloader_id: str, task_hash: str, *, added_on: Any = None,
+) -> Tuple[bool, str]:
+    """从下载器删除任务（不删除文件），返回 (成功, 错误信息)。
+
+    通过 torrents gateway 的 remove 操作实现：对 qBittorrent 会传 deleteFiles=false、
+    Transmission 走 torrent-remove，源文件保留在磁盘上。
+    需要 manifest 声明 downloader:delete_task 权限。
+    """
+    if not task_hash:
+        return False, "缺少任务 hash"
+    try:
+        sdk = context.sdk.require("torrents", min_version=1)
+    except Exception as error:  # noqa: BLE001
+        return False, f"无法获取 torrents 能力：{error}"
+    if not hasattr(sdk, "operate"):
+        return False, "当前宿主不支持删除下载任务"
+    try:
+        added = int(added_on or 0)
+    except (TypeError, ValueError):
+        added = 0
+    if added <= 0:
+        return False, "缺少任务添加时间（added_on），无法安全删除"
+    try:
+        result = await sdk.operate(downloader_id, task_hash, "remove", added_on=added)
+    except Exception as error:  # noqa: BLE001
+        return False, f"{type(error).__name__}: {error}"
+    if isinstance(result, dict) and str(result.get("status") or "") == "missing":
+        return True, ""
+    return True, ""
+
+
 # ------------------------------------------------------------------ 文件移动
 def _source_path(task: Dict[str, Any]) -> str:
     save_path = _norm_path(task.get("save_path") or "")
@@ -1554,6 +1590,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         skipped = 0
         failed = 0
         scanned = 0
+        tasks_deleted = 0
         # 本次成功读取到的下载器里当前仍存在的任务 key 集合；
         # 用于扫描结束后清理插件状态中已从下载器消失（被删除/完成移除）的任务，
         # 保持插件跟踪列表与下载器实际任务一致。
@@ -1711,6 +1748,27 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                         "已移动保种文件到 115 上传目录：%s（%s）%s -> %s",
                         state.get("name"), downloader["name"], source, dest_path,
                     )
+                    # 移动完成后删除对应的下载器任务（不删除源文件，即保留已移动的文件）。
+                    if bool(cfg.get("delete_task_after_move")):
+                        ok_del, err_del = await _delete_downloader_task(
+                            context, downloader["uid"], task_hash, added_on=task.get("added_on"),
+                        )
+                        if ok_del:
+                            state["task_deleted"] = True
+                            tasks_deleted += 1
+                            context.logger.info(
+                                "已从下载器删除任务（保留文件）：%s（%s）",
+                                state.get("name"), downloader["name"],
+                            )
+                        else:
+                            state["task_deleted"] = False
+                            state["task_delete_error"] = err_del
+                            context.logger.warning(
+                                "删除下载器任务失败：%s（%s）- %s",
+                                state.get("name"), downloader["name"], err_del,
+                            )
+                        _save_task_state(context, key, state)
+                        processed[key] = state
                 elif "已存在" in error or "目标与源路径相同" in error:
                     skipped += 1
                     state.update({"stage": STAGE_SKIPPED, "detail": error})
@@ -1798,6 +1856,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "cleanup_history": cleanup_result,
             "empty_dirs_removed": empty_dirs_removed,
             "stale_tasks_removed": stale_tasks_removed,
+            "tasks_deleted": tasks_deleted,
             "records": records[:50],
         }
         _save_last_run(context, summary)

@@ -1,13 +1,14 @@
 {
   "id": "seed-upload-after-seed",
   "name": "保种到期移到 115 上传目录",
-  "version": "1.6.11",
+  "version": "1.6.12",
   "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
   "icon": "mdi-cloud-upload-outline",
   "api_version": 1,
   "entrypoint": "plugin:SeedUploadAfterSeedPlugin",
   "permissions": [
     "downloader:read",
+    "downloader:delete_task",
     "notification:send"
   ],
   "capabilities": [
@@ -129,6 +130,14 @@
         ],
         "description": "默认「删除历史记录和媒体库文件」，与 CC 整理记录删除确认框一致。",
         "icon": "mdi-delete-outline"
+      },
+      {
+        "key": "delete_task_after_move",
+        "input_type": "switch",
+        "label": "移动完成后删除下载器任务（不删除源文件）",
+        "default": false,
+        "description": "文件成功移动到 115 上传目录后，从 qBittorrent / Transmission 删除对应任务（保留已移动的文件）。",
+        "icon": "mdi-delete-circle-outline"
       },
       {
         "key": "dry_run",
