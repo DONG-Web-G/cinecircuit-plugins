@@ -1079,6 +1079,17 @@ def _save_task_state(context: PluginContext, key: str, record: Dict[str, Any]) -
         pass
 
 
+def _delete_task_state(context: PluginContext, key: str) -> bool:
+    """删除某个任务的持久化状态（任务已从下载器消失时调用）。"""
+    try:
+        store = _state(context)
+        if hasattr(store, "delete"):
+            return bool(store.delete(TASK_KEY_PREFIX + key))
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
 def _history_entries(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
     """把一次运行的 summary 展开为「最近移动记录」所需的逐任务记录列表。
 
@@ -1543,6 +1554,12 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         skipped = 0
         failed = 0
         scanned = 0
+        # 本次成功读取到的下载器里当前仍存在的任务 key 集合；
+        # 用于扫描结束后清理插件状态中已从下载器消失（被删除/完成移除）的任务，
+        # 保持插件跟踪列表与下载器实际任务一致。
+        live_task_keys: set = set()
+        # 只对「成功读取」的下载器做清理：读取失败/未选中的下载器名下的状态不误删。
+        readable_downloader_ids: set = set()
 
         for downloader in downloaders:
             try:
@@ -1550,10 +1567,12 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             except Exception as error:  # noqa: BLE001
                 context.logger.warning("读取下载器任务失败：%s（%s）- %s", downloader["name"], downloader["uid"], error)
                 continue
+            readable_downloader_ids.add(str(downloader["uid"] or "").lower())
             for task in tasks:
                 task_hash = str(task.get("hash") or "").strip().lower()
                 if not task_hash:
                     continue
+                live_task_keys.add(_task_key(downloader["uid"], task_hash).lower())
                 scanned += 1
                 save_path = _norm_path(task.get("save_path") or "")
                 if not save_path:
@@ -1735,6 +1754,22 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             except Exception:  # noqa: BLE001
                 empty_dirs_removed = 0
 
+        # 清理已从下载器消失的任务状态，确保「保种等待中」等跟踪列表与下载器一致。
+        stale_tasks_removed = 0
+        if not dry_run and readable_downloader_ids:
+            try:
+                before = _load_processed(context)
+                for key, state in before.items():
+                    dl_id = str(state.get("downloader_id") or key.split(":", 1)[0] or "").lower()
+                    # 只处理本次成功读取的下载器名下的任务；未读取/读取失败的下载器不动
+                    if dl_id not in readable_downloader_ids:
+                        continue
+                    if key.lower() not in live_task_keys:
+                        if _delete_task_state(context, key):
+                            stale_tasks_removed += 1
+            except Exception as error:  # noqa: BLE001
+                context.logger.warning("清理已消失任务状态异常：%s", error)
+
         summary = {
             "status": "completed",
             "time": _now_text(),
@@ -1753,6 +1788,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "cleanup_history": cleanup_result,
             "empty_dirs_removed": empty_dirs_removed,
+            "stale_tasks_removed": stale_tasks_removed,
             "records": records[:50],
         }
         _save_last_run(context, summary)
