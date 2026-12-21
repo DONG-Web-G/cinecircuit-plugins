@@ -1,0 +1,170 @@
+{
+  "id": "hdhavensignin",
+  "name": "栖影签到",
+  "version": "1.0.0",
+  "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
+  "icon": "mdi-movie-open-outline",
+  "api_version": 2,
+  "entrypoint": "plugin:HdhavenSigninPlugin",
+  "permissions": [
+    "notification:send"
+  ],
+  "capabilities": [
+    "scheduled_task",
+    "statistics_page"
+  ],
+  "events": [],
+  "schedule_seconds": 86400,
+  "frontend_module": "frontend.js",
+  "config_schema": {
+    "layout": {
+      "columns": 2,
+      "row_gap": 14,
+      "column_gap": 16
+    },
+    "fields": [
+      {
+        "key": "enabled",
+        "input_type": "switch",
+        "label": "启用定时签到",
+        "default": true,
+        "description": "按签到时间自动执行每日签到",
+        "section": "基础设置",
+        "icon": "mdi-power"
+      },
+      {
+        "key": "notification_enabled",
+        "input_type": "switch",
+        "label": "发送结果通知",
+        "default": true,
+        "description": "每次签到完成后通过 CineCircuit 通知渠道推送结果",
+        "section": "基础设置",
+        "icon": "mdi-bell-ring-outline"
+      },
+      {
+        "key": "username",
+        "input_type": "text",
+        "label": "账号（用户名或邮箱）",
+        "default": "",
+        "placeholder": "1421378230",
+        "required": true,
+        "section": "账号",
+        "icon": "mdi-account-outline"
+      },
+      {
+        "key": "password",
+        "input_type": "password",
+        "label": "密码",
+        "default": "",
+        "secret": true,
+        "required": true,
+        "section": "账号",
+        "icon": "mdi-key-outline"
+      },
+      {
+        "key": "base_url",
+        "input_type": "url",
+        "label": "站点地址",
+        "default": "https://hdhaven.com",
+        "placeholder": "https://hdhaven.com",
+        "section": "账号",
+        "span": true,
+        "icon": "mdi-web"
+      },
+      {
+        "key": "cookie",
+        "input_type": "password",
+        "label": "会话 Cookie（可选，填了就不用账号密码登录）",
+        "default": "",
+        "secret": true,
+        "span": true,
+        "description": "如果站点登录有人机验证失败或不想每次登录，可在浏览器开发者工具复制请求头里的 Cookie（含 hdh_session=...）粘贴到这里，优先于账号密码使用。",
+        "section": "账号",
+        "icon": "mdi-shield-check-outline"
+      },
+      {
+        "key": "signin_mode",
+        "input_type": "select",
+        "label": "签到模式",
+        "default": "normal",
+        "options": [
+          {
+            "label": "普通签到（稳定获得积分）",
+            "value": "normal"
+          },
+          {
+            "label": "赌狗签到（有几率暴击多倍积分，也有几率扣分）",
+            "value": "gambler"
+          }
+        ],
+        "section": "签到",
+        "icon": "mdi-tune-variant"
+      },
+      {
+        "key": "cron",
+        "input_type": "cron",
+        "label": "签到时间",
+        "default": "30 8 * * *",
+        "placeholder": "30 8 * * *",
+        "description": "默认每日 08:30（Asia/Shanghai）执行",
+        "section": "签到",
+        "icon": "mdi-calendar-clock"
+      },
+      {
+        "key": "retry_count",
+        "input_type": "number",
+        "label": "签到重试次数",
+        "default": 1,
+        "validation": {
+          "minimum": 0,
+          "maximum": 10
+        },
+        "section": "签到",
+        "icon": "mdi-refresh"
+      },
+      {
+        "key": "retry_interval",
+        "input_type": "number",
+        "label": "重试间隔（小时）",
+        "default": 2,
+        "validation": {
+          "minimum": 1,
+          "maximum": 24
+        },
+        "section": "签到",
+        "icon": "mdi-clock-outline"
+      },
+      {
+        "key": "history_days",
+        "input_type": "number",
+        "label": "签到记录保留天数",
+        "default": 30,
+        "validation": {
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "description": "超出保留天数的历史记录会被自动清理",
+        "section": "记录与行为",
+        "icon": "mdi-history"
+      },
+      {
+        "key": "use_proxy",
+        "input_type": "switch",
+        "label": "使用系统代理",
+        "default": false,
+        "description": "使用 CineCircuit 系统设置里的代理访问站点",
+        "section": "记录与行为",
+        "icon": "mdi-server-network-outline"
+      },
+      {
+        "key": "onlyonce",
+        "input_type": "switch",
+        "label": "立即签到一次",
+        "default": false,
+        "description": "保存配置后立即执行一次签到（执行后自动复位）",
+        "section": "记录与行为",
+        "icon": "mdi-play-circle-outline"
+      }
+    ]
+  }
+}

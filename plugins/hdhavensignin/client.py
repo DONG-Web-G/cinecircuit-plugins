@@ -1,0 +1,364 @@
+"""HTTP client for the HDHaven (栖影) web API.
+
+站点为 Next.js 前端 + JSON REST API：
+- 登录：POST /api/auth/login {username, password, turnstile_token}，成功后下发
+  ``hdh_session`` Cookie，后续请求凭 Cookie 鉴权。
+- 账号信息：GET /api/auth/me
+- 普通签到：POST /api/account/checkin
+- 赌狗签到：POST /api/account/checkin/gamble（有几率暴击多倍积分，也有几率扣分）
+
+站点会校验 Chromium 专有请求头（sec-ch-ua / sec-fetch-*），缺失时返回 403。
+"""
+from __future__ import annotations
+
+import json
+import time
+from typing import Any, Dict, Optional, Tuple
+from urllib.parse import urljoin
+
+from .common import (
+    ALREADY_CHECKED_IN_HINTS,
+    DEFAULT_BASE_URL,
+    DEFAULT_HEADERS,
+    LOGGER,
+    PLUGIN_VERSION,
+    REQUEST_TIMEOUT_SECONDS,
+)
+
+
+class HDHavenError(RuntimeError):
+    """HDHaven request / business / auth error."""
+
+    def __init__(self, message: str, code: str = "", status_code: int = 0, payload: Any = None):
+        super().__init__(message)
+        self.code = str(code or "")
+        self.status_code = int(status_code or 0)
+        self.payload = payload
+
+
+def _is_cloudflare_challenge(status_code: int, headers: Dict[str, str], text: str) -> bool:
+    """粗略识别 Cloudflare 质询/阻断页面（非 JSON 业务响应）。"""
+    lower = (text or "").lower()
+    if "just a moment" in lower or "attention required" in lower or "cf-chl" in lower:
+        return True
+    if "challenges.cloudflare.com" in lower and "<html" in lower:
+        return True
+    if status_code in (403, 503) and "text/html" in str(headers.get("content-type", "")).lower():
+        return True
+    return False
+
+
+class HDHavenClient:
+    """HDHaven API 请求与账号鉴权客户端（同步实现，由插件通过 asyncio.to_thread 调用）。"""
+
+    def __init__(
+        self,
+        *,
+        base_url: str = "",
+        username: str = "",
+        password: str = "",
+        cookie: str = "",
+        use_proxy: bool = False,
+        proxy_url: Optional[str] = None,
+        timeout: float = REQUEST_TIMEOUT_SECONDS,
+        browser_login: Optional[Any] = None,
+    ) -> None:
+        self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
+        self.username = str(username or "").strip()
+        self.password = str(password or "").strip()
+        self.cookie = str(cookie or "").strip()
+        self.use_proxy = bool(use_proxy)
+        self.proxy_url = proxy_url if (use_proxy and proxy_url) else None
+        self.timeout = float(timeout or REQUEST_TIMEOUT_SECONDS)
+        self._browser_login = browser_login  # callable(site_key, base_url) -> str (turnstile token)
+        self._turnstile_site_key = ""
+        self._session_cookie = ""
+        self._http = None
+
+    # ------------------------------------------------------------------ HTTP 客户端
+    def _headers(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        headers = dict(DEFAULT_HEADERS)
+        headers["User-Agent"] = f"{DEFAULT_HEADERS['User-Agent']} CineCircuit/{PLUGIN_VERSION}"
+        headers["Referer"] = f"{self.base_url}/"
+        headers["Origin"] = self.base_url
+        cookie = self.cookie or self._session_cookie
+        if cookie:
+            headers["Cookie"] = cookie
+        if extra:
+            headers.update(extra)
+        return headers
+
+    def _client(self):
+        if self._http is None:
+            try:
+                import httpx  # type: ignore
+            except Exception as exc:  # pragma: no cover
+                raise HDHavenError(f"缺少 httpx 依赖：{exc}", code="dependency_missing") from exc
+            kwargs: Dict[str, Any] = {"timeout": self.timeout, "follow_redirects": False, "trust_env": False}
+            if self.proxy_url:
+                kwargs["proxy"] = self.proxy_url
+            self._http = httpx.Client(**kwargs)
+        return self._http
+
+    def close(self) -> None:
+        if self._http is not None:
+            try:
+                self._http.close()
+            except Exception:
+                pass
+            self._http = None
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Dict[str, Any]] = None,
+        extra_headers: Optional[Dict[str, str]] = None,
+        allow_redirects: bool = False,
+    ) -> Tuple[int, Dict[str, str], str]:
+        url = urljoin(self.base_url + "/", path.lstrip("/"))
+        try:
+            response = self._client().request(
+                method.upper(),
+                url,
+                headers=self._headers(extra_headers),
+                json=payload if payload is not None else None,
+                follow_redirects=allow_redirects,
+            )
+        except Exception as exc:
+            raise HDHavenError(f"请求栖影失败：{exc}", code="network_error") from exc
+        return response.status_code, dict(response.headers), response.text or ""
+
+    @staticmethod
+    def _parse_json(text: str) -> Optional[Dict[str, Any]]:
+        try:
+            data = json.loads(text)
+            return data if isinstance(data, dict) else None
+        except Exception:
+            return None
+
+    def _check_response(self, path: str, status: int, headers: Dict[str, str], text: str) -> Dict[str, Any]:
+        if _is_cloudflare_challenge(status, headers, text):
+            raise HDHavenError("栖影触发 Cloudflare 安全验证，请稍后重试", code="cf_blocked", status_code=status)
+        if status == 429:
+            raise HDHavenError("栖影请求过于频繁（429 限流）", code="rate_limited", status_code=429)
+        if status == 403 and "BROWSER_REQUIRED" in text:
+            raise HDHavenError(
+                "栖影网页接口限制程序访问（BROWSER_REQUIRED），请到站点个人中心 OPENAPI 授权页面查看",
+                code="browser_required",
+                status_code=403,
+            )
+        data = self._parse_json(text)
+        if data is None:
+            message = text.strip()[:200] if text.strip() else f"HTTP {status}"
+            raise HDHavenError(f"栖影接口 {path} 返回非 JSON 响应（HTTP {status}）：{message}", status_code=status)
+        return data
+
+    # ------------------------------------------------------------------ 登录 / Cookie
+    def _fetch_turnstile_site_key(self) -> str:
+        if self._turnstile_site_key:
+            return self._turnstile_site_key
+        status, headers, text = self._request("GET", "/api/auth/registration-config")
+        data = self._check_response("/api/auth/registration-config", status, headers, text)
+        site_key = str((data.get("data") or {}).get("turnstile_site_key") or "").strip()
+        if not site_key:
+            raise HDHavenError(
+                "无法获取栖影 Cloudflare site key（registration-config 未返回 turnstile_site_key）",
+                code="site_key_not_found",
+            )
+        self._turnstile_site_key = site_key
+        return site_key
+
+    def _solve_turnstile(self, site_key: str) -> str:
+        """获取一次性 Turnstile token：优先使用宿主配置的浏览器求解器。"""
+        if not self._browser_login:
+            raise HDHavenError(
+                "栖影登录需要 Cloudflare Turnstile 人机验证，但宿主未提供浏览器求解器；"
+                "可在配置里粘贴浏览器 Cookie 作为替代。",
+                code="turnstile_unavailable",
+            )
+        try:
+            token = self._browser_login(site_key, self.base_url)
+        except HDHavenError:
+            raise
+        except Exception as exc:
+            raise HDHavenError(f"Turnstile 人机验证失败：{exc}", code="turnstile_failed") from exc
+        token = str(token or "").strip()
+        if not token:
+            raise HDHavenError("Turnstile 人机验证返回空 token", code="turnstile_failed")
+        return token
+
+    def login(self) -> str:
+        """账号密码 + Turnstile 登录，成功后把会话 Cookie 保存在 self._session_cookie。"""
+        if not self.username or not self.password:
+            raise HDHavenError("未配置栖影账号或密码", code="missing_credentials")
+        site_key = self._fetch_turnstile_site_key()
+        token = self._solve_turnstile(site_key)
+        status, headers, text = self._request(
+            "POST",
+            "/api/auth/login",
+            payload={
+                "username": self.username,
+                "password": self.password,
+                "turnstile_token": token,
+            },
+        )
+        if _is_cloudflare_challenge(status, headers, text):
+            raise HDHavenError("栖影登录触发 Cloudflare 安全验证", code="cf_blocked", status_code=status)
+        data = self._parse_json(text)
+        if data is None:
+            message = text.strip()[:200]
+            raise HDHavenError(f"栖影登录返回非 JSON 响应（HTTP {status}）：{message}", code="login_failed", status_code=status)
+        if status not in (200, 201) or not data.get("success"):
+            message = str(data.get("message") or data.get("error") or "用户名或密码错误")
+            raise HDHavenError(f"栖影登录失败：{message}", code="login_failed", status_code=status, payload=data)
+        cookie = self._extract_session_cookie(headers)
+        if cookie:
+            self._session_cookie = cookie
+        else:
+            # 未从 Set-Cookie 解析到 hdh_session 时继续用账号密码尝试（部分环境 Cookie 由服务端写入）
+            LOGGER.debug("栖影登录成功但未在响应头里找到 hdh_session Cookie")
+        return self._session_cookie
+
+    @staticmethod
+    def _extract_session_cookie(headers: Dict[str, str]) -> str:
+        # httpx 会把多次 Set-Cookie 合并为逗号分隔字符串或保留列表
+        raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
+        if isinstance(raw, (list, tuple)):
+            raw = ",".join(str(x) for x in raw)
+        pairs = []
+        for part in str(raw).split(","):
+            segment = part.split(";", 1)[0].strip()
+            if segment and "=" in segment:
+                pairs.append(segment)
+        if pairs:
+            return "; ".join(pairs)
+        return ""
+
+    @property
+    def has_auth(self) -> bool:
+        return bool(self.cookie or self._session_cookie)
+
+    # ------------------------------------------------------------------ 账号信息
+    def get_account_info(self) -> Dict[str, Any]:
+        status, headers, text = self._request("GET", "/api/auth/me")
+        data = self._check_response("/api/auth/me", status, headers, text)
+        if status != 200:
+            message = str(data.get("message") or data.get("error") or f"HTTP {status}")
+            raise HDHavenError(f"获取栖影账号信息失败：{message}", code="account_failed", status_code=status)
+        payload = data.get("data") if isinstance(data.get("data"), dict) else data
+        level_obj = payload.get("level") if isinstance(payload.get("level"), dict) else {}
+        retention_obj = payload.get("retention") if isinstance(payload.get("retention"), dict) else {}
+        level_name = str(level_obj.get("name") or level_obj.get("key") or "")
+        is_member = bool(payload.get("is_member"))
+        return {
+            "id": payload.get("id"),
+            "name": str(payload.get("nickname") or payload.get("username") or payload.get("email") or ""),
+            "username": str(payload.get("username") or ""),
+            "email": str(payload.get("email") or ""),
+            "avatar": str(payload.get("avatar_url") or ""),
+            "points": safe_int_value(payload.get("points")),
+            "level": "VIP" if is_member else (level_name or "普通用户"),
+            "level_name": level_name,
+            "is_vip": is_member,
+            "checkin_today": bool(payload.get("checkin_today")),
+            "last_checkin": payload.get("last_checkin"),
+            "user_number": payload.get("user_number"),
+            "retention_state": str(retention_obj.get("state") or ""),
+            "retention_deadline": retention_obj.get("deadline"),
+            "status": "active" if retention_obj.get("state") == "active" else "normal",
+        }
+
+    # ------------------------------------------------------------------ 签到
+    def checkin(self, mode: str = "normal") -> Dict[str, Any]:
+        """执行签到。mode: normal（普通签到）或 gambler（赌狗签到）。"""
+        is_gambler = str(mode or "normal").strip().lower() == "gambler"
+        endpoint = "/api/account/checkin/gamble" if is_gambler else "/api/account/checkin"
+        mode_text = "赌狗签到" if is_gambler else "普通签到"
+        status, headers, text = self._request("POST", endpoint)
+        if _is_cloudflare_challenge(status, headers, text):
+            raise HDHavenError("栖影签到触发 Cloudflare 安全验证，请稍后重试", code="cf_blocked", status_code=status)
+        if status == 429:
+            raise HDHavenError("栖影请求过于频繁（429 限流）", code="rate_limited", status_code=429)
+        if status == 403 and "BROWSER_REQUIRED" in text:
+            raise HDHavenError(
+                "栖影网页接口限制程序访问（BROWSER_REQUIRED），请到站点个人中心 OPENAPI 授权页面查看",
+                code="browser_required",
+                status_code=403,
+            )
+        if status == 401:
+            raise HDHavenError("栖影登录会话已失效，请重新登录", code="session_expired", status_code=401)
+        if status == 409 or any(hint in text for hint in ALREADY_CHECKED_IN_HINTS):
+            return {
+                "success": True,
+                "already_checked_in": True,
+                "status": "今日已签到",
+                "message": f"今日已{mode_text}，无需重复签到",
+                "signin_points": 0,
+                "points_change": 0,
+                "points_after": None,
+                "mode": "gambler" if is_gambler else "normal",
+                "outcome": "",
+                "status_code": 200,
+            }
+        data = self._parse_json(text)
+        if data is None:
+            if status in (200, 201):
+                return {
+                    "success": True,
+                    "already_checked_in": False,
+                    "status": f"{mode_text}成功",
+                    "message": f"{mode_text}成功",
+                    "signin_points": 0,
+                    "points_change": 0,
+                    "points_after": None,
+                    "mode": "gambler" if is_gambler else "normal",
+                    "outcome": "",
+                    "status_code": status,
+                }
+            message = text.strip()[:200]
+            raise HDHavenError(
+                f"{mode_text}失败：栖影返回非 JSON 响应（HTTP {status}）{message}",
+                code="checkin_failed",
+                status_code=status,
+            )
+        if status not in (200, 201) or not data.get("success"):
+            message = str(data.get("message") or data.get("error") or f"{mode_text}失败（HTTP {status}）")
+            raise HDHavenError(message, code="checkin_failed", status_code=status, payload=data)
+        inner = data.get("data") if isinstance(data.get("data"), dict) else data
+        earned_raw = inner.get("earned")
+        if earned_raw is None:
+            earned_raw = inner.get("reward")
+        if earned_raw is None:
+            earned_raw = inner.get("points")
+        gain = safe_int_value(earned_raw, default=5)
+        points_after = inner.get("points")
+        outcome = str(inner.get("outcome") or "").strip()
+        if gain < 0:
+            message = f"{mode_text}完成：{outcome}（积分 {gain}）" if outcome else f"{mode_text}完成，积分 {gain}"
+            status_text = f"{mode_text}完成"
+        else:
+            message = f"{mode_text}成功：{outcome}（获得 {gain} 积分）" if outcome else f"{mode_text}成功，获得 {gain} 积分"
+            status_text = f"{mode_text}成功"
+        return {
+            "success": True,
+            "already_checked_in": False,
+            "status": status_text,
+            "message": message,
+            "signin_points": gain,
+            "points_change": gain,
+            "points_after": safe_int_value(points_after, default=None) if points_after is not None else None,
+            "mode": "gambler" if is_gambler else "normal",
+            "outcome": outcome,
+            "status_code": status,
+        }
+
+
+def safe_int_value(value: Any, default: Optional[int] = 0) -> Optional[int]:
+    try:
+        if value is None:
+            return default
+        return int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        return default
