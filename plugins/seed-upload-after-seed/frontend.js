@@ -703,6 +703,38 @@ export function install(sdk) {
         ];
       }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
+      // 重装/升级后配置可能被 CC 清空：若插件状态里有备份则可一键恢复
+      const backupInfo = ref(null);
+      const restoring = ref(false);
+      const loadBackupInfo = async () => {
+        try {
+          const res = await api("page", { method: "GET" });
+          const snap = (res && res.data) || {};
+          if (snap.config_backup && snap.config_backup.available) backupInfo.value = snap.config_backup;
+          else backupInfo.value = null;
+        } catch (err) {
+          backupInfo.value = null;
+        }
+      };
+      const doRestoreConfig = async () => {
+        if (restoring.value) return;
+        restoring.value = true;
+        try {
+          const res = await api("restore_config", { method: "POST" });
+          const data = (res && res.data) || {};
+          if (data.restored && data.config) {
+            emit("update:modelValue", { ...props.modelValue, ...data.config });
+            notify("配置已恢复", "已从插件状态备份恢复之前的配置，请点击保存。", "success");
+          } else {
+            notify("没有可恢复的配置", "插件状态里没有找到配置备份。", "warning");
+          }
+        } catch (err) {
+          notify("恢复失败", (err && err.message) || String(err), "error");
+        }
+        restoring.value = false;
+        await loadBackupInfo();
+      };
+      if (onMounted) onMounted(() => { loadBackupInfo(); });
       // 目录配置折叠（与 CC 网盘「整理 → 目录配置」一致：标题左侧有折叠按钮）
       // 打开配置页时默认折叠（用户要求），点箭头展开
       const dirCollapsed = ref(true);
@@ -1022,10 +1054,32 @@ export function install(sdk) {
           ]),
         ]);
 
+        const cfgEmpty = !String((props.modelValue && props.modelValue.dir_pairs) || "").trim()
+          && !((props.modelValue && props.modelValue.downloaders) || []).length
+          && !(props.modelValue && props.modelValue.enabled);
+        const backupBanner = (cfgEmpty && backupInfo.value)
+          ? h("div", {
+              style: {
+                display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap",
+                padding: "10px 12px", borderRadius: "12px",
+                border: "1px solid rgba(var(--v-theme-warning), 0.45)", background: "rgba(var(--v-theme-warning), 0.12)",
+                fontSize: "12px", color: tokens.text,
+              },
+            }, [
+              h("span", null, "检测到配置被清空（可能是重装/升级插件导致），插件状态里有配置备份（" + (backupInfo.value.saved_at || "-") + "），可一键恢复。"),
+              h(ui.Button, {
+                size: "small", variant: "flat", color: "warning",
+                loading: restoring.value, disabled: props.disabled || restoring.value,
+                onClick: doRestoreConfig,
+              }, { default: () => "恢复上次配置" }),
+            ])
+          : null;
+
         return h("div", {
           class: "seed-upload-config",
           style: { display: "grid", gap: "14px", minWidth: 0 },
         }, [
+          backupBanner,
           // 目录配置区块（与 CC 网盘「整理 → 目录配置」一致的卡片行，标题左侧可折叠/展开）
           h("div", {
             style: {

@@ -47,7 +47,8 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.5.3"
+PLUGIN_ID = NAMESPACE
+PLUGIN_VERSION = "1.6.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -298,6 +299,146 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
 
 
 CLEANUP_HANDLED_KEY = "cleanup_handled_v1"
+CONFIG_BACKUP_KEY = "config_backup_v1"
+MOVE_QUEUE_KEY = "move_queue_v1"
+
+
+# ---- 配置备份（防重装/重置清空 config）----
+def _config_backup_summary(context: PluginContext) -> Dict[str, Any]:
+    backup = _load_config_backup(context)
+    if not backup:
+        return {"available": False}
+    return {
+        "available": True,
+        "saved_at": backup.get("saved_at") or "",
+        "restored_at": backup.get("restored_at") or "",
+    }
+
+
+def _sync_config_to_host(restored: Dict[str, Any]) -> bool:
+    """把恢复后的配置回写到 CC 安装记录（PATCH /plugins/<id>），让界面与后续读取都一致。"""
+    try:
+        cur = {k: v for k, v in (restored or {}).items() if k in {
+            "enabled", "notification_enabled", "downloaders", "dir_pairs", "min_seed_hours",
+            "check_interval_minutes", "required_tags", "exclude_tags", "cleanup_history_enabled",
+            "cleanup_delete_scope", "dry_run", "run_once",
+        }}
+        status, data = _host_request("PATCH", f"/plugins/{getattr(manifest, 'id', NAMESPACE)}", {"config": cur}, timeout=15.0)
+        return status == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _cfg_meaningful(cfg: Dict[str, Any]) -> bool:
+    """配置里是否有用户数据（避免把空配置/默认配置覆盖备份）。"""
+    if not isinstance(cfg, dict):
+        return False
+    return bool(
+        _to_bool(cfg.get("enabled"), False)
+        or _split_values(cfg.get("downloaders"))
+        or str(cfg.get("dir_pairs") or "").strip()
+        or str(cfg.get("required_tags") or "").strip()
+        or str(cfg.get("exclude_tags") or "").strip()
+        or _to_bool(cfg.get("notification_enabled"), False)
+        or _to_bool(cfg.get("cleanup_history_enabled"), False)
+        or str(cfg.get("cleanup_delete_scope") or "").strip()
+        or _to_bool(cfg.get("dry_run"), True) is False
+    )
+
+
+def _load_config_backup(context: PluginContext) -> Dict[str, Any]:
+    try:
+        value = _state(context).get(CONFIG_BACKUP_KEY)
+        if isinstance(value, dict):
+            return value
+    except Exception:  # noqa: BLE001
+        pass
+    return {}
+
+
+def _save_config_backup(context: PluginContext, cfg: Dict[str, Any]) -> None:
+    try:
+        if _cfg_meaningful(cfg):
+            _state(context).set(CONFIG_BACKUP_KEY, {
+                "saved_at": _now_text(),
+                "config": cfg,
+            })
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _restore_config_if_empty(context: PluginContext, raw: Any) -> Dict[str, Any]:
+    """读取插件配置：如果当前配置为空/被重置，用插件状态里的备份恢复。
+
+    CC 的插件配置存在安装记录（plugin_installations.config_json）上，重装插件
+    会被清空；而插件状态（plugin_states）按 plugin_id 独立存储、重装不会丢。
+    因此这里在配置为空时自动用备份恢复用户的目录对应、下载器、保种时间等设置，
+    并把恢复后的配置回写回 CC 安装记录，避免反复丢失。
+    """
+    cfg = _normalize_config(raw)
+    raw_dict = raw if isinstance(raw, dict) else {}
+    has_user_data = _cfg_meaningful(raw_dict)
+    backup = _load_config_backup(context)
+    saved = backup.get("config") if isinstance(backup, dict) else None
+    # 当前配置有用户数据：与备份不同才更新备份（保留用户最新设置）
+    if has_user_data:
+        if isinstance(saved, dict) and saved:
+            if restored_from_saved(saved, raw_dict):
+                _save_config_backup(context, cfg)
+            return cfg
+        # 没有备份：首次保存（用户正常配置）
+        _save_config_backup(context, cfg)
+        return cfg
+    # 当前配置为空/被重置：有备份则恢复，没有备份则返回默认配置
+    if not isinstance(saved, dict) or not saved:
+        return cfg
+    restored = _normalize_config(saved)
+    try:
+        _state(context).set(CONFIG_BACKUP_KEY, dict(backup, restored_at=_now_text()))
+    except Exception:  # noqa: BLE001
+        pass
+    # 回写 CC 安装记录（best-effort；下次读取如果仍为空会再次尝试）
+    try:
+        _sync_config_to_host(restored)
+    except Exception:  # noqa: BLE001
+        pass
+    return restored
+
+
+def restored_from_saved(saved_cfg: Any, raw_cfg: Any) -> bool:
+    """当前 raw 配置是否应写入备份（有用户数据且与已存备份不同）。"""
+    if not isinstance(raw_cfg, dict):
+        return False
+    if not _cfg_meaningful(raw_cfg):
+        return False
+    if not isinstance(saved_cfg, dict) or not saved_cfg:
+        return True
+    try:
+        return json.dumps(raw_cfg, sort_keys=True, ensure_ascii=False) != json.dumps(saved_cfg, sort_keys=True, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _pending_move_tasks(context: PluginContext) -> List[Dict[str, Any]]:
+    """待移动队列：已确认保种到期、但还没成功移到 115 上传目录的任务。
+
+    CC 重装插件会清空安装记录上的配置（下载器选择等），但不会清 plugin_states；
+    队列独立保存在 plugin_states，配置恢复后下次轮询可继续处理，不依赖配置里的下载器。
+    """
+    try:
+        value = _state(context).get(MOVE_QUEUE_KEY) or []
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def _save_move_queue(context: PluginContext, items: List[Dict[str, Any]]) -> None:
+    try:
+        _state(context).set(MOVE_QUEUE_KEY, items[-200:])
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _handled_history_ids(context: PluginContext) -> set:
@@ -877,7 +1018,7 @@ def _tag_allowed(task: Dict[str, Any], required: set, excluded: set) -> bool:
 
 def _enable_config_errors(context: PluginContext) -> List[str]:
     errors: List[str] = []
-    cfg = _normalize_config(dict(context.config or {}))
+    cfg = _restore_config_if_empty(context, dict(context.config or {}))
     if not cfg["enabled"]:
         errors.append("请先在插件配置中开启「启用保种后自动移动到 115 上传目录」")
     if not _explicit_pairs(cfg):
@@ -1182,9 +1323,15 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             errors = _enable_config_errors(context)
             if errors:
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
+        elif event in {"install", "upgrade", "reload"}:
+            # 升级/重装后若 config 被清空，尝试用插件状态备份恢复（不启用、不改开关）
+            try:
+                _restore_config_if_empty(context, dict(context.config or {}))
+            except Exception:  # noqa: BLE001
+                pass
 
     async def run(self, context: PluginContext) -> Dict[str, Any]:
-        cfg = _normalize_config(dict(context.config or {}))
+        cfg = _restore_config_if_empty(context, dict(context.config or {}))
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
         if trigger != "manual" and not cfg["enabled"]:
             return {"status": "skipped", "reason": "disabled"}
@@ -1221,6 +1368,8 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         return result
 
     async def _scan_and_move(self, context: PluginContext, cfg: Dict[str, Any], *, trigger: str) -> Dict[str, Any]:
+        if _cfg_meaningful(dict(context.config or {})):
+            _save_config_backup(context, _normalize_config(dict(context.config or {})))
         main = _host_main_config()
         downloaders = self._active_downloaders(cfg, main)
         now = time.time()
@@ -1477,7 +1626,15 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ctx_query = getattr(request, "query", None)
             if isinstance(ctx_query, dict):
                 query = {str(k): str(v) for k, v in ctx_query.items()}
-        cfg = _normalize_config(dict(context.config or {}))
+        cfg = _restore_config_if_empty(context, dict(context.config or {}))
+        if action == "restore_config" and method == "POST":
+            # 手动：用插件状态备份恢复配置（重装后被清空时前端可直接调用）
+            backup = _load_config_backup(context)
+            saved = backup.get("config") if isinstance(backup, dict) else None
+            if not isinstance(saved, dict) or not saved:
+                return {"success": True, "data": {"restored": False, "config": cfg}}
+            restored = _normalize_config(saved)
+            return {"success": True, "data": {"restored": True, "config": restored}}
         if action in {"page", "status"} and method == "GET":
             return {"success": True, "data": self._page_snapshot(context, cfg)}
         if action in {"local-folders", "local_folders"} and method == "GET":
@@ -1533,6 +1690,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
             "cleanup_history_enabled": bool(cfg.get("cleanup_history_enabled", False)),
             "cleanup_delete_scope": str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE),
+            "config_backup": _config_backup_summary(context),
             "counts": {
                 "waiting": len(waiting),
                 "moved": len(moved),
