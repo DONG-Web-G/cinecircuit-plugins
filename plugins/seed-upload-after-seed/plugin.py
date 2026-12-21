@@ -47,7 +47,7 @@ from .manifest import manifest
 
 NAMESPACE = "seed-upload-after-seed"
 PLUGIN_ID = NAMESPACE
-PLUGIN_VERSION = "1.6.6"
+PLUGIN_VERSION = "1.6.7"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -248,7 +248,7 @@ def _default_config() -> Dict[str, Any]:
         "dry_run": True,
         "notification_enabled": False,
         "downloaders": [],
-        "dir_pairs": "/media1/downloads/seed => /media1/downloads/115\n/media2/downloads/seed => /media2/downloads/115",
+        "dir_pairs": "电视剧 | tv | /media1/downloads/seed => /media1/downloads/115\n电影 | movie | /media2/downloads/seed => /media2/downloads/115",
         "min_seed_hours": 72,
         "check_interval_minutes": 30,
         "required_tags": "",
@@ -466,21 +466,34 @@ def _delete_history_records(context: PluginContext, cfg: Dict[str, Any], states:
     if dry_run:
         return {"enabled": True, "dry_run": True, "scope": scope, "records": len(ids)}
     deletesrc, deletedest, deletestrm = _delete_scope_flags(scope)
-    status, data = _host_request("POST", "/organizer/history/batch-delete", {
-        "history_ids": ids[:500],
-        "deletesrc": deletesrc,
-        "deletedest": deletedest,
-        "deletestrm": deletestrm,
-    }, timeout=120.0)
-    if status != 200 or not isinstance(data, dict):
-        return {"enabled": True, "deleted": 0, "failed": len(ids), "scope": scope, "error": f"调用 CC 删除接口失败（HTTP {status}）"}
-    deleted = int(data.get("deleted") or 0)
-    failed = int(data.get("failed") or 0)
-    deleted_ids = [int(it.get("id")) for it in (data.get("items") or []) if isinstance(it, dict) and it.get("deleted", True)]
-    if not deleted_ids and deleted > 0:
-        deleted_ids = list(ids)
-    _remember_handled_history_ids(context, deleted_ids)
-    return {"enabled": True, "deleted": deleted, "failed": failed, "scope": scope, "records": len(ids)}
+    # CC batch-delete 单次上限 500 条（见 contracts/organizer.py），分批删除避免超出上限时漏删。
+    deleted = 0
+    failed = 0
+    deleted_ids: List[int] = []
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        status, data = _host_request("POST", "/organizer/history/batch-delete", {
+            "history_ids": batch,
+            "deletesrc": deletesrc,
+            "deletedest": deletedest,
+            "deletestrm": deletestrm,
+        }, timeout=120.0)
+        if status != 200 or not isinstance(data, dict):
+            failed += len(batch)
+            continue
+        deleted += int(data.get("deleted") or 0)
+        failed += int(data.get("failed") or 0)
+        batch_ids = [int(it.get("id")) for it in (data.get("items") or [])
+                     if isinstance(it, dict) and it.get("id") is not None and it.get("deleted", True)]
+        if not batch_ids and int(data.get("deleted") or 0) > 0:
+            batch_ids = list(batch)
+        deleted_ids.extend(batch_ids)
+    if deleted_ids:
+        _remember_handled_history_ids(context, deleted_ids)
+    return {
+        "enabled": True, "deleted": deleted, "failed": failed, "scope": scope,
+        "records": len(ids), "deleted_history_ids": deleted_ids,
+    }
 
 
 def _pending_move_states(processed: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -515,14 +528,19 @@ def _cleanup_and_mark(
     返回 (结果摘要, 更新后的 processed)。只标记本次确实匹配到的任务，
     不会因为别的任务被删就把无关任务标成 done。
     """
-    handled_before = _handled_history_ids(context)
     # 本次（不排除历史记录）能匹配到的记录
     all_matched, _ = _find_moved_histories(states, cfg, set())
     result = _delete_history_records(context, cfg, states, dry_run=dry_run)
     if dry_run or int(result.get("deleted") or 0) <= 0:
         return result, processed
+    # 只把「本次确实删除成功」的记录对应任务标成 done：
+    # 匹配到但删除失败、或超出批量上限尚未删除的记录，不能标 done，否则以后不会再清理。
+    deleted_ids = set(int(i) for i in (result.get("deleted_history_ids") or []))
+    if not deleted_ids:
+        return result, processed
     seed_roots = [_norm_path(x) for x in _seed_roots(cfg) if _norm_path(x)]
-    # 只有实际本次新处理（未被 handled_before 覆盖）的记录对应任务才标记 done
+    deleted_items = [item for item in all_matched
+                     if item.get("id") is not None and int(item.get("id")) in deleted_ids]
     for key, st in processed.items():
         if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
             continue
@@ -530,10 +548,7 @@ def _cleanup_and_mark(
             continue
         keys = _state_history_keys(st)
         hit = False
-        for item in all_matched:
-            hid = item.get("id")
-            if hid is None or int(hid) in handled_before:
-                continue
+        for item in deleted_items:
             if _history_source_matches(item, keys, seed_roots, kind="local"):
                 hit = True
                 break
@@ -1008,7 +1023,7 @@ def _enable_config_errors(context: PluginContext) -> List[str]:
     errors: List[str] = []
     cfg = _restore_config_if_empty(context, dict(context.config or {}))
     if not cfg["enabled"]:
-        errors.append("请先在插件配置中开启「启用保种后自动移动到 115 上传目录」")
+        errors.append("请先在插件配置中开启「启用保种到期移动到 115 上传目录」")
     if not _explicit_pairs(cfg):
         errors.append("「目录对应」需至少填写一行「保种目录 => 115 上传目录」，两侧都要是以 / 开头的绝对路径")
     return errors

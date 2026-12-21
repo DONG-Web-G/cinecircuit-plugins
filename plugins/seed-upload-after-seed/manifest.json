@@ -1,7 +1,7 @@
 {
   "id": "seed-upload-after-seed",
   "name": "保种到期移到 115 上传目录",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
   "icon": "mdi-cloud-upload-outline",
   "api_version": 1,
@@ -56,7 +56,7 @@
         "input_type": "textarea",
         "label": "目录对应（本地保种目录 → 115 上传目录）",
         "default": "电视剧 | tv | /media1/downloads/seed => /media1/downloads/115\n电影 | movie | /media2/downloads/seed => /media2/downloads/115",
-        "placeholder": "名称 | 媒体类型 | 保种目录 => 上传目录（媒体类型可选 movie/tv）\n电视剧 | tv | /media1/downloads/115\n电影 | movie | /media2/downloads/115",
+        "placeholder": "名称 | 媒体类型 | 保种目录 => 上传目录（媒体类型可选 movie/tv）\n电视剧 | tv | /media1/downloads/seed => /media1/downloads/115\n电影 | movie | /media2/downloads/seed => /media2/downloads/115",
         "rows": 4,
         "span": true,
         "description": "每行一组「名称 | 媒体类型 | 保种目录 => 上传目录」。名称和媒体类型可省略；媒体类型填 movie 或 tv 时，该行只处理对应类型的任务。",
@@ -143,7 +143,7 @@
         "input_type": "switch",
         "label": "立即扫描一次",
         "default": false,
-        "description": "保存配置后立即执行一次检查（按当前预演/实际设置）。",
+        "description": "保存配置后执行一次预演检查（只记录命中与计划路径，不实际移动文件）。",
         "icon": "mdi-play-circle-outline"
       }
     ]

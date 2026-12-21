@@ -243,7 +243,7 @@ export function install(sdk) {
                 h("div", { style: { minWidth: 0 } }, [
                   h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, "立即检查"),
                   h("div", { style: { marginTop: "3px", fontSize: "11px", color: tokens.mutedText } },
-                    "立即扫描下载器并评估保种到期的任务（按当前预演/实际设置）。"),
+                    "立即扫描下载器并评估保种到期的任务（预演检查，不实际移动文件）。"),
                 ]),
                 h(ui.Button, {
                   size: "small", variant: "tonal", color: "primary",
