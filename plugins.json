@@ -3419,8 +3419,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.2.4-6ddba5a0b97f31bb.zip",
-      "sha256": "6ddba5a0b97f31bbe42196ea969a75fb5695366b071e8c80621040d9ff05a21d",
+      "package_url": "packages/seed-upload-after-seed-1.2.4-17ae4ee62aa9393b.zip",
+      "sha256": "17ae4ee62aa9393bdc50955d04211eb1b2dc1b51c02b7a45fc12840d1ba60690",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"

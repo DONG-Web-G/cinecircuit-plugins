@@ -609,7 +609,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
     """保种后自动移动到 115 上传目录插件。"""
 
     manifest = manifest
-    disabled_read_actions = ("page",)
+    disabled_read_actions = ("page", "local-folders", "local_folders")
     api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15}
 
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
