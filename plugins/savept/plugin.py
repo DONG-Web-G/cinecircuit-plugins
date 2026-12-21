@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
+import sqlite3
 import threading
 import time
+import urllib.error
+import urllib.request
 import zlib
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -50,6 +55,118 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
 NAMESPACE = "savept"
 REFRESH_MIN_INTERVAL = 10.0
 MAX_HTML_BYTES = 4 * 1024 * 1024
+# 未在配置中显式保存 cron 时使用的默认调度（每天早 8 点，按 CineCircuit 时区）。
+# CineCircuit 的宿主调度只有在 config.cron 有值时才按 cron 执行；config 为空时会退化为
+# "上次运行 + schedule_seconds(24h)" 的相对排期，导致执行时间随首次排期漂移（如凌晨 2:15）。
+# 因此插件在启用/运行时若发现 config 缺少 cron，会把它补写成该默认值，让默认时间固定生效；
+# 用户之后在配置页修改 cron 保存即按用户的值执行。
+DEFAULT_CRON = "0 8 * * *"
+
+
+def _default_cron() -> str:
+    """读取 manifest 中 cron 字段声明的默认值，兜底 DEFAULT_CRON。"""
+    try:
+        for field in manifest.configuration_fields():
+            if getattr(field, "key", "") == "cron" and getattr(field, "default", ""):
+                text = str(field.default).strip()
+                if text:
+                    return text
+    except Exception:  # noqa: BLE001
+        pass
+    return DEFAULT_CRON
+
+
+def _config_db_path() -> Optional[Path]:
+    config_dir = os.getenv("CONFIG_DIR") or "/config"
+    path = Path(config_dir) / "cc.db"
+    try:
+        if path.is_file():
+            return path
+    except OSError:
+        pass
+    return None
+
+
+def _host_base_url() -> str:
+    port = str(os.getenv("PORT") or "8000").strip() or "8000"
+    return f"http://127.0.0.1:{port}"
+
+
+def _host_api_token() -> str:
+    path = _config_db_path()
+    if path is None:
+        return ""
+    try:
+        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
+        try:
+            row = con.execute("select payload from application_config where key='main'").fetchone()
+        finally:
+            con.close()
+        if row and row[0]:
+            data = json.loads(row[0])
+            if isinstance(data, dict):
+                system = data.get("system") if isinstance(data.get("system"), dict) else {}
+                return str(system.get("api_token") or "").strip()
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _host_request(method: str, path: str, body: Optional[Dict[str, Any]] = None, *, timeout: float = 15.0) -> Tuple[int, Any]:
+    token = _host_api_token()
+    url = _host_base_url() + path
+    data = json.dumps(body or {}, ensure_ascii=False).encode("utf-8") if body is not None else None
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method.upper(), headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            try:
+                return resp.status, (json.loads(raw) if raw else None)
+            except ValueError:
+                return resp.status, raw
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8", errors="replace")
+        try:
+            parsed = json.loads(raw) if raw else None
+        except ValueError:
+            parsed = raw
+        return error.code, parsed
+    except Exception as error:  # noqa: BLE001
+        return 0, {"detail": str(error)}
+
+
+def _ensure_default_cron(context: PluginContext) -> bool:
+    """配置里缺少 cron 时，把默认 cron 写回宿主配置，返回是否写入成功。
+
+    只在 config 没有 cron（空/缺字段）时动作；用户已保存过 cron 则不动，保留用户选择。
+    """
+    raw = dict(context.config or {})
+    if str(raw.get("cron") or "").strip():
+        return False
+    default_cron = _default_cron()
+    new_config = dict(raw)
+    new_config["cron"] = default_cron
+    try:
+        status, _data = _host_request(
+            "PATCH", f"/plugins/{getattr(manifest, 'id', NAMESPACE)}", {"config": new_config}
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    if status == 200:
+        try:
+            context.logger.info(
+                "[Vue-PT监护室] 检测到配置未保存 Cron，已写入默认调度 %s", default_cron
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        return True
+    return False
 
 # MP 标准接口未暴露但实际支持的站点
 HIDDEN_SITES: Dict[str, Dict[str, Any]] = {
@@ -90,6 +207,11 @@ class SaveptPlugin(PluginBase):
             errors = _enable_config_errors(context)
             if errors:
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
+            # 启用时若配置里没保存 cron，则写入默认调度（每天 8 点），避免宿主退化为相对排期。
+            try:
+                _ensure_default_cron(context)
+            except Exception:  # noqa: BLE001
+                pass
     api_action_timeouts = {"sites": 30, "summary": 30, "refresh": 60, "config": 15}
 
     def __init__(self) -> None:
@@ -773,6 +895,11 @@ class SaveptPlugin(PluginBase):
         settings = self._settings(context)
         if not settings["enabled"]:
             return {"status": "disabled", "reason": "disabled"}
+        # 配置里没有 cron 时补写默认调度（每天 8 点）；用户已保存过 cron 则不动。
+        try:
+            _ensure_default_cron(context)
+        except Exception:  # noqa: BLE001
+            pass
         snapshot = self._load_snapshot(context, force_refresh=True)
         notified = False
         if settings["notify"]:

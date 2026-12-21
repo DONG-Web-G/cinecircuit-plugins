@@ -100,7 +100,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.12",
+        "version": "1.0.13",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -115,6 +115,7 @@
         ],
         "events": [],
         "schedule_seconds": 86400,
+        "frontend_module": "frontend.js",
         "config_schema": {
           "layout": {
             "columns": 2,
@@ -187,11 +188,10 @@
             }
           ]
         },
-        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.12-33299b8e3b7a7364.zip",
-      "sha256": "33299b8e3b7a7364d348de52229a7e094212b45397ced2e7522021cb5b444c5e",
+      "package_url": "packages/savept-1.0.13-c1080a93f0eb2bb6.zip",
+      "sha256": "c1080a93f0eb2bb68ed87a26623bcbec5149b260799ee1e04d1aa00c702bd538",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
