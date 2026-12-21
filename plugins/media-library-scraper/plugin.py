@@ -215,10 +215,25 @@ class MediaLibraryScraperPlugin(PluginBase):
         errors: list[str] = []
         outside_samples: list[str] = []
         seen: set[str] = set()
+        path_diagnostics: list[dict[str, Any]] = []
 
         for target_text, media_type in entries:
             target = Path(target_text)
+            before = (scanned, queued, duplicate, failed, skipped_outside)
+            diag: dict[str, Any] = {
+                "path": target_text,
+                "exists": target.exists(),
+                "is_file": target.is_file() if target.exists() else False,
+                "candidates": 0,
+                "scanned": 0,
+                "queued": 0,
+                "duplicate": 0,
+                "failed": 0,
+                "skipped_outside_root": 0,
+            }
             if not target.exists():
+                diag["reason"] = "path_not_found"
+                path_diagnostics.append(diag)
                 context.logger.warning("媒体库刮削路径不存在：%s", target_text)
                 continue
             context.logger.info("开始检索目录：%s %s ...", target_text, media_type or "")
@@ -245,6 +260,14 @@ class MediaLibraryScraperPlugin(PluginBase):
                         if _is_excluded(candidate.resolve(), excludes):
                             continue
                         candidates.append(candidate)
+
+            diag["candidates"] = len(candidates)
+            if not candidates:
+                diag["reason"] = "no_media_files"
+                context.logger.info(
+                    "目录 %s 下未发现媒体文件（若文件刚入库请稍后重试，或检查路径/扩展名）",
+                    target_text,
+                )
 
             for candidate in candidates:
                 try:
@@ -300,8 +323,25 @@ class MediaLibraryScraperPlugin(PluginBase):
                             relative, type(error).__name__, error,
                         )
 
+            diag["scanned"] = scanned - before[0]
+            diag["queued"] = queued - before[1]
+            diag["duplicate"] = duplicate - before[2]
+            diag["failed"] = failed - before[3]
+            diag["skipped_outside_root"] = skipped_outside - before[4]
+            if diag["candidates"] and not diag["queued"] and not diag["duplicate"]:
+                diag["reason"] = "all_skipped_or_failed"
+            path_diagnostics.append(diag)
+            context.logger.info(
+                "路径汇总 %s：媒体文件 %s，入队 %s，重复 %s，失败 %s",
+                target_text, diag["candidates"], diag["queued"],
+                diag["duplicate"], diag["failed"],
+            )
+
         if not scanned:
-            context.logger.info("未发现需要刮削的目录")
+            context.logger.info(
+                "本轮未发现需要刮削的媒体文件：请确认文件已入库到削刮路径、"
+                "路径配置正确且文件扩展名受支持（兜底扫描会在后续周期自动重试）"
+            )
 
         if failed == 0:
             status = "completed"
@@ -318,6 +358,7 @@ class MediaLibraryScraperPlugin(PluginBase):
             "failed": failed,
             "skipped_outside_root": skipped_outside,
             "outside_samples": outside_samples,
+            "path_diagnostics": path_diagnostics,
             "mode": mode or "default",
             "mode_ignored": mode_ignored,
             "duration_seconds": round(time.monotonic() - started, 2),
