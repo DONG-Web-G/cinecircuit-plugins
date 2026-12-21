@@ -400,7 +400,24 @@ export function install(sdk) {
   if (typeof document !== "undefined" && !document.getElementById("seed-upload-after-seed-style")) {
     const st = document.createElement("style");
     st.id = "seed-upload-after-seed-style";
-    st.textContent = "@media (max-width: 760px){.seed-pair-head{flex-wrap:wrap}.seed-pair-head .seed-meta-type{flex:0 0 100% !important;min-width:0 !important}.seed-pair-head .seed-pair-actions{width:100%;justify-content:flex-end}}.seed-dir-collapse-btn:hover{border-color:rgb(var(--v-theme-primary))!important;color:rgb(var(--v-theme-primary))!important}";
+    st.textContent = [
+      "@media (max-width: 760px){",
+      ".seed-pair-head{flex-wrap:wrap}",
+      ".seed-pair-head .seed-meta-name{flex:1 1 auto !important;min-width:0 !important}",
+      ".seed-pair-head .seed-meta-type{flex:0 0 100% !important;min-width:0 !important}",
+      ".seed-pair-head .seed-pair-actions{width:100%;justify-content:flex-end}",
+      ".seed-pair-dirs{grid-template-columns:minmax(0, 1fr) !important;gap:8px !important}",
+      ".seed-pair-dirs .seed-arrow-col{display:none !important}",
+      ".seed-upload-config .seed-dir-card,.seed-upload-config .seed-cleanup-card{padding:12px !important;border-radius:12px !important}",
+      ".seed-upload-config .seed-dir-head{flex-wrap:wrap}",
+      ".seed-upload-config .seed-field-label{font-size:12px !important;margin-bottom:4px !important;white-space:normal !important;height:auto !important}",
+      ".seed-cleanup-switch{height:auto !important}",
+      "}",
+      "@media (max-width: 420px){",
+      ".seed-upload-config .seed-pair-head{row-gap:8px}",
+      "}",
+      ".seed-dir-collapse-btn:hover{border-color:rgb(var(--v-theme-primary))!important;color:rgb(var(--v-theme-primary))!important}",
+    ].join("");
     document.head.appendChild(st);
   }
 
@@ -845,6 +862,7 @@ export function install(sdk) {
 
       return () => {
         const cleanupCard = () => h("div", {
+          class: "seed-cleanup-card",
           style: {
             border: "1px solid " + tokens.border,
             borderRadius: "14px",
@@ -1053,6 +1071,7 @@ export function install(sdk) {
           ]),
           // 第二行：保种目录 → 上传目录，等高输入框 + 居中箭头
           h("div", {
+            class: "seed-pair-dirs",
             style: {
               display: "grid",
               gap: "10px",
@@ -1069,6 +1088,7 @@ export function install(sdk) {
               onPick: () => openPicker(index, "seed_dir", "本地保种目录"),
             }),
             h("span", {
+              class: "seed-arrow-col",
               style: {
                 color: tokens.mutedText, lineHeight: "16px",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -1114,6 +1134,7 @@ export function install(sdk) {
           backupBanner,
           // 目录配置区块（与 CC 网盘「整理 → 目录配置」一致的卡片行，标题左侧可折叠/展开）
           h("div", {
+            class: "seed-dir-card",
             style: {
               border: "1px solid " + tokens.border,
               borderRadius: "14px",
@@ -1124,6 +1145,7 @@ export function install(sdk) {
             },
           }, [
             h("div", {
+              class: "seed-dir-head",
               style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" },
             }, [
               sectionTitle(
