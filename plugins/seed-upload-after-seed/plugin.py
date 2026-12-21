@@ -22,6 +22,7 @@ import json
 import os
 import sqlite3
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
@@ -30,7 +31,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.1"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200

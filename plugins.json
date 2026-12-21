@@ -3303,7 +3303,7 @@
       "manifest": {
         "id": "seed-upload-after-seed",
         "name": "保种后自动上传 115",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动将服务器上的本地源文件上传到 115 网盘上传目录。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
@@ -3443,8 +3443,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.0.0-834067c3f62ad8b4.zip",
-      "sha256": "834067c3f62ad8b42003b7af47867fe1c7d3b6b61a4f845223d39251da2ba95d",
+      "package_url": "packages/seed-upload-after-seed-1.0.1-7bafe327ea66fb88.zip",
+      "sha256": "7bafe327ea66fb8831ac377462bcece1053f3e8f2469f8683b5d070a918c4aa7",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"

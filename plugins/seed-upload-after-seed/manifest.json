@@ -1,7 +1,7 @@
 {
   "id": "seed-upload-after-seed",
   "name": "保种后自动上传 115",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动将服务器上的本地源文件上传到 115 网盘上传目录。",
   "icon": "mdi-cloud-upload-outline",
   "api_version": 1,
