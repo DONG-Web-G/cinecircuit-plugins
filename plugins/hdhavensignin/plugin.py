@@ -269,6 +269,13 @@ class HdhavenSigninPlugin(PluginBase):
                 except HDHavenError as exc:
                     # 会话过期：有账号密码时强制重新登录后重试一次
                     if exc.status_code == 401 and cfg["username"] and cfg["password"]:
+                        if cfg["cookie"]:
+                            # 配置里的 Cookie 已失效：提示用户重新复制，不去尝试 Turnstile 登录
+                            raise HDHavenError(
+                                "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
+                                code="cookie_expired",
+                                status_code=401,
+                            ) from exc
                         LOGGER.warning("[栖影签到] 会话已失效，尝试重新登录：%s", exc)
                         client.cookie = ""
                         client._session_cookie = ""
@@ -370,6 +377,12 @@ class HdhavenSigninPlugin(PluginBase):
                 account = await asyncio.to_thread(client.get_account_info)
             except HDHavenError as exc:
                 if exc.status_code == 401 and cfg["username"] and cfg["password"]:
+                    if cfg["cookie"]:
+                        raise HDHavenError(
+                            "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
+                            code="cookie_expired",
+                            status_code=401,
+                        ) from exc
                     client.cookie = ""
                     client._session_cookie = ""
                     session_cookie = await asyncio.to_thread(client.login)

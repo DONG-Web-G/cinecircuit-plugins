@@ -2,12 +2,18 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.0.1] - 2026-12-22
+
+- Cookie 失效（401）时给出明确提示「请重新复制 Cookie」，不再悄悄尝试 Turnstile 登录。
+- Turnstile 不可用时的提示文案更明确，引导使用「会话 Cookie」配置项。
+- README/CHANGELOG 补充 Cookie 优先的使用说明。
+
 ## [1.0.0] - 2026-12-22
 
 - 首次发布：栖影（HDHaven，https://hdhaven.com）每日自动签到插件。
 - 支持普通签到与赌狗签到两种模式（赌狗签到有几率暴击多倍积分，也有几率扣除积分）。
 - 登录使用账号密码 + Cloudflare Turnstile 人机验证，会话 Cookie（`hdh_session`）持久化在插件状态，下次运行自动复用。
-- 首次登录可通过内置 Playwright 轻量浏览器自动完成 Turnstile 验证（需宿主环境已安装 playwright 与 Chromium 内核）；也可手动在配置中粘贴 Cookie 跳过登录。
+- 优先支持在配置中粘贴浏览器 Cookie（含 `hdh_session`）免验证码登录；未填 Cookie 时尝试 Playwright 自动完成 Turnstile（需宿主环境已安装 playwright 与浏览器内核），不可用时给出明确提示。
 - 每日定时签到（Cron，默认 08:30），支持失败重试次数与间隔；自动识别 401/409/429/403 BROWSER_REQUIRED/Cloudflare 质询等状态并做对应处理。
 - 数据统计页展示账号信息（昵称、等级、积分、保号期限、今日签到状态）、最近签到记录与运行记录；支持立即签到、立即刷新账号信息。
 - 签到结果可通过 CineCircuit 通知渠道推送；历史记录保留天数可配置。

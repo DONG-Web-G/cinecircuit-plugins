@@ -174,8 +174,8 @@ class HDHavenClient:
         """获取一次性 Turnstile token：优先使用宿主配置的浏览器求解器。"""
         if not self._browser_login:
             raise HDHavenError(
-                "栖影登录需要 Cloudflare Turnstile 人机验证，但宿主未提供浏览器求解器；"
-                "可在配置里粘贴浏览器 Cookie 作为替代。",
+                "栖影登录需要 Cloudflare Turnstile 人机验证，当前宿主环境无法自动完成；"
+                "请在浏览器登录栖影后，复制请求里的 Cookie（含 hdh_session）填入插件配置的「会话 Cookie」。",
                 code="turnstile_unavailable",
             )
         try:
