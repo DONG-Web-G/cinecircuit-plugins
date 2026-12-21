@@ -545,6 +545,7 @@ class FengchaoSigninPlugin(PluginBase):
         now_dt = utc_now()
         now = epoch(now_dt)
         executed: List[str] = []
+        results: List[Dict[str, Any]] = []
 
         # 一次性开关（MP init_plugin 的即时任务安排）
         explicit_wake = trigger == "manual" or any(
@@ -621,9 +622,11 @@ class FengchaoSigninPlugin(PluginBase):
             pending["manual_signin"] = False
             self._set(state, "pending", pending)
             executed.append("manual")
-            await self._run_manual_tasks(
+            executed_api = await self._run_manual_tasks(
                 context, cfg, state, run_pt_life=run_pt_life, run_signin=run_signin
             )
+            if isinstance(executed_api, list) and executed_api:
+                results.extend(executed_api)
 
         # (b) 强制刷新论坛信息
         pending = self._get(state, "pending", {})
@@ -633,7 +636,8 @@ class FengchaoSigninPlugin(PluginBase):
             pending["force_refresh_due"] = 0
             self._set(state, "pending", pending)
             executed.append("force_refresh")
-            await self._force_refresh_info(context, cfg, state)
+            refreshed = await self._force_refresh_info(context, cfg, state)
+            results.append({"action": "force_refresh", "ok": bool(refreshed) if refreshed is not None else True})
 
         # (c) 论坛通知配置同步
         pending = self._get(state, "pending", {})
@@ -645,7 +649,8 @@ class FengchaoSigninPlugin(PluginBase):
             pending["webhook_send_test"] = False
             self._set(state, "pending", pending)
             executed.append("webhook_sync")
-            await self._sync_notification_webhook(context, cfg, state, send_test=send_test)
+            wok = await self._sync_notification_webhook(context, cfg, state, send_test=send_test)
+            results.append({"action": "webhook_sync", "ok": bool(wok)})
 
         # (d) 重试与定时任务（仅在“启用蜂巢”开启时）
         if cfg["enabled"]:
@@ -655,7 +660,8 @@ class FengchaoSigninPlugin(PluginBase):
             if float(retry.get("signin_at") or 0) and float(retry["signin_at"]) <= now:
                 self._current_retry = int(retry.get("signin_current") or 0)
                 executed.append("signin_retry")
-                await self._signin(context, cfg, state, is_retry=True)
+                ok = await self._signin(context, cfg, state, is_retry=True)
+                results.append({"action": "signin_retry", "ok": bool(ok)})
 
             retry = self._get(state, "retry", {})
             if isinstance(retry, dict) and float(retry.get("sync_at") or 0) and float(
@@ -664,7 +670,7 @@ class FengchaoSigninPlugin(PluginBase):
                 self._timed_update_current_retry = int(retry.get("sync_current") or 0)
                 batch_id = str(retry.get("sync_batch") or "")
                 executed.append("sync_retry")
-                await self._sync_pt_life(
+                sync_res = await self._sync_pt_life(
                     context,
                     cfg,
                     state,
@@ -672,6 +678,7 @@ class FengchaoSigninPlugin(PluginBase):
                     is_retry=True,
                     retry_batch_id=batch_id or None,
                 )
+                results.append({"action": "sync_retry", "ok": bool(sync_res)})
 
             retry = self._get(state, "retry", {})
             if isinstance(retry, dict) and float(retry.get("local_at") or 0) and float(
@@ -682,7 +689,7 @@ class FengchaoSigninPlugin(PluginBase):
                 attempt = int(retry.get("local_attempt") or 0)
                 is_sched = bool(retry.get("local_scheduled_run"))
                 executed.append("local_stats_retry")
-                await self._sync_pt_life(
+                sync_res = await self._sync_pt_life(
                     context,
                     cfg,
                     state,
@@ -691,6 +698,7 @@ class FengchaoSigninPlugin(PluginBase):
                     retry_batch_id=batch_id or None,
                     local_retry_attempt=attempt,
                 )
+                results.append({"action": "local_stats_retry", "ok": bool(sync_res)})
 
             sched = self._get(state, "sched", {})
             if isinstance(sched, dict) and float(sched.get("signin_at") or 0) and float(
@@ -698,7 +706,8 @@ class FengchaoSigninPlugin(PluginBase):
             ) <= now:
                 self._current_retry = 0
                 executed.append("signin")
-                await self._signin(context, cfg, state, source="定时任务")
+                ok = await self._signin(context, cfg, state, source="定时任务")
+                results.append({"action": "signin", "ok": bool(ok)})
                 sched = self._get(state, "sched", {})
                 if not isinstance(sched, dict):
                     sched = {}
@@ -720,7 +729,8 @@ class FengchaoSigninPlugin(PluginBase):
                 and float(sched["sync_at"]) <= now
             ):
                 executed.append("sync")
-                await self._sync_pt_life(context, cfg, state, is_scheduled_run=True)
+                sync_res = await self._sync_pt_life(context, cfg, state, is_scheduled_run=True)
+                results.append({"action": "sync", "ok": bool(sync_res)})
                 sched = self._get(state, "sched", {})
                 if not isinstance(sched, dict):
                     sched = {}
@@ -733,21 +743,23 @@ class FengchaoSigninPlugin(PluginBase):
         self._ensure_tick(context, cfg, state)
         if executed:
             finished_at = local_now().strftime("%Y-%m-%d %H:%M:%S")
-            summary_text = self._describe_execution(state, executed)
+            summary_text = self._describe_execution(results)
+            record_status = "failed" if results and all(r.get("ok") is False for r in results) else "ok"
             self._append_run_record(
                 state,
                 {
                     "id": f"{int(epoch(utc_now()))}-{uuid.uuid4().hex[:8]}",
                     "action": ",".join(executed),
                     "trigger": trigger,
-                    "status": "ok",
+                    "status": record_status,
                     "time": finished_at,
                     "summary": summary_text,
                     "detail": summary_text,
+                    "steps": results,
                 },
             )
             return {
-                "status": "ok",
+                "status": "ok" if record_status == "ok" else "partial",
                 "trigger": trigger,
                 "executed": executed,
                 "finished_at": finished_at,
@@ -756,10 +768,10 @@ class FengchaoSigninPlugin(PluginBase):
         return {"status": "idle", "trigger": trigger, "reason": "nothing_due"}
 
     # ------------------------------------------------------------------ 运行记录 / 统计
-    def _describe_execution(self, state: Any, executed: List[str]) -> str:
-        """把一次宿主/手动执行的动作翻译成人可读的摘要，供数据统计页展示。"""
+    def _describe_execution(self, results: List[Dict[str, Any]]) -> str:
+        """把执行步骤翻译成人可读的摘要，供数据统计页展示。"""
         labels = {
-            "manual": "手动任务",
+            "manual_task": "手动任务",
             "force_refresh": "强制刷新论坛信息",
             "webhook_sync": "论坛通知配置同步",
             "signin_retry": "签到重试",
@@ -769,33 +781,26 @@ class FengchaoSigninPlugin(PluginBase):
             "sync": "PT 人生同步",
         }
         parts: List[str] = []
-        for action in executed:
+        for step in results:
+            action = str(step.get("action") or "")
             label = labels.get(action, action)
-            if action in ("signin", "signin_retry"):
-                history = self._get(state, "history", []) or []
-                if isinstance(history, list):
-                    for item in reversed(history):
-                        if isinstance(item, dict) and item.get("status"):
-                            parts.append(f"{label}：{item['status']}")
-                            break
-                    else:
-                        parts.append(label)
-                else:
-                    parts.append(label)
-            elif action in ("sync", "sync_retry", "local_stats_retry"):
-                snapshot = self._get(state, "last_push_result", {}) or {}
-                sites = safe_nonnegative_int(snapshot.get("siteCount")) if isinstance(snapshot, dict) else 0
-                parts.append(f"{label}（{sites} 个站点）")
+            detail = str(step.get("detail") or "").strip()
+            if action == "manual_task":
+                # 手动任务由更具体的子步骤（签到/同步）表达，不单独占摘要
+                continue
+            if step.get("ok") is False:
+                parts.append(f"{label}：失败" + (f"（{detail}）" if detail else ""))
+            elif detail:
+                parts.append(f"{label}：{detail}")
             else:
                 parts.append(label)
-        # 去重并保留顺序
         seen = set()
         ordered: List[str] = []
         for item in parts:
             if item not in seen:
                 seen.add(item)
                 ordered.append(item)
-        return "、".join(ordered) or ",".join(executed)
+        return "、".join(ordered) or "已完成"
 
     def _append_run_record(self, state: Any, record: Dict[str, Any]) -> None:
         """记录一次有实际动作的执行，供插件数据统计面板展示。"""
@@ -805,7 +810,7 @@ class FengchaoSigninPlugin(PluginBase):
                 records = []
             records = [item for item in records if isinstance(item, dict)]
             records.insert(0, dict(record))
-            # 只保留最近 RUN_RECORDS_LIMIT 条，并丢弃超期记录
+            # 只保留最近 RUN_RECORDS_LIMIT 条，并丢弃超期/时间非法的记录
             cutoff = utc_now() - timedelta(days=RUN_RECORDS_MAX_AGE_DAYS)
             retained: List[Dict[str, Any]] = []
             for item in records:
@@ -815,7 +820,7 @@ class FengchaoSigninPlugin(PluginBase):
                         tzinfo=local_timezone()
                     )
                 except Exception:
-                    when = utc_now()
+                    continue
                 if when.astimezone(timezone.utc) >= cutoff:
                     retained.append(item)
                 if len(retained) >= RUN_RECORDS_LIMIT:
@@ -1437,7 +1442,7 @@ class FengchaoSigninPlugin(PluginBase):
 
     async def _force_refresh_info(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any
-    ) -> None:
+    ) -> bool:
         """一次性强制刷新：重新拉取身份卡、签到摘要与圈子状态并更新本地缓存。"""
         try:
             identity = await self._api_request(
@@ -1465,9 +1470,11 @@ class FengchaoSigninPlugin(PluginBase):
                 "【✅ 蜂巢信息已刷新】",
                 "已强制重新拉取论坛身份卡、签到摘要与圈子状态。",
             )
+            return True
         except Exception as exc:
             context.logger.error("蜂巢强制刷新论坛信息失败: %s", exc)
             await self._send_notification(context, cfg, "【⚠️ 蜂巢信息刷新失败】", str(exc))
+            return False
 
     def _identity_refresh_due(self, state: Any, max_age_hours: int = 24) -> bool:
         status = self._get_cached_status(state)
@@ -1582,12 +1589,16 @@ class FengchaoSigninPlugin(PluginBase):
         state: Any,
         run_pt_life: bool = False,
         run_signin: bool = False,
-    ) -> None:
-        """串行执行用户同一次保存触发的即时任务。"""
+    ) -> List[Dict[str, Any]]:
+        """串行执行用户同一次保存触发的即时任务，返回每一步的实际结果。"""
+        steps: List[Dict[str, Any]] = []
         if run_pt_life:
-            await self._sync_pt_life(context, cfg, state)
+            ok = await self._sync_pt_life(context, cfg, state)
+            steps.append({"action": "sync", "ok": bool(ok)})
         if run_signin:
-            await self._signin(context, cfg, state, source="立即执行")
+            ok = await self._signin(context, cfg, state, source="立即执行")
+            steps.append({"action": "signin", "ok": bool(ok)})
+        return steps
 
     async def _api_signin(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any, trigger: str = "定时任务"
@@ -2338,10 +2349,22 @@ class FengchaoSigninPlugin(PluginBase):
     async def _api_checkin(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any
     ) -> Dict[str, Any]:
-        success = await self._signin(context, cfg, state, source="手动执行")
+        success = bool(await self._signin(context, cfg, state, source="手动执行"))
         self._ensure_tick(context, cfg, state)
+        self._append_run_record(
+            state,
+            {
+                "id": f"{int(epoch(utc_now()))}-{uuid.uuid4().hex[:8]}",
+                "action": "signin",
+                "trigger": "manual",
+                "status": "ok" if success else "failed",
+                "time": local_now().strftime("%Y-%m-%d %H:%M:%S"),
+                "summary": self._describe_execution([{"action": "signin", "ok": success}]),
+                "detail": "手动签到",
+            },
+        )
         return {
-            "success": bool(success),
+            "success": success,
             "data": {"history": self._get(state, "history", []) or []},
         }
 
@@ -2364,12 +2387,38 @@ class FengchaoSigninPlugin(PluginBase):
                 time.monotonic() - started_monotonic,
             )
             self._ensure_tick(context, cfg, state)
+            self._append_run_record(
+                state,
+                {
+                    "id": f"{int(epoch(utc_now()))}-{uuid.uuid4().hex[:8]}",
+                    "action": "sync",
+                    "trigger": "manual",
+                    "status": "ok",
+                    "time": local_now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "summary": self._describe_execution(
+                        [{"action": "sync", "ok": True, "detail": f"{site_count} 个站点"}]
+                    ),
+                    "detail": "手动同步 PT 人生",
+                },
+            )
             return {"success": True, "data": result}
         except Exception as exc:
             context.logger.error(
                 "[蜂巢 PT 人生] 失败 | 触发=手动执行 | 耗时=%.1f 秒 | 通知=未触发（手动操作） | 原因=%s",
                 time.monotonic() - started_monotonic,
                 exc,
+            )
+            self._append_run_record(
+                state,
+                {
+                    "id": f"{int(epoch(utc_now()))}-{uuid.uuid4().hex[:8]}",
+                    "action": "sync",
+                    "trigger": "manual",
+                    "status": "failed",
+                    "time": local_now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "summary": self._describe_execution([{"action": "sync", "ok": False, "detail": str(exc)}]),
+                    "detail": str(exc),
+                },
             )
             return {"success": False, "message": str(exc)}
 
@@ -2423,8 +2472,10 @@ class FengchaoSigninPlugin(PluginBase):
             "cron": cfg["cron"],
             "timedUpdateCron": cfg["timed_update_cron"],
             "timedUpdateEnabled": bool(cfg["timed_update_enabled"]),
-            "signinAt": _iso(min([v for v in (signin_at, retry_signin) if v > 0] or [0])),
-            "syncAt": _iso(min([v for v in (sync_at, retry_sync, retry_local) if v > 0] or [0])),
+            "nextSigninAt": _iso(signin_at),
+            "retrySigninAt": _iso(retry_signin),
+            "nextSyncAt": _iso(sync_at),
+            "retrySyncAt": _iso(min([v for v in (retry_sync, retry_local) if v > 0] or [0])),
         }
 
     # ------------------------------------------------------------------ 公开接口（论坛通知）

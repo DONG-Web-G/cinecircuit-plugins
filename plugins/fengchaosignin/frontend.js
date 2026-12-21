@@ -486,6 +486,15 @@ export function install(sdk) {
 
       const historyRows = computed(() => sortedHistory.value.slice(0, 90));
 
+      const runsList = computed(() => {
+        const list = Array.isArray(data.value.runs) ? data.value.runs : [];
+        return list
+          .filter((item) => item && typeof item === "object")
+          .slice()
+          .sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")));
+      });
+      const runsRows = computed(() => runsList.value.slice(0, 20));
+
       const updateTimeText = computed(() => fmtIso(status.value.cachedAt || data.value.lastPushTime || ""));
 
       function renderStat(statIcon, label, value, color) {
@@ -821,6 +830,47 @@ export function install(sdk) {
         ]);
       }
 
+      function renderRuns() {
+        if (!runsRows.value.length) return null;
+        const rows = runsRows.value;
+        return h("div", { class: "fcs-surface fcs-table-card" }, [
+          h("div", { class: "fcs-table-head" }, [
+            icon("mdi-pulse", "small", { color: "rgb(var(--v-theme-primary))", marginRight: "8px" }),
+            h("span", { class: "fcs-table-title" }, "最近运行记录"),
+            h("div", { class: "fcs-spacer" }),
+            chip("最近 " + rows.length + " / 共 " + runsList.value.length, { color: "default", xsmall: true }),
+          ]),
+          h("hr", { class: "fcs-divider" }),
+          h("div", { class: "fcs-table-scroll" }, [
+            h("table", { class: "fcs-table" }, [
+              h("thead", null, [
+                h("tr", null, [
+                  h("th", null, "时间"),
+                  h("th", null, "状态"),
+                  h("th", null, "摘要"),
+                  h("th", null, "触发"),
+                ]),
+              ]),
+              h(
+                "tbody",
+                null,
+                rows.map((record) => {
+                  const ok = String(record.status || "ok") !== "failed";
+                  const trigger = String(record.trigger || "");
+                  const triggerText = { manual: "手动执行", scheduled: "定时执行", event: "事件触发" }[trigger] || trigger || "—";
+                  return h("tr", null, [
+                    h("td", { class: "fcs-nowrap" }, String(record.time || "")),
+                    h("td", null, [chip(ok ? "成功" : "失败", { color: ok ? "success" : "error", xsmall: true })]),
+                    h("td", null, String(record.summary || "—")),
+                    h("td", { class: "fcs-nowrap" }, triggerText),
+                  ]);
+                })
+              ),
+            ]),
+          ]),
+        ]);
+      }
+
       onMounted(load);
 
       return () => {
@@ -847,6 +897,7 @@ export function install(sdk) {
             h("div", { class: "fcs-row" }, [renderBadges(), renderCalendar()]),
             ...(renderPtLife() || []),
           ]),
+          renderRuns(),
           renderHistory(),
         ]);
       };

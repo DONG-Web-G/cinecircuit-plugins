@@ -201,7 +201,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.11",
+        "version": "1.0.12",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -489,8 +489,8 @@
           ]
         }
       },
-      "package_url": "packages/fengchaosignin-1.0.11-2540b0024bfb2e78.zip",
-      "sha256": "2540b0024bfb2e78bb59e4aff0f29b036c850cea64d5acfc0f0ac897e0a977c8",
+      "package_url": "packages/fengchaosignin-1.0.12-0d63ae53f6203d54.zip",
+      "sha256": "0d63ae53f6203d54a87fbfa695246422708b71e468d186691c8e9b45fbc2b273",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
