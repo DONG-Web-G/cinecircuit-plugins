@@ -818,7 +818,7 @@ export function install(sdk) {
           h("div", {
             style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
           }, [
-            h("div", { style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
+            h("div", { class: "seed-cleanup-switch", style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
               h(ui.Switch, {
                 modelValue: !!(props.modelValue && props.modelValue.cleanup_history_enabled),
                 "onUpdate:modelValue": (v) => updateField({ cleanup_history_enabled: _truthy(v) }),
