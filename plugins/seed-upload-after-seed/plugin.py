@@ -26,11 +26,13 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import shutil
 import sqlite3
 import time
+import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -40,7 +42,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.2.4"
+PLUGIN_VERSION = "1.3.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -154,6 +156,85 @@ def _norm_media_type(value: Any) -> str:
     return ""
 
 
+CCWJ_MAGIC = b"CCWJ\x01"
+
+
+def _decode_task_payload(payload: Any) -> Dict[str, Any]:
+    """解码 download_task_metadata.payload（CCWJ 压缩或 JSON 文本）。"""
+    if payload is None:
+        return {}
+    raw: Any = payload
+    if isinstance(raw, str):
+        if raw.startswith("b'") or raw.startswith('b"'):
+            try:
+                raw = ast.literal_eval(raw)
+            except (ValueError, SyntaxError):
+                return {}
+        if isinstance(raw, str):
+            try:
+                data = json.loads(raw)
+            except Exception:  # noqa: BLE001
+                return {}
+            return data if isinstance(data, dict) else {}
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        try:
+            data_bytes = bytes(raw)
+            if data_bytes.startswith(CCWJ_MAGIC):
+                data_bytes = zlib.decompress(data_bytes[len(CCWJ_MAGIC) + 8:])
+            text = data_bytes.decode("utf-8")
+        except Exception:  # noqa: BLE001
+            return {}
+        try:
+            data = json.loads(text)
+        except Exception:  # noqa: BLE001
+            return {}
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+def _host_task_media_types() -> Dict[str, str]:
+    """读取 CC 下载任务元数据，返回 {task_hash(lower): media_type(movie/tv)}。"""
+    path = _config_db_path()
+    if path is None:
+        return {}
+    result: Dict[str, str] = {}
+    try:
+        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = con.execute("select external_id, payload from download_task_metadata").fetchall()
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return result
+    for external_id, payload in rows or []:
+        task_hash = str(external_id or "").strip().lower()
+        if not task_hash:
+            continue
+        data = _decode_task_payload(payload)
+        mtype = str(data.get("media_type") or data.get("type") or "").strip().lower()
+        media = data.get("media") if isinstance(data.get("media"), dict) else {}
+        if not mtype and isinstance(media, dict):
+            mtype = str(media.get("media_type") or "").strip().lower()
+        if mtype in {"movie", "tv"}:
+            result[task_hash] = mtype
+    return result
+
+
+def _task_media_type(task: Dict[str, Any], host_media_types: Dict[str, str]) -> str:
+    """任务媒体类型：优先任务自带字段，再查 CC 下载元数据。"""
+    for key in ("media_type", "type"):
+        value = str(task.get(key) or "").strip().lower()
+        if value in {"movie", "tv"}:
+            return value
+    media = task.get("media") if isinstance(task.get("media"), dict) else {}
+    if isinstance(media, dict):
+        value = str(media.get("media_type") or "").strip().lower()
+        if value in {"movie", "tv"}:
+            return value
+    task_hash = str(task.get("hash") or "").strip().lower()
+    return host_media_types.get(task_hash, "")
+
+
 def _default_config() -> Dict[str, Any]:
     return {
         "enabled": False,
@@ -209,15 +290,74 @@ def _split_pair_line(line: str) -> Optional[Tuple[str, str]]:
     return None
 
 
+def _split_pair_meta(line: str) -> Optional[Tuple[str, str, str, str]]:
+    """解析一行，返回 (名称, 媒体类型, 保种目录, 上传目录)。
+
+    兼容两种写法：
+    - 旧格式：/seed => /115
+    - 新格式：名称 | 媒体类型 | /seed => /115
+      （名称、媒体类型都可省略：`电视剧 | /seed => /115` 或 `电视剧 | tv | /seed => /115`）
+    """
+    text = str(line or "").strip()
+    if not text or text.startswith("#"):
+        return None
+    pair = None
+    for sep in ("=>", "->", "="):
+        if sep in text:
+            pair = text.split(sep, 1)
+            break
+    if pair is None:
+        return None
+    left_raw = pair[0].strip()
+    right_raw = pair[1].strip()
+    name = ""
+    media_type = ""
+    src_path = ""
+    parts = [seg.strip() for seg in left_raw.split("|") if seg.strip()]
+    text_parts = []
+    for seg in parts:
+        if seg.startswith("/") or seg.startswith("./"):
+            src_path = seg
+            break
+        text_parts.append(seg)
+    if text_parts:
+        first = text_parts[0]
+        # 第一个文本段优先作为名称；若它是纯英文类型词（movie/tv），则当作媒体类型
+        if first.lower() in {"movie", "film", "tv", "series", "show"}:
+            normalized = _norm_media_type(first)
+            if normalized:
+                media_type = normalized
+            name = ""
+            rest = text_parts[1:]
+        else:
+            name = first
+            rest = text_parts[1:]
+        for seg in rest:
+            normalized = _norm_media_type(seg)
+            if normalized and not media_type:
+                media_type = normalized
+    if not src_path:
+        return None
+    src = _norm_path(src_path)
+    dst = _norm_path(right_raw)
+    if not src.startswith("/") or not dst.startswith("/"):
+        return None
+    return name, media_type, src, dst
+
+
 def _explicit_pairs(config: Dict[str, Any]) -> List[Tuple[str, str]]:
     """解析「目录对应」配置：每行一组，一行就是一个「保种目录 => 上传目录」。"""
-    pairs: List[Tuple[str, str]] = []
+    return [(src, dst) for _name, _mtype, src, dst in _explicit_pair_metas(config)]
+
+
+def _explicit_pair_metas(config: Dict[str, Any]) -> List[Tuple[str, str, str, str]]:
+    """解析「目录对应」配置：返回 [(名称, 媒体类型, 保种目录, 上传目录)]。"""
+    metas: List[Tuple[str, str, str, str]] = []
     for line in str(config.get("dir_pairs") or "").replace("，", ",").replace("\r", "\n").split("\n"):
-        for piece in [line]:
-            parsed = _split_pair_line(piece)
-            if parsed:
-                pairs.append(parsed)
-    return pairs
+        parsed = _split_pair_meta(line)
+        if parsed:
+            metas.append(parsed)
+    return metas
 
 
 def _legacy_pairs(raw: Dict[str, Any]) -> List[Tuple[str, str]]:
@@ -266,19 +406,38 @@ def _upload_roots(config: Dict[str, Any]) -> List[str]:
     return roots
 
 
-def _pair_for_save_path(save_path: str, config: Dict[str, Any]) -> Tuple[str, str]:
-    """找到 save_path 所属的（保种目录, 115上传目录）对应；选最长前缀匹配。"""
+def _pair_meta_for_save_path(save_path: str, config: Dict[str, Any]) -> Optional[Tuple[str, str, str, str]]:
+    """找到 save_path 所属的（名称, 媒体类型, 保种目录, 115上传目录）；选最长前缀匹配。"""
     save_path = _norm_path(save_path)
     if not save_path:
-        return "", ""
-    matched: List[Tuple[str, str]] = []
-    for src, dst in _explicit_pairs(config):
+        return None
+    matched: List[Tuple[str, str, str, str]] = []
+    for meta in _explicit_pair_metas(config):
+        _name, _mtype, src, _dst = meta
         if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
-            matched.append((src, dst))
+            matched.append(meta)
     if not matched:
-        return "", ""
-    matched.sort(key=lambda item: len(item[0]), reverse=True)
+        return None
+    matched.sort(key=lambda item: len(item[2]), reverse=True)
     return matched[0]
+
+
+def _pair_for_save_path(save_path: str, config: Dict[str, Any]) -> Tuple[str, str]:
+    """找到 save_path 所属的（保种目录, 115上传目录）对应；选最长前缀匹配。"""
+    meta = _pair_meta_for_save_path(save_path, config)
+    if not meta:
+        return "", ""
+    return meta[2], meta[3]
+
+
+def _media_type_allowed(media_type: str, row_media_type: str) -> bool:
+    """行的媒体类型过滤：行为空=全部；否则任务 media_type 必须匹配。"""
+    if not row_media_type:
+        return True
+    if not media_type:
+        # 任务未知媒体类型时：不拦截（保守放行，避免误跳过）
+        return True
+    return media_type == row_media_type
 
 
 def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
@@ -664,6 +823,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         min_seconds = max(1, _to_int(cfg.get("min_seed_hours"), 72)) * 3600.0
         dry_run = bool(cfg.get("dry_run", True))
         processed = _load_processed(context)
+        host_media_types = _host_task_media_types()
 
         records: List[Dict[str, Any]] = []
         moved = 0
@@ -684,8 +844,34 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 scanned += 1
                 save_path = _norm_path(task.get("save_path") or "")
-                pair_src, pair_dst = _pair_for_save_path(save_path, cfg)
-                if not save_path or not pair_src:
+                pair_meta = _pair_meta_for_save_path(save_path, cfg)
+                if not save_path or not pair_meta:
+                    continue
+                pair_name, pair_media_type, pair_src, pair_dst = pair_meta
+                task_media_type = _task_media_type(task, host_media_types)
+                if not _media_type_allowed(task_media_type, pair_media_type):
+                    if not _is_completed(task) or not _tag_allowed(task, required_tags, excluded_tags):
+                        continue
+                    skipped += 1
+                    context.logger.info(
+                        "任务媒体类型不匹配跳过：%s（%s，任务=%s，行=%s）",
+                        task.get("name"), pair_name or "未命名", task_media_type or "未知", pair_media_type,
+                    )
+                    key = _task_key(downloader["uid"], task_hash)
+                    state = dict(processed.get(key) or {})
+                    if state.get("stage") != STAGE_MOVED:
+                        state.update({
+                            "downloader_id": downloader["uid"], "downloader_name": downloader["name"],
+                            "hash": task_hash, "name": str(task.get("name") or ""),
+                            "save_path": save_path, "stage": STAGE_SKIPPED,
+                            "pair_name": pair_name, "pair_media_type": pair_media_type,
+                            "media_type": task_media_type,
+                            "detail": f"媒体类型不匹配（任务 {task_media_type or '未知'} / 行 {pair_media_type}）",
+                            "updated_at": _now_text(),
+                        })
+                        _save_task_state(context, key, state)
+                        processed[key] = state
+                        records.append(self._record(downloader, state, state["detail"]))
                     continue
                 if not _is_completed(task):
                     continue
@@ -711,6 +897,9 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                         "content_path": content_path,
                         "first_seen": now,
                         "completed_on": completed_ts,
+                        "pair_name": pair_name,
+                        "pair_media_type": pair_media_type,
+                        "media_type": task_media_type,
                     }
                 if seed_seconds is None:
                     if completed_ts:
@@ -803,7 +992,10 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "moved": moved,
             "skipped": skipped,
             "failed": failed,
-            "dir_pairs": [{"seed_dir": a, "upload_dir": b} for a, b in _explicit_pairs(cfg)],
+            "dir_pairs": [
+                {"name": n, "media_type": m, "seed_dir": a, "upload_dir": b}
+                for n, m, a, b in _explicit_pair_metas(cfg)
+            ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "records": records[:50],
         }
@@ -830,6 +1022,9 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "save_path": state.get("save_path") or "",
             "seed_seconds": state.get("seed_seconds") or 0,
             "destination": state.get("destination") or "",
+            "pair_name": state.get("pair_name") or "",
+            "pair_media_type": state.get("pair_media_type") or "",
+            "media_type": state.get("media_type") or "",
             "detail": detail,
         }
 
@@ -885,7 +1080,10 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "dry_run": bool(cfg.get("dry_run", True)),
             "notification_enabled": bool(cfg.get("notification_enabled", False)),
             "downloaders": [d["name"] for d in downloaders],
-            "dir_pairs": [{"seed_dir": a, "upload_dir": b} for a, b in _explicit_pairs(cfg)],
+            "dir_pairs": [
+                {"name": n, "media_type": m, "seed_dir": a, "upload_dir": b}
+                for n, m, a, b in _explicit_pair_metas(cfg)
+            ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
             "counts": {

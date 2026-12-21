@@ -392,17 +392,51 @@ export function install(sdk) {
       }
       if (!sep) continue;
       const idx = line.indexOf(sep);
-      const left = line.slice(0, idx).trim().replace(/\\/g, "/");
+      const leftRaw = line.slice(0, idx).trim();
       const right = line.slice(idx + sep.length).trim().replace(/\\/g, "/");
-      if (left && right) result.push({ seed_dir: left, upload_dir: right });
+      if (!right) continue;
+      // 左边可能是 "名称 | 媒体类型 | /path" 或纯 "/path"
+      const segs = leftRaw.split("|").map((x) => x.trim()).filter(Boolean);
+      let name = "", mtype = "", left = "";
+      const textSegs = [];
+      for (const seg of segs) {
+        if (seg.startsWith("/") || seg.includes(":/")) {
+          left = seg.replace(/\\/g, "/");
+          break;
+        }
+        textSegs.push(seg);
+      }
+      if (textSegs.length) {
+        const first = textSegs[0];
+        if (/^(movie|film|tv|series|show)$/i.test(first)) {
+          mtype = /^(movie|film)$/i.test(first) ? "movie" : "tv";
+          name = "";
+        } else {
+          name = first;
+        }
+        for (const seg of textSegs.slice(1)) {
+          if (mtype) break;
+          if (/^(movie|film|电影)$/i.test(seg)) mtype = "movie";
+          else if (/^(tv|series|show|电视剧|动漫|番剧|anime)$/i.test(seg)) mtype = "tv";
+        }
+      }
+      if (!left) left = leftRaw.replace(/\\/g, "/");
+      if (left && right) result.push({ name: name, media_type: mtype, seed_dir: left, upload_dir: right });
     }
     return result;
   }
 
   function pairsToText(pairs) {
-    return (pairs || []).filter((p) => p && (p.seed_dir || p.upload_dir))
-      .map((p) => String(p.seed_dir || "").trim() + " => " + String(p.upload_dir || "").trim())
-      .join("\n");
+    return (pairs || []).filter((p) => p && (p.seed_dir || p.upload_dir)).map((p) => {
+      const src = String(p.seed_dir || "").trim();
+      const dst = String(p.upload_dir || "").trim();
+      const name = String(p.name || "").trim();
+      const mtype = String(p.media_type || "").trim();
+      const prefix = [];
+      if (name) prefix.push(name);
+      if (mtype) prefix.push(mtype);
+      return (prefix.length ? prefix.join(" | ") + " | " : "") + src + " => " + dst;
+    }).join("\n");
   }
 
 
@@ -616,8 +650,8 @@ export function install(sdk) {
       const pairs = ref(parsePairsText(props.modelValue && props.modelValue.dir_pairs));
       if (!pairs.value.length) {
         pairs.value = [
-          { seed_dir: "/media1/downloads/seed", upload_dir: "/media1/downloads/115" },
-          { seed_dir: "/media2/downloads/seed", upload_dir: "/media2/downloads/115" },
+          { name: "电视剧", media_type: "tv", seed_dir: "/media1/downloads/seed", upload_dir: "/media1/downloads/115" },
+          { name: "电影", media_type: "movie", seed_dir: "/media2/downloads/seed", upload_dir: "/media2/downloads/115" },
         ];
       }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
@@ -654,7 +688,7 @@ export function install(sdk) {
         emitPairs(next);
       }
       function addPair() {
-        emitPairs([...pairs.value, { seed_dir: "", upload_dir: "" }]);
+        emitPairs([...pairs.value, { name: "", media_type: "", seed_dir: "", upload_dir: "" }]);
       }
       function copyPair(index) {
         const next = pairs.value.slice();
@@ -755,17 +789,39 @@ export function install(sdk) {
           h("div", {
             style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" },
           }, [
-            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 } }, [
+            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0, flex: "1 1 auto", flexWrap: "wrap" } }, [
               h("span", {
                 style: {
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  width: "26px", height: "26px", borderRadius: "8px",
+                  width: "26px", height: "26px", borderRadius: "8px", flexShrink: 0,
                   background: tokens.mutedSurface, color: tokens.mutedText, fontSize: "12px", fontWeight: 600,
                 },
               }, String(index + 1)),
-              h("div", {
-                style: { fontSize: "13px", fontWeight: 600, color: tokens.text },
-              }, "保种目录 → 115 上传目录"),
+              h(ui.TextField, {
+                modelValue: item.name || "",
+                placeholder: "名称（如 电视剧 / 电影）",
+                "onUpdate:modelValue": (v) => updatePair(index, "name", String(v || "")),
+                disabled: props.disabled,
+                variant: "plain",
+                density: "compact",
+                hideDetails: true,
+                style: { width: "170px", minWidth: "120px", flex: "0 1 170px" },
+              }),
+              h(ui.Select, {
+                modelValue: item.media_type || "",
+                items: [
+                  { title: "全部类型", value: "" },
+                  { title: "电影", value: "movie" },
+                  { title: "电视剧", value: "tv" },
+                ],
+                label: "媒体类型过滤",
+                "onUpdate:modelValue": (v) => updatePair(index, "media_type", String(v || "")),
+                disabled: props.disabled,
+                variant: "outlined",
+                density: "compact",
+                hideDetails: true,
+                style: { width: "150px", minWidth: "120px", flex: "0 1 150px" },
+              }),
             ]),
             h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 } }, [
               iconBtn("mdi-content-copy", () => copyPair(index), "复制此行"),
