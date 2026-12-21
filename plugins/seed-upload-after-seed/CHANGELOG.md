@@ -3,6 +3,19 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.6.3] - 2026-12-21
+
+全面审查代码逻辑与规范性，修复以下问题：
+
+- **误删风险修复**：联动删除匹配时把 save_path 末级目录名当作任务关键字，而末级目录通常是分类目录（如「国漫」「电影」「综艺」），会导致同分类下所有本地硬链接记录被匹配；现在只把「像具体任务/作品目录」的目录名加入关键字，通用分类名（内置列表：电影/电视剧/国漫/欧美剧/日韩剧/日番/综艺/纪录片/儿童/动画电影/外语电影/华语电影 等）不会作为匹配关键字（任务名/种子名仍是主关键字）。
+- **force 分支副作用修复**：`cleanup=force` 的 moved 任务之前会重新走移动流程（源文件已移走 → 被记成「本地源文件不存在」并丢失 moved 状态）；现在只清空 cleanup 标记以重试联动删除，不再重复走移动流程。
+- **历史分页读取修复**：`/organizer/history` 用的是 `page` + `page_size` 参数（不是 `limit`），改为正确分页读取（每页 500 条，最多 10 页），避免整理记录超过 500 条时漏读数。
+- **配置回写修复**：回写 CC 安装记录配置时不再回写一次性开关 `run_once`（固定写 false），避免恢复配置后误触发一次立即扫描。
+- **未启用插件也能恢复配置**：`page` 快照的 `config_backup` 现在带 `config`（完整备份配置）；配置页恢复按钮优先用快照里的备份配置（`GET page` 在未启用插件时也可用），不再依赖未启用时会被拒绝的 `POST restore_config`。
+- **超时配置补齐**：`api_action_timeouts` 增加 `cleanup_history`（120s）、`restore_config`（15s）。
+- **名称分隔符防护**：配置页保存目录名称时把名称里的 `|` 与 `=>`/`->`/`=` 替换掉，避免破坏 `名称 | 类型 | 源 => 目标` 的解析格式。
+- **规范清理**：移除未使用的 `threading` 导入与 `_pending_move_tasks`/`_save_move_queue`/`_find_pending_by_state`/`_dedupe_destination`/`_under_any`/`_upload_roots`/`_resolve_upload_root`/`_find_seed_root_for_path`/`_pair_for_save_path` 等孤立函数；生命周期事件集合去掉 CC 不支持的 `reload`；前端移除未使用的 `_truthy`。
+
 ## [1.6.2] - 2026-12-21
 
 - 更新「关于」说明（README）：补充目录配置折叠、联动删除整理记录（仅删本地硬链接 `kind=local` 记录、开关默认关闭、四种删除范围、默认删除历史记录和媒体库文件、调用 CC `POST /organizer/history/batch-delete`、预演不删）、配置备份与重装后自动恢复、以及从插件库重装会重置信任/权限的提示。

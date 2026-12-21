@@ -33,7 +33,6 @@ import os
 import shutil
 import re
 import sqlite3
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -48,7 +47,7 @@ from .manifest import manifest
 
 NAMESPACE = "seed-upload-after-seed"
 PLUGIN_ID = NAMESPACE
-PLUGIN_VERSION = "1.6.2"
+PLUGIN_VERSION = "1.6.3"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -142,14 +141,6 @@ def _norm_path(value: Any) -> str:
         parts.append(piece)
     return "/" + "/".join(parts) if text.startswith("/") else "/".join(parts)
 
-
-def _under_any(path: str, roots: List[str]) -> bool:
-    if not roots:
-        return True
-    for root in roots:
-        if path == root or path.startswith(root.rstrip("/") + "/"):
-            return True
-    return False
 
 
 def _format_duration(seconds: float) -> str:
@@ -315,14 +306,28 @@ def _config_backup_summary(context: PluginContext) -> Dict[str, Any]:
     }
 
 
+def _config_backup_view(context: PluginContext) -> Dict[str, Any]:
+    """页面快照里的备份信息：含备份的配置内容，便于未启用时也能一键恢复（GET page 读取）。"""
+    summary = _config_backup_summary(context)
+    if not summary.get("available"):
+        return summary
+    backup = _load_config_backup(context)
+    saved = backup.get("config") if isinstance(backup, dict) else None
+    if isinstance(saved, dict) and saved:
+        summary = dict(summary)
+        summary["config"] = _normalize_config(saved)
+    return summary
+
+
 def _sync_config_to_host(restored: Dict[str, Any]) -> bool:
     """把恢复后的配置回写到 CC 安装记录（PATCH /plugins/<id>），让界面与后续读取都一致。"""
     try:
         cur = {k: v for k, v in (restored or {}).items() if k in {
             "enabled", "notification_enabled", "downloaders", "dir_pairs", "min_seed_hours",
             "check_interval_minutes", "required_tags", "exclude_tags", "cleanup_history_enabled",
-            "cleanup_delete_scope", "dry_run", "run_once",
+            "cleanup_delete_scope", "dry_run",
         }}
+        cur["run_once"] = False
         status, data = _host_request("PATCH", f"/plugins/{getattr(manifest, 'id', NAMESPACE)}", {"config": cur}, timeout=15.0)
         return status == 200
     except Exception:  # noqa: BLE001
@@ -419,28 +424,6 @@ def restored_from_saved(saved_cfg: Any, raw_cfg: Any) -> bool:
         return True
 
 
-def _pending_move_tasks(context: PluginContext) -> List[Dict[str, Any]]:
-    """待移动队列：已确认保种到期、但还没成功移到 115 上传目录的任务。
-
-    CC 重装插件会清空安装记录上的配置（下载器选择等），但不会清 plugin_states；
-    队列独立保存在 plugin_states，配置恢复后下次轮询可继续处理，不依赖配置里的下载器。
-    """
-    try:
-        value = _state(context).get(MOVE_QUEUE_KEY) or []
-        if isinstance(value, list):
-            return [item for item in value if isinstance(item, dict)]
-    except Exception:  # noqa: BLE001
-        pass
-    return []
-
-
-def _save_move_queue(context: PluginContext, items: List[Dict[str, Any]]) -> None:
-    try:
-        _state(context).set(MOVE_QUEUE_KEY, items[-200:])
-    except Exception:  # noqa: BLE001
-        pass
-
-
 def _handled_history_ids(context: PluginContext) -> set:
     """已联动删除过的 CC 整理记录 id 集合（持久化在插件 state 的 cleanup_handled_v1 中）。"""
     result: set = set()
@@ -468,10 +451,6 @@ def _remember_handled_history_ids(context: PluginContext, ids: List[int]) -> Non
         _state(context).set(CLEANUP_HANDLED_KEY, ordered[-1000:])
     except Exception:  # noqa: BLE001
         pass
-
-
-def _find_pending_by_state(processed: Dict[str, Any]) -> List[Dict[str, Any]]:
-    return _pending_move_states(processed)
 
 
 def _delete_history_records(context: PluginContext, cfg: Dict[str, Any], states: List[Dict[str, Any]], *, dry_run: bool) -> Dict[str, Any]:
@@ -577,16 +556,24 @@ def _strict_prefix_match(candidate: str, key: str) -> bool:
 
 
 # ---- 联动删除整理记录 ----
-def _host_history_items(kind: str = "") -> List[Dict[str, Any]]:
-    """读取 CC 整理历史列表（/organizer/history）。kind 可指定 local / upload / cloud。"""
-    query = "?limit=500"
-    if kind:
-        query += "&kind=" + kind
-    status, data = _host_request("GET", "/organizer/history" + query)
-    if status != 200 or not isinstance(data, dict):
-        return []
-    items = data.get("items")
-    return [item for item in (items or []) if isinstance(item, dict)]
+def _host_history_items(kind: str = "", *, page_size: int = 500, max_pages: int = 10) -> List[Dict[str, Any]]:
+    """读取 CC 整理历史列表（/organizer/history，分页参数 page / page_size）。kind 可指定 local / upload / cloud。"""
+    items: List[Dict[str, Any]] = []
+    page = 1
+    while page <= max_pages:
+        query = f"?page={page}&page_size={page_size}"
+        if kind:
+            query += "&kind=" + kind
+        status, data = _host_request("GET", "/organizer/history" + query)
+        if status != 200 or not isinstance(data, dict):
+            break
+        batch = [item for item in (data.get("items") or []) if isinstance(item, dict)]
+        items.extend(batch)
+        total = int(data.get("total") or 0)
+        if not batch or len(items) >= total:
+            break
+        page += 1
+    return items
 
 
 def _state_history_keys(state: Dict[str, Any]) -> List[str]:
@@ -601,10 +588,13 @@ def _state_history_keys(state: Dict[str, Any]) -> List[str]:
     save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
     base = os.path.basename(save_path) if save_path else ""
     raw: List[str] = []
-    for k in (name, base):
-        k = str(k or "").strip()
-        if k and k not in raw:
-            raw.append(k)
+    if name:
+        raw.append(name)
+    # save_path 的末级目录通常是分类目录（如「国漫」「电影」「国产剧」）或任务包目录：
+    # - 分类目录名太短、是公共前缀，作为 key 会误匹配同分类下其他任务（例如「国漫」匹配所有国漫）；
+    # - 只有明显像具体任务/作品名的目录名（长度足够、不是两三个字的通用分类）才加入 key。
+    if base and base not in raw and _looks_like_task_dir(base):
+        raw.append(base)
     keys: List[str] = list(raw)
     for k in raw:
         low = k.lower()
@@ -618,9 +608,27 @@ def _state_history_keys(state: Dict[str, Any]) -> List[str]:
             prefix = m.group(1) + "." + m.group(2)
             if prefix not in keys:
                 keys.append(prefix)
-            if m.group(1) not in keys and len(m.group(1)) >= 2:
-                keys.append(m.group(1))
     return keys
+
+
+GENERIC_DIR_NAMES = {
+    "电影", "电视剧", "国漫", "国剧", "国产剧", "欧美剧", "日韩剧", "日番", "番剧", "动漫",
+    "综艺", "纪录片", "儿童", "动画电影", "外语电影", "华语电影", "剧集", "动画", "短剧",
+    "电影下载", "电视剧下载", "movie", "tv", "movies", "tv shows", "anime", "seed", "115",
+}
+
+
+def _looks_like_task_dir(name: str) -> bool:
+    """判断 save_path 末级目录名是否像具体任务/作品目录（而不是通用分类目录）。"""
+    text = str(name or "").strip()
+    if not text:
+        return False
+    if text.casefold() in GENERIC_DIR_NAMES:
+        return False
+    # 太短（<=3 个字符，如「国漫」「电影」）且不是带年份/分辨率等特征的目录名：视为分类目录
+    if len(text) <= 3:
+        return False
+    return True
 
 
 def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots: List[str], *, kind: str = "") -> bool:
@@ -927,14 +935,6 @@ def _seed_roots(config: Dict[str, Any]) -> List[str]:
     return roots
 
 
-def _upload_roots(config: Dict[str, Any]) -> List[str]:
-    """所有 115 上传目录（「目录对应」每行右侧）。"""
-    roots: List[str] = []
-    for _src, dst in _explicit_pairs(config):
-        if dst not in roots:
-            roots.append(dst)
-    return roots
-
 
 def _pair_meta_for_save_path(save_path: str, config: Dict[str, Any]) -> Optional[Tuple[str, str, str, str]]:
     """找到 save_path 所属的（名称, 媒体类型, 保种目录, 115上传目录）；选最长前缀匹配。"""
@@ -951,13 +951,6 @@ def _pair_meta_for_save_path(save_path: str, config: Dict[str, Any]) -> Optional
     matched.sort(key=lambda item: len(item[2]), reverse=True)
     return matched[0]
 
-
-def _pair_for_save_path(save_path: str, config: Dict[str, Any]) -> Tuple[str, str]:
-    """找到 save_path 所属的（保种目录, 115上传目录）对应；选最长前缀匹配。"""
-    meta = _pair_meta_for_save_path(save_path, config)
-    if not meta:
-        return "", ""
-    return meta[2], meta[3]
 
 
 def _media_type_allowed(media_type: str, row_media_type: str) -> bool:
@@ -985,11 +978,6 @@ def _infer_media_type_from_save_path(save_path: str, config: Dict[str, Any]) -> 
         return next(iter(types))
     return ""
 
-
-def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
-    """根据任务的保存路径，返回该行对应的 115 上传目录；找不到返回空。"""
-    _src, dst = _pair_for_save_path(save_path, config)
-    return dst
 
 
 def _tag_sets(config: Dict[str, Any]) -> Tuple[set, set]:
@@ -1247,21 +1235,6 @@ def _relative_for_source(source: str, seed_root: str) -> str:
     return ""
 
 
-def _find_seed_root_for_path(save_path: str, config: Dict[str, Any]) -> str:
-    src, _dst = _pair_for_save_path(save_path, config)
-    return src
-
-
-def _dedupe_destination(dest: str, source: str) -> str:
-    """目标已存在且不是同一路径时，返回 "" 表示跳过。"""
-    if not dest:
-        return ""
-    if _norm_path(dest) == _norm_path(source):
-        return ""
-    if os.path.exists(dest):
-        return ""
-    return dest
-
 
 def _move_source(source: str, dest: str) -> Tuple[bool, str]:
     """移动文件/目录。同文件系统 rename，失败回退 shutil.move（复制后删除源）。
@@ -1315,7 +1288,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
 
     manifest = manifest
     disabled_read_actions = ("page", "local-folders", "local_folders")
-    api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15}
+    api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15, "cleanup_history": 120, "restore_config": 15}
 
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
         del previous_version
@@ -1323,7 +1296,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             errors = _enable_config_errors(context)
             if errors:
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
-        elif event in {"install", "upgrade", "reload"}:
+        elif event in {"install", "upgrade"}:
             # 升级/重装后若 config 被清空，尝试用插件状态备份恢复（不启用、不改开关）
             try:
                 _restore_config_if_empty(context, dict(context.config or {}))
@@ -1438,7 +1411,12 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 key = _task_key(downloader["uid"], task_hash)
                 state = dict(processed.get(key) or {})
-                if state.get("stage") == STAGE_MOVED and str(state.get("cleanup") or "") != "force":
+                if state.get("stage") == STAGE_MOVED:
+                    if str(state.get("cleanup") or "") == "force":
+                        # 仅强制重试联动删除（清空 cleanup 标记，等扫描结束后由联动删除重新匹配），不重复走移动流程
+                        state = dict(state, cleanup="")
+                        _save_task_state(context, key, state)
+                        processed[key] = state
                     continue
 
                 seed_seconds = _seeding_seconds(task)
@@ -1690,7 +1668,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
             "cleanup_history_enabled": bool(cfg.get("cleanup_history_enabled", False)),
             "cleanup_delete_scope": str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE),
-            "config_backup": _config_backup_summary(context),
+            "config_backup": _config_backup_view(context),
             "counts": {
                 "waiting": len(waiting),
                 "moved": len(moved),

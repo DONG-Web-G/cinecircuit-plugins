@@ -454,7 +454,8 @@ export function install(sdk) {
     return (pairs || []).filter((p) => p && (p.seed_dir || p.upload_dir)).map((p) => {
       const src = String(p.seed_dir || "").trim();
       const dst = String(p.upload_dir || "").trim();
-      const name = String(p.name || "").trim();
+      // 名称里不能出现解析分隔符（| 和 =>/->/=），避免破坏「名称 | 类型 | 源 => 目标」格式
+      const name = String(p.name || "").replace(/\|/g, "/").replace(/=>|->|=/, "-").trim();
       const mtype = String(p.media_type || "").trim();
       const prefix = [];
       if (name) prefix.push(name);
@@ -705,28 +706,42 @@ export function install(sdk) {
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
       // 重装/升级后配置可能被 CC 清空：若插件状态里有备份则可一键恢复
       const backupInfo = ref(null);
+      const backupConfig = ref(null);
       const restoring = ref(false);
       const loadBackupInfo = async () => {
         try {
           const res = await api("page", { method: "GET" });
           const snap = (res && res.data) || {};
-          if (snap.config_backup && snap.config_backup.available) backupInfo.value = snap.config_backup;
-          else backupInfo.value = null;
+          const info = snap.config_backup || null;
+          if (info && info.available) {
+            backupInfo.value = info;
+            backupConfig.value = info.config || null;
+          } else {
+            backupInfo.value = null;
+            backupConfig.value = null;
+          }
         } catch (err) {
           backupInfo.value = null;
+          backupConfig.value = null;
         }
       };
       const doRestoreConfig = async () => {
         if (restoring.value) return;
         restoring.value = true;
         try {
-          const res = await api("restore_config", { method: "POST" });
-          const data = (res && res.data) || {};
-          if (data.restored && data.config) {
-            emit("update:modelValue", { ...props.modelValue, ...data.config });
-            notify("配置已恢复", "已从插件状态备份恢复之前的配置，请点击保存。", "success");
+          // 优先用 page 快照里的备份配置（GET page 在未启用插件时也可读，避免 POST 被“插件尚未启用”拦截）
+          let restoredCfg = backupConfig.value;
+          if (!restoredCfg) {
+            // 兜底：插件已启用时调用恢复接口；未启用则提示刷新/启用
+            const res = await api("restore_config", { method: "POST" });
+            const data = (res && res.data) || {};
+            if (data.restored && data.config) restoredCfg = data.config;
+          }
+          if (restoredCfg) {
+            emit("update:modelValue", { ...props.modelValue, ...restoredCfg });
+            notify("已填入备份配置", "已从插件状态备份恢复之前的配置，请点击「保存」生效。", "success");
           } else {
-            notify("没有可恢复的配置", "插件状态里没有找到配置备份。", "warning");
+            notify("没有可恢复的配置", "插件状态里没有找到配置备份（或需要先启用插件）。", "warning");
           }
         } catch (err) {
           notify("恢复失败", (err && err.message) || String(err), "error");
@@ -791,16 +806,6 @@ export function install(sdk) {
 
       function fieldByKey(key) {
         return (props.fields || []).filter((f) => f && f.key === key);
-      }
-      function _truthy(v) {
-        if (typeof v === "boolean") return v;
-        if (v === 1 || v === "true" || v === "1" || v === "on") return true;
-        if (v === 0 || v === "false" || v === "0" || v === "off" || v === null || v === undefined) return false;
-        if (v && typeof v === "object") {
-          if ("target" in v && "checked" in v.target) return !!v.target.checked;
-          if ("value" in v && Object.keys(v).length <= 2) return !!v.value;
-        }
-        return !!v;
       }
       function updateField(next) {
         emit("update:modelValue", { ...props.modelValue, ...next });
