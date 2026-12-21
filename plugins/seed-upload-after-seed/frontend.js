@@ -711,6 +711,7 @@ export function install(sdk) {
     setup(props, { emit, attrs }) {
       const tokens = sdk.ui.tokens;
       const SchemaFields = ui.SchemaFields;
+      const mobile = useMobile(760);
 
       // 目录对编辑状态：一开始就用 modelValue.dir_pairs 解析成行
       const pairs = ref(parsePairsText(props.modelValue && props.modelValue.dir_pairs));
@@ -874,7 +875,7 @@ export function install(sdk) {
         }, [
           sectionTitle("联动删除整理记录", "文件从本地保种目录移动到 115 上传目录完成后，自动删除该任务对应的本地硬链接整理记录（kind=local）。"),
           h("div", {
-            style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
+            style: { display: "flex", alignItems: "flex-end", gap: mobile.value ? "10px" : "12px", flexWrap: "wrap" },
           }, [
             h("div", { class: "seed-cleanup-switch", style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto" } }, [
               h("label", {
@@ -910,7 +911,7 @@ export function install(sdk) {
                 h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
               ]),
             ]),
-            h("div", { style: { minWidth: "240px", flex: "1 1 260px" } }, [
+            h("div", { style: mobile.value ? { minWidth: "0", flex: "1 1 100%" } : { minWidth: "240px", flex: "1 1 260px" } }, [
               fieldLabel("删除范围（默认：删除历史记录和媒体库文件）"),
               boxed(h(ui.Select, {
                 modelValue: (props.modelValue && props.modelValue.cleanup_delete_scope) || "history_media",
@@ -1011,15 +1012,15 @@ export function install(sdk) {
             border: "1px solid " + tokens.border,
             borderRadius: "12px",
             background: tokens.surface,
-            padding: "12px 14px",
+            padding: mobile.value ? "10px" : "12px 14px",
             display: "grid",
-            gap: "12px",
+            gap: mobile.value ? "10px" : "12px",
           },
         }, [
           // 第一行：序号 + 名称 + 媒体类型过滤 + 行操作按钮；用 flex 基线对齐，名称与下拉各占独立列
           h("div", {
             class: "seed-pair-head",
-            style: { display: "flex", alignItems: "flex-end", gap: "10px", minWidth: 0 },
+            style: { display: "flex", alignItems: "flex-end", gap: mobile.value ? "8px" : "10px", minWidth: 0, flexWrap: mobile.value ? "wrap" : "nowrap" },
           }, [
             h("span", {
               style: {
@@ -1029,7 +1030,7 @@ export function install(sdk) {
                 boxSizing: "border-box",
               },
             }, String(index + 1)),
-            h("div", { class: "seed-meta-name", style: { minWidth: "140px", flex: "1 1 0" } }, [
+            h("div", { class: "seed-meta-name", style: { minWidth: mobile.value ? "0" : "140px", flex: "1 1 0" } }, [
               fieldLabel("名称"),
               boxed(h(ui.TextField, {
                 modelValue: item.name || "",
@@ -1042,7 +1043,7 @@ export function install(sdk) {
                 style: { flex: "1 1 auto", minWidth: 0, fontSize: "13px" },
               })),
             ]),
-            h("div", { class: "seed-meta-type", style: { minWidth: "140px", flex: "0 1 160px" } }, [
+            h("div", { class: "seed-meta-type", style: mobile.value ? { minWidth: "0", flex: "0 0 100%" } : { minWidth: "140px", flex: "0 1 160px" } }, [
               fieldLabel("媒体类型过滤"),
               boxed(h(ui.Select, {
                 modelValue: item.media_type || "",
@@ -1061,7 +1062,7 @@ export function install(sdk) {
             ]),
             h("div", {
               class: "seed-pair-actions",
-              style: { display: "flex", alignItems: "center", gap: "0px", flexShrink: 0, height: "42px" },
+              style: { display: "flex", alignItems: "center", gap: "0px", flexShrink: 0, height: "42px", marginLeft: mobile.value ? "auto" : undefined },
             }, [
               iconBtn("mdi-content-copy", () => copyPair(index), "复制此行"),
               iconBtn("mdi-arrow-up", () => movePair(index, -1), "上移", { disabled: props.disabled || index === 0 }),
@@ -1074,8 +1075,8 @@ export function install(sdk) {
             class: "seed-pair-dirs",
             style: {
               display: "grid",
-              gap: "10px",
-              gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+              gap: mobile.value ? "6px" : "10px",
+              gridTemplateColumns: mobile.value ? "minmax(0, 1fr)" : "minmax(0, 1fr) auto minmax(0, 1fr)",
               alignItems: "center",
             },
           }, [
@@ -1087,7 +1088,14 @@ export function install(sdk) {
               onInput: (v) => updatePair(index, "seed_dir", String(v || "")),
               onPick: () => openPicker(index, "seed_dir", "本地保种目录"),
             }),
-            h("span", {
+            mobile.value ? h("span", {
+              class: "seed-arrow-mobile",
+              style: {
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                color: tokens.mutedText, height: "18px", margin: "-2px 0",
+              },
+            }, vIcon("mdi-arrow-down", 18)) : null,
+            mobile.value ? null : h("span", {
               class: "seed-arrow-col",
               style: {
                 color: tokens.mutedText, lineHeight: "16px",
