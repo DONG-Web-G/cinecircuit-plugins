@@ -40,7 +40,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.2.2"
+PLUGIN_VERSION = "1.2.3"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200

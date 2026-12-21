@@ -405,6 +405,200 @@ export function install(sdk) {
       .join("\n");
   }
 
+
+  // CC 风格本地目录选择器（复用 CC 的 /config/local-folders 接口）：
+  // 面包屑 + 文件夹列表 + 底部「选择当前目录」，与截图一致。
+  const LocalDirPicker = defineComponent({
+    name: "SeedLocalDirPicker",
+    props: {
+      modelValue: { type: Boolean, default: false },
+      title: { type: String, default: "选择本地目录" },
+      initialPath: { type: String, default: "/" },
+    },
+    emits: ["update:modelValue", "select"],
+    setup(props, { emit }) {
+      const tokens = sdk.ui.tokens;
+      const current = ref("");
+      const parent = ref("");
+      const folders = ref([]);
+      const loading = ref(false);
+      const error = ref("");
+      let seq = 0;
+      let lastSig = "";
+
+      const normPath = (v) => {
+        let text = String(v || "").trim().replace(/\\/g, "/");
+        if (!text) return "/";
+        if (!text.startsWith("/")) text = "/" + text;
+        return text.replace(/\/+$/, "") || "/";
+      };
+
+      async function load(path) {
+        const target = path || "/";
+        const my = ++seq;
+        loading.value = true;
+        error.value = "";
+        try {
+          const res = await sdk.request("/config/local-folders?path=" + encodeURIComponent(target), { method: "GET" });
+          if (my !== seq) return;
+          const data = (res && res.data) || res || {};
+          current.value = normPath(data.current || target);
+          parent.value = String(data.parent || "");
+          const items = Array.isArray(data.folders) ? data.folders : [];
+          folders.value = items.map((f) => ({
+            name: String((f && (f.name || f.path)) || ""),
+            path: normPath((f && f.path) || ""),
+          })).filter((f) => f.path);
+        } catch (err) {
+          if (my !== seq) return;
+          error.value = (err && err.message) || String(err || "目录读取失败");
+          folders.value = [];
+          current.value = normPath(target);
+        } finally {
+          if (my === seq) loading.value = false;
+        }
+      }
+
+      // open state watcher via watch option below
+      if (watch) {
+        watch(() => props.modelValue, (open) => {
+          if (open) load(props.initialPath || "/");
+        }, { immediate: true });
+      }
+
+      const crumbs = () => {
+        const parts = normPath(current.value || "/").split("/").filter(Boolean);
+        const items = [{ name: "本地目录", path: "/" }];
+        let acc = "";
+        for (const name of parts) {
+          acc += "/" + name;
+          items.push({ name, path: acc || "/" });
+        }
+        return items;
+      };
+
+      const choose = (path) => {
+        const picked = normPath(path || current.value || "/");
+        emit("select", picked);
+        emit("update:modelValue", false);
+      };
+
+      return () => {
+        const close = () => emit("update:modelValue", false);
+        const bc = crumbs();
+        const list = [];
+        if (loading.value) {
+          list.push(h("div", { style: { padding: "28px 0", textAlign: "center", fontSize: "12.5px", color: tokens.mutedText } }, "正在加载本地目录…"));
+        } else if (error.value) {
+          list.push(h("div", { style: { padding: "20px 0", textAlign: "center", fontSize: "12.5px", color: "rgb(var(--v-theme-error))" } }, error.value));
+        } else if (folders.value.length) {
+          for (const f of folders.value) {
+            list.push(h("div", {
+              key: f.path,
+              style: {
+                display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px",
+                padding: "8px 10px", borderRadius: "8px", border: "1px solid " + tokens.border,
+                background: tokens.surface, marginBottom: "6px",
+              },
+            }, [
+              h("button", {
+                type: "button",
+                style: {
+                  flex: "1 1 auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap: "8px",
+                  background: "transparent", border: "none", color: tokens.text, cursor: "pointer",
+                  fontSize: "13px", textAlign: "left", padding: "2px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                },
+                title: f.name,
+                onClick: () => load(f.path),
+              }, [
+                h("span", { style: { color: tokens.mutedText } }, "📁"),
+                h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, f.name),
+              ]),
+              h(ui.Button, {
+                size: "small", variant: "tonal", color: "primary",
+                onClick: () => choose(f.path),
+              }, { default: () => "选择" }),
+            ]));
+          }
+        } else {
+          list.push(h("div", { style: { padding: "20px 0", textAlign: "center", fontSize: "12.5px", color: tokens.mutedText } }, "该目录下没有子目录"));
+        }
+
+        return h(ui.Dialog, {
+          "model-value": !!props.modelValue,
+          "max-width": "720px",
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => [h(ui.Card, {
+            style: {
+              display: "flex", flexDirection: "column", maxHeight: "78vh", overflow: "hidden",
+              border: "1px solid " + tokens.border, borderRadius: "16px",
+              background: tokens.surface, color: tokens.text, padding: 0,
+            },
+          }, {
+            default: () => [
+              h("header", {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px",
+                  padding: "14px 16px", borderBottom: "1px solid " + tokens.border,
+                },
+              }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("div", { style: { fontSize: "11.5px", color: "rgb(var(--v-theme-primary))", fontWeight: 600 } }, props.title || "选择本地目录"),
+                  h("div", { style: { marginTop: "2px", fontSize: "14px", fontWeight: 600, color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                    (crumbs().slice(-1)[0] || {}).name || "本地目录"),
+                ]),
+                h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
+              ]),
+              h("div", {
+                style: { display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap", padding: "10px 16px", borderBottom: "1px solid " + tokens.border },
+              }, [
+                h(ui.Button, {
+                  icon: "mdi-arrow-left", variant: "text", size: "small",
+                  disabled: !parent.value || loading.value,
+                  "aria-label": "返回上级目录",
+                  onClick: () => { if (parent.value) load(parent.value); },
+                }),
+                ...bc.map((c, i) => {
+                  const last = i === bc.length - 1;
+                  return h("button", {
+                    key: c.path,
+                    type: "button",
+                    style: {
+                      border: "none", background: last ? "rgba(var(--v-theme-primary), 0.14)" : "transparent",
+                      color: last ? "rgb(var(--v-theme-primary))" : tokens.mutedText,
+                      borderRadius: "8px", padding: "4px 8px", fontSize: "12.5px", cursor: "pointer",
+                      maxWidth: "180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    },
+                    title: c.path,
+                    onClick: () => load(c.path),
+                  }, c.name);
+                }),
+              ]),
+              h("main", {
+                style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "12px 16px" },
+              }, list),
+              h("footer", {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px",
+                  padding: "12px 16px", borderTop: "1px solid " + tokens.border,
+                },
+              }, [
+                h("span", { style: { fontSize: "12.5px", color: tokens.mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                  current.value || "/"),
+                h(ui.Button, {
+                  color: "primary", variant: "flat", prependIcon: "mdi-check",
+                  disabled: loading.value || !!error.value,
+                  onClick: () => choose(current.value || "/"),
+                }, { default: () => "选择当前目录" }),
+              ]),
+            ],
+          })],
+        });
+      };
+    },
+  });
+
   const PairsConfigEditor = defineComponent({
     name: "SeedUploadConfigEditor",
     inheritAttrs: false,
@@ -427,6 +621,20 @@ export function install(sdk) {
         ];
       }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
+      const picker = ref({ open: false, row: -1, key: "", title: "" });
+      function openPicker(index, key, title) {
+        const item = pairs.value[index] || {};
+        picker.value = { open: true, row: index, key: key, title: title, initial: String(item[key] || "") };
+      }
+      function closePicker() {
+        picker.value = { ...picker.value, open: false };
+      }
+      function onPickerSelect(path) {
+        const row = picker.value.row;
+        const key = picker.value.key;
+        if (row >= 0 && key) updatePair(row, key, path);
+        closePicker();
+      }
       const syncFromModel = () => {
         const incoming = String((props.modelValue && props.modelValue.dir_pairs) || "");
         if (incoming !== lastEmitted.value) {
@@ -501,6 +709,38 @@ export function install(sdk) {
           });
         };
 
+        // 目录输入：既可手写路径，也可点击右侧按钮从 CC 目录选择器选择（兼容手写）
+        const dirField = (opts) => h("div", {
+          style: {
+            display: "flex", alignItems: "center", gap: "6px",
+            border: "1px solid " + tokens.border, borderRadius: "10px",
+            background: tokens.surface, padding: "2px 4px 2px 0",
+          },
+        }, [
+          h(ui.TextField, {
+            label: opts.label,
+            placeholder: opts.placeholder,
+            modelValue: opts.value || "",
+            "onUpdate:modelValue": (v) => opts.onInput(String(v || "")),
+            disabled: props.disabled,
+            variant: "plain",
+            density: "comfortable",
+            hideDetails: true,
+            style: { flex: "1 1 auto", minWidth: 0 },
+            "prepend-inner-icon": opts.icon,
+          }),
+          h(ui.Button, {
+            icon: "mdi-folder-search-outline",
+            size: "small",
+            variant: "tonal",
+            color: "primary",
+            title: "从目录选择器选择",
+            "aria-label": "从目录选择器选择",
+            disabled: props.disabled,
+            onClick: opts.onPick,
+          }),
+        ]);
+
         const rowCard = (item, index) => h("div", {
           key: index,
           style: {
@@ -542,28 +782,22 @@ export function install(sdk) {
               alignItems: "center",
             },
           }, [
-            h(ui.TextField, {
+            dirField({
               label: "本地保种目录",
               placeholder: "/media1/downloads/seed",
-              modelValue: item.seed_dir || "",
-              "onUpdate:modelValue": (v) => updatePair(index, "seed_dir", String(v || "")),
-              disabled: props.disabled,
-              variant: "outlined",
-              density: "comfortable",
-              hideDetails: true,
-              "prepend-inner-icon": "mdi-folder-outline",
+              value: item.seed_dir || "",
+              icon: "mdi-folder-outline",
+              onInput: (v) => updatePair(index, "seed_dir", String(v || "")),
+              onPick: () => openPicker(index, "seed_dir", "本地保种目录"),
             }),
             h("span", { style: { color: tokens.mutedText, fontSize: "18px" } }, "→"),
-            h(ui.TextField, {
+            dirField({
               label: "115 上传目录",
               placeholder: "/media1/downloads/115",
-              modelValue: item.upload_dir || "",
-              "onUpdate:modelValue": (v) => updatePair(index, "upload_dir", String(v || "")),
-              disabled: props.disabled,
-              variant: "outlined",
-              density: "comfortable",
-              hideDetails: true,
-              "prepend-inner-icon": "mdi-cloud-upload-outline",
+              value: item.upload_dir || "",
+              icon: "mdi-cloud-upload-outline",
+              onInput: (v) => updatePair(index, "upload_dir", String(v || "")),
+              onPick: () => openPicker(index, "upload_dir", "115 上传目录"),
             }),
           ]),
         ]);
@@ -636,6 +870,13 @@ export function install(sdk) {
             })];
           })(),
 
+          h(LocalDirPicker, {
+            modelValue: !!picker.value.open,
+            title: picker.value.title || "选择本地目录",
+            initialPath: picker.value.initial || "/",
+            "onUpdate:modelValue": (v) => { if (!v) closePicker(); },
+            onSelect: onPickerSelect,
+          }),
         ]);
       };
     },
