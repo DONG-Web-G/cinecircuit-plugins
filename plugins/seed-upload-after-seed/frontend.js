@@ -380,6 +380,14 @@ export function install(sdk) {
   // 与 CineCircuit 网盘「整理 → 目录配置」一致：每行左保种目录、右上传目录，
   // 可添加 / 复制 / 上移 / 下移 / 删除；其余配置项仍用宿主 SchemaFields 渲染。
   // ------------------------------------------------------------------
+  // 响应式样式：窄屏时名称/类型列可换行（仅影响宽度 < 620 的容器；这里用媒体查询兜底更宽的弹窗）
+  if (typeof document !== "undefined" && !document.getElementById("seed-upload-after-seed-style")) {
+    const st = document.createElement("style");
+    st.id = "seed-upload-after-seed-style";
+    st.textContent = "@media (max-width: 760px){.seed-pair-head{flex-wrap:wrap}.seed-pair-head .seed-meta-type{flex:0 0 100% !important;min-width:0 !important}.seed-pair-head .seed-pair-actions{width:100%;justify-content:flex-end}}";
+    document.head.appendChild(st);
+  }
+
   function parsePairsText(text) {
     const result = [];
     const lines = String(text || "").replace(/，/g, ",").replace(/\r/g, "\n").split("\n");
@@ -769,9 +777,10 @@ export function install(sdk) {
 
         // 统一字段标签样式：使用显式小标签 + 无浮动 label，避免不同控件高度/内边距不一致
         const fieldLabel = (text) => h("div", {
+          class: "seed-field-label",
           style: {
             fontSize: "11px", fontWeight: 500, lineHeight: "16px",
-            color: tokens.mutedText, marginBottom: "4px",
+            color: tokens.mutedText, marginBottom: "5px",
             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
           },
         }, text);
@@ -780,6 +789,7 @@ export function install(sdk) {
         const dirField = (opts) => h("div", { style: { minWidth: 0, flex: "1 1 0" } }, [
           fieldLabel(opts.label),
           h("div", {
+            class: "seed-field-box",
             style: {
               display: "flex", alignItems: "center", gap: "4px",
               height: "42px", boxSizing: "border-box",
@@ -812,7 +822,18 @@ export function install(sdk) {
           ]),
         ]);
 
-        const metaField = (label, child) => h("div", { style: { minWidth: 0 } }, [fieldLabel(label), child]);
+        // 紧凑盒式输入：名称 / 媒体类型 共用同一外框语言（高度 42、圆角 10、边框、内边距一致）
+        const boxed = (child, opts) => h("div", {
+          class: "seed-field-box",
+          style: {
+            display: "flex", alignItems: "center",
+            height: "42px", boxSizing: "border-box",
+            border: "1px solid " + tokens.border, borderRadius: "10px",
+            background: tokens.mutedSurface, padding: "0 6px",
+            minWidth: 0,
+            ...((opts && opts.style) || {}),
+          },
+        }, child);
 
         const rowCard = (item, index) => h("div", {
           key: index,
@@ -825,9 +846,10 @@ export function install(sdk) {
             gap: "12px",
           },
         }, [
-          // 第一行：序号 + 名称 + 媒体类型过滤 + 行操作按钮，同一基线对齐
+          // 第一行：序号 + 名称 + 媒体类型过滤 + 行操作按钮；用 flex 基线对齐，名称与下拉各占独立列
           h("div", {
-            style: { display: "flex", alignItems: "flex-end", gap: "8px", minWidth: 0 },
+            class: "seed-pair-head",
+            style: { display: "flex", alignItems: "flex-end", gap: "10px", minWidth: 0 },
           }, [
             h("span", {
               style: {
@@ -837,16 +859,9 @@ export function install(sdk) {
                 boxSizing: "border-box",
               },
             }, String(index + 1)),
-            metaField("名称", h("div", {
-              style: {
-                display: "flex", alignItems: "center",
-                height: "42px", boxSizing: "border-box",
-                border: "1px solid " + tokens.border, borderRadius: "10px",
-                background: tokens.mutedSurface, padding: "0 4px 0 4px",
-                minWidth: "0", flex: "1 1 0",
-              },
-            }, [
-              h(ui.TextField, {
+            h("div", { class: "seed-meta-name", style: { minWidth: "140px", flex: "1 1 0" } }, [
+              fieldLabel("名称"),
+              boxed(h(ui.TextField, {
                 modelValue: item.name || "",
                 placeholder: "名称（如 电视剧 / 电影）",
                 "onUpdate:modelValue": (v) => updatePair(index, "name", String(v || "")),
@@ -854,19 +869,12 @@ export function install(sdk) {
                 variant: "plain",
                 density: "compact",
                 hideDetails: true,
-                style: { flex: "1 1 auto", minWidth: 0 },
-              }),
-            ])),
-            metaField("媒体类型过滤", h("div", {
-              style: {
-                display: "flex", alignItems: "center",
-                height: "42px", boxSizing: "border-box",
-                border: "1px solid " + tokens.border, borderRadius: "10px",
-                background: tokens.mutedSurface, padding: "0 4px 0 4px",
-                width: "140px", flexShrink: 0,
-              },
-            }, [
-              h(ui.Select, {
+                style: { flex: "1 1 auto", minWidth: 0, fontSize: "13px" },
+              })),
+            ]),
+            h("div", { class: "seed-meta-type", style: { minWidth: "140px", flex: "0 1 160px" } }, [
+              fieldLabel("媒体类型过滤"),
+              boxed(h(ui.Select, {
                 modelValue: item.media_type || "",
                 items: [
                   { title: "全部类型", value: "" },
@@ -879,9 +887,12 @@ export function install(sdk) {
                 density: "compact",
                 hideDetails: true,
                 style: { flex: "1 1 auto", minWidth: 0 },
-              }),
-            ])),
-            h("div", { style: { display: "flex", alignItems: "center", gap: "0px", flexShrink: 0, height: "42px" } }, [
+              })),
+            ]),
+            h("div", {
+              class: "seed-pair-actions",
+              style: { display: "flex", alignItems: "center", gap: "0px", flexShrink: 0, height: "42px" },
+            }, [
               iconBtn("mdi-content-copy", () => copyPair(index), "复制此行"),
               iconBtn("mdi-arrow-up", () => movePair(index, -1), "上移", { disabled: props.disabled || index === 0 }),
               iconBtn("mdi-arrow-down", () => movePair(index, 1), "下移", { disabled: props.disabled || index === pairs.value.length - 1 }),
@@ -907,9 +918,9 @@ export function install(sdk) {
             }),
             h("span", {
               style: {
-                color: tokens.mutedText, fontSize: "16px", lineHeight: "16px",
+                color: tokens.mutedText, lineHeight: "16px",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                paddingTop: "20px", flexShrink: 0,
+                width: "22px", height: "42px", paddingTop: "21px", boxSizing: "content-box", flexShrink: 0,
               },
             }, vIcon("mdi-arrow-right", 18)),
             dirField({
