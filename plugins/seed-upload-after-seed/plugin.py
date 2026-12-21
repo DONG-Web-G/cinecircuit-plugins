@@ -27,11 +27,16 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import os
 import shutil
+import re
 import sqlite3
+import threading
 import time
+import urllib.error
+import urllib.request
 import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -42,7 +47,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.3.2"
+PLUGIN_VERSION = "1.4.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -55,6 +60,16 @@ STAGE_DONE = "done"
 STAGE_FAILED = "failed"
 STAGE_DRY = "dry_run"
 STAGE_SKIPPED = "skipped"
+
+# 联动删除整理记录的范围（与 CC 整理记录删除确认框一致）
+DELETE_SCOPE_CHOICES = ("history", "history_media", "history_source_media", "history_source_media_strm")
+DEFAULT_DELETE_SCOPE = "history_media"
+DELETE_SCOPE_LABELS = {
+    "history": "仅删除历史记录",
+    "history_media": "删除历史记录和媒体库文件",
+    "history_source_media": "删除历史记录、源文件和媒体库文件",
+    "history_source_media_strm": "删除历史记录、源文件、媒体库文件、STRM",
+}
 
 
 def _now_text() -> str:
@@ -246,6 +261,8 @@ def _default_config() -> Dict[str, Any]:
         "check_interval_minutes": 30,
         "required_tags": "",
         "exclude_tags": "",
+        "cleanup_history_enabled": False,
+        "cleanup_delete_scope": DEFAULT_DELETE_SCOPE,
         "run_once": False,
     }
 
@@ -271,7 +288,362 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
         cfg["min_seed_hours"] = max(1, _to_int(raw.get("min_seed_hours"), 72))
     if "check_interval_minutes" in raw:
         cfg["check_interval_minutes"] = max(5, _to_int(raw.get("check_interval_minutes"), 30))
+    if "cleanup_history_enabled" in raw:
+        cfg["cleanup_history_enabled"] = _to_bool(raw.get("cleanup_history_enabled"), False)
+    if "cleanup_delete_scope" in raw:
+        scope = str(raw.get("cleanup_delete_scope") or "").strip()
+        if scope in DELETE_SCOPE_CHOICES:
+            cfg["cleanup_delete_scope"] = scope
     return cfg
+
+
+CLEANUP_HANDLED_KEY = "cleanup_handled_v1"
+
+
+def _handled_history_ids(context: PluginContext) -> set:
+    """已联动删除过的 CC 整理记录 id 集合（持久化在插件 state 的 cleanup_handled_v1 中）。"""
+    result: set = set()
+    try:
+        value = _state(context).get(CLEANUP_HANDLED_KEY) or []
+        if isinstance(value, list):
+            for item in value:
+                try:
+                    result.add(int(item))
+                except (TypeError, ValueError):
+                    continue
+    except Exception:  # noqa: BLE001
+        pass
+    return result
+
+
+def _remember_handled_history_ids(context: PluginContext, ids: List[int]) -> None:
+    if not ids:
+        return
+    try:
+        current = _handled_history_ids(context)
+        current.update(int(i) for i in ids)
+        # 只保留最近 1000 条，避免无限增长
+        ordered = sorted(current)
+        _state(context).set(CLEANUP_HANDLED_KEY, ordered[-1000:])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _find_pending_by_state(processed: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return _pending_move_states(processed)
+
+
+def _delete_history_records(context: PluginContext, cfg: Dict[str, Any], states: List[Dict[str, Any]], *, dry_run: bool) -> Dict[str, Any]:
+    """同步执行联动删除（供 run() 与 handle_api 共用），返回摘要。"""
+    scope = str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE)
+    if scope not in DELETE_SCOPE_CHOICES:
+        scope = DEFAULT_DELETE_SCOPE
+    handled = _handled_history_ids(context)
+    matched, __ = _find_moved_histories(states, cfg, handled if not dry_run else set())
+    ids = [int(h.get("id")) for h in matched if h.get("id") is not None]
+    if not ids:
+        return {"enabled": True, "deleted": 0, "failed": 0, "scope": scope, "records": 0}
+    if dry_run:
+        return {"enabled": True, "dry_run": True, "scope": scope, "records": len(ids)}
+    deletesrc, deletedest, deletestrm = _delete_scope_flags(scope)
+    status, data = _host_request("POST", "/organizer/history/batch-delete", {
+        "history_ids": ids[:500],
+        "deletesrc": deletesrc,
+        "deletedest": deletedest,
+        "deletestrm": deletestrm,
+    }, timeout=120.0)
+    if status != 200 or not isinstance(data, dict):
+        return {"enabled": True, "deleted": 0, "failed": len(ids), "scope": scope, "error": f"调用 CC 删除接口失败（HTTP {status}）"}
+    deleted = int(data.get("deleted") or 0)
+    failed = int(data.get("failed") or 0)
+    deleted_ids = [int(it.get("id")) for it in (data.get("items") or []) if isinstance(it, dict) and it.get("deleted", True)]
+    if not deleted_ids and deleted > 0:
+        deleted_ids = list(ids)
+    _remember_handled_history_ids(context, deleted_ids)
+    return {"enabled": True, "deleted": deleted, "failed": failed, "scope": scope, "records": len(ids)}
+
+
+def _pending_move_states(processed: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """待联动删除整理记录的 moved 任务状态。
+
+    - 插件移动文件后，CC 上传整理需要一段时间才生成整理记录；
+    - 若上次扫描已移动但当时没有对应记录，后续扫描继续查找；
+    - 找到并删除记录后，把该任务的 cleanup 标记为 done，不再重复处理。
+    """
+    result: List[Dict[str, Any]] = []
+    for value in processed.values():
+        if not isinstance(value, dict):
+            continue
+        if value.get("stage") != STAGE_MOVED:
+            continue
+        if str(value.get("cleanup") or "") == "done":
+            continue
+        result.append(value)
+    return result
+
+
+def _cleanup_and_mark(
+    context: PluginContext,
+    cfg: Dict[str, Any],
+    processed: Dict[str, Any],
+    states: List[Dict[str, Any]],
+    *,
+    dry_run: bool = False,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """执行联动删除，并把「其整理记录已删除」的 moved 任务标记 cleanup=done。
+
+    返回 (结果摘要, 更新后的 processed)。只标记本次确实匹配到的任务，
+    不会因为别的任务被删就把无关任务标成 done。
+    """
+    handled_before = _handled_history_ids(context)
+    # 本次（不排除历史记录）能匹配到的记录
+    all_matched, _ = _find_moved_histories(states, cfg, set())
+    result = _delete_history_records(context, cfg, states, dry_run=dry_run)
+    if dry_run or int(result.get("deleted") or 0) <= 0:
+        return result, processed
+    upload_roots = [_norm_path(x) for x in _upload_roots(cfg) if _norm_path(x)]
+    # 只有实际本次新处理（未被 handled_before 覆盖）的记录对应任务才标记 done
+    for key, st in processed.items():
+        if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
+            continue
+        if str(st.get("cleanup") or "") == "done":
+            continue
+        keys = _state_history_keys(st)
+        hit = False
+        for item in all_matched:
+            hid = item.get("id")
+            if hid is None or int(hid) in handled_before:
+                continue
+            if _history_source_matches(item, keys, upload_roots):
+                hit = True
+                break
+        if hit:
+            processed[key] = dict(st, cleanup="done")
+            _save_task_state(context, key, processed[key])
+    return result, processed
+
+
+def _strict_prefix_match(candidate: str, key: str) -> bool:
+    """更严格的名称匹配：candidate 以 key 开头，且后面是结尾或非字母数字字符（避免 仙逆 误配 仙逆S02）。"""
+    candidate = str(candidate or "")
+    key = str(key or "")
+    if not candidate or not key or not candidate.startswith(key):
+        return False
+    if len(candidate) == len(key):
+        return True
+    nxt = candidate[len(key)]
+    return not (nxt.isalnum() or nxt.isalpha())
+
+
+# ---- 联动删除整理记录 ----
+def _host_history_items() -> List[Dict[str, Any]]:
+    """读取 CC 整理历史列表（/organizer/history）。"""
+    status, data = _host_request("GET", "/organizer/history?limit=500")
+    if status != 200 or not isinstance(data, dict):
+        return []
+    items = data.get("items")
+    return [item for item in (items or []) if isinstance(item, dict)]
+
+
+def _state_history_keys(state: Dict[str, Any]) -> List[str]:
+    """任务在 CC 整理记录 source 里的匹配关键字（任务名 / save_path 目录名）。
+
+    CC 上传整理会对种子名做重命名（如把「仙逆.2023.S01.Complete」改成
+    「仙逆.2023.S01E01」），所以除原始片段外还要补充：
+    - 种子名去掉 .XX.Complete 后缀后的前缀；
+    - 「名称.四位数年份」前缀（"仙逆" + ".2023"）。
+    """
+    name = str(state.get("name") or "").strip()
+    save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
+    base = os.path.basename(save_path) if save_path else ""
+    raw: List[str] = []
+    for k in (name, base):
+        k = str(k or "").strip()
+        if k and k not in raw:
+            raw.append(k)
+    keys: List[str] = list(raw)
+    for k in raw:
+        low = k.lower()
+        idx = low.find(".complete")
+        if idx > 0:
+            trimmed = k[:idx]
+            if trimmed and trimmed not in keys:
+                keys.append(trimmed)
+        m = re.match(r"^(.+?)\.((?:19|20)\d{2})(?:\.|$)", k)
+        if m:
+            prefix = m.group(1) + "." + m.group(2)
+            if prefix not in keys:
+                keys.append(prefix)
+            if m.group(1) not in keys and len(m.group(1)) >= 2:
+                keys.append(m.group(1))
+    return keys
+
+
+def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots: List[str]) -> bool:
+    """整理记录 source 是否与任务匹配。
+
+    匹配维度：
+    - source 等于/位于 key 路径下（如 key 为目录）；
+    - source 文件名以 key 开头且边界干净（_strict_prefix_match）；
+    - source 路径中某一段（目录名/文件名）含「.key」或 key + 边界（如种子名
+      "[仙逆].Renegade.Immortal.2023.S01.Complete..." 对 key "仙逆" 或 "仙逆.2023"）。
+    """
+    source = _norm_path(str(item.get("source") or ""))
+    if not source:
+        return False
+    if upload_roots and not any(source == root or source.startswith(root.rstrip("/") + "/") for root in upload_roots):
+        return False
+    src_base = os.path.basename(source.rstrip("/"))
+    segments = [seg for seg in source.split("/") if seg]
+    for k in keys:
+        k = str(k or "").strip()
+        if not k:
+            continue
+        if source == k or source.startswith(k.rstrip("/") + "/"):
+            return True
+        if _strict_prefix_match(src_base, k):
+            return True
+        kk = k.casefold()
+        for seg in segments:
+            low = seg.casefold()
+            if _strict_prefix_match(low, kk):
+                return True
+            if seg.startswith("[" + k + "]") or seg.startswith("【" + k + "】"):
+                return True
+            pos = low.find("." + kk)
+            if pos >= 0:
+                end = pos + 1 + len(kk)
+                if end >= len(low) or not (low[end].isalnum() or low[end].isalpha()):
+                    return True
+    return False
+
+
+def _find_moved_histories(
+    moved_states: List[Dict[str, Any]],
+    cfg: Dict[str, Any],
+    already_handled: Optional[set] = None,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """查找与已移动任务对应的 CC 整理记录，返回 (matched, pending_states)。
+
+    CC 整理记录里 source 是 115 上传目录下的原文件/目录路径（任务名开头），
+    destination 是整理后的媒体库路径。因此用 moved 状态的任务名/save_path 目录名
+    与记录 source 的文件名匹配，且 source 必须位于某个 115 上传目录内。
+    already_handled 里的 history id 不再重复删除。
+    """
+    upload_roots = [_norm_path(x) for x in _upload_roots(cfg) if _norm_path(x)]
+    if not upload_roots or not moved_states:
+        return [], []
+    items = _host_history_items()
+    handled = already_handled or set()
+    matched: List[Dict[str, Any]] = []
+    seen_ids = set()
+    pending_states: List[Dict[str, Any]] = []
+    for state in moved_states:
+        if not isinstance(state, dict):
+            continue
+        keys = _state_history_keys(state)
+        base = os.path.basename(_norm_path(str(state.get("save_path") or "")).rstrip("/")) if state.get("save_path") else ""
+        if not keys and not base:
+            continue
+        state_matched = False
+        for item in items:
+            hid = item.get("id")
+            if hid is None or hid in seen_ids or hid in handled:
+                continue
+            source = _norm_path(str(item.get("source") or ""))
+            if not source or (upload_roots and not any(source == r or source.startswith(r.rstrip("/") + "/") for r in upload_roots)):
+                continue
+            src_base = os.path.basename(source.rstrip("/"))
+            hit = _history_source_matches(item, keys, upload_roots)
+            if not hit and base and keys:
+                # 包目录里文件被整理成独立记录时，source 文件名以任务包目录名+日期前缀
+                for k in keys:
+                    if src_base.startswith(k + ".") or src_base.startswith(k + " "):
+                        hit = True
+                        break
+                if not hit and base and src_base.startswith(base + "."):
+                    hit = True
+            if hit:
+                seen_ids.add(hid)
+                matched.append(item)
+                state_matched = True
+        if state_matched:
+            # 记录到 state 上：只要本次匹配到的记录被删除，这个任务就标记 cleanup=done
+            pass
+        if not state_matched:
+            pending_states.append(state)
+    return matched, pending_states
+
+
+
+
+def _delete_scope_flags(scope: str) -> Tuple[bool, bool, bool]:
+    """把删除范围映射为 CC /organizer/history/batch-delete 的 (deletesrc, deletedest, deletestrm)。"""
+    scope = str(scope or "").strip()
+    if scope not in DELETE_SCOPE_CHOICES:
+        scope = DEFAULT_DELETE_SCOPE
+    return (
+        scope in {"history_source_media", "history_source_media_strm"},
+        scope in {"history_media", "history_source_media", "history_source_media_strm"},
+        scope == "history_source_media_strm",
+    )
+
+
+def _host_base_url() -> str:
+    """CC 宿主在本机/容器内监听的地址。"""
+    port = str(os.getenv("PORT") or "8000").strip() or "8000"
+    return f"http://127.0.0.1:{port}"
+
+
+def _host_api_token() -> str:
+    """读取 CC 宿主的 API Token（application_config main → system.api_token）。"""
+    path = _config_db_path()
+    if path is None:
+        return ""
+    try:
+        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
+        try:
+            row = con.execute("select payload from application_config where key='main'").fetchone()
+        finally:
+            con.close()
+        if row and row[0]:
+            data = json.loads(row[0])
+            if isinstance(data, dict):
+                system = data.get("system") if isinstance(data.get("system"), dict) else {}
+                return str(system.get("api_token") or "").strip()
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _host_request(method: str, path: str, body: Optional[Dict[str, Any]] = None, *, timeout: float = 30.0) -> Tuple[int, Any]:
+    """调用 CC 宿主 HTTP 接口（http://127.0.0.1:<PORT><path>），返回 (status, json)。"""
+    token = _host_api_token()
+    url = _host_base_url() + path
+    data = json.dumps(body or {}, ensure_ascii=False).encode("utf-8") if body is not None else None
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method.upper(), headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            try:
+                return resp.status, (json.loads(raw) if raw else None)
+            except ValueError:
+                return resp.status, raw
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8", errors="replace")
+        try:
+            parsed = json.loads(raw) if raw else None
+        except ValueError:
+            parsed = raw
+        return error.code, parsed
+    except Exception as error:  # noqa: BLE001
+        return 0, {"detail": str(error)}
 
 
 def _split_pair_line(line: str) -> Optional[Tuple[str, str]]:
@@ -900,7 +1272,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 key = _task_key(downloader["uid"], task_hash)
                 state = dict(processed.get(key) or {})
-                if state.get("stage") == STAGE_MOVED:
+                if state.get("stage") == STAGE_MOVED and str(state.get("cleanup") or "") != "force":
                     continue
 
                 seed_seconds = _seeding_seconds(task)
@@ -1002,6 +1374,22 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, state["detail"]))
                     context.logger.warning("移动保种文件失败：%s（%s）- %s", state.get("name"), downloader["name"], error)
 
+        # 联动删除整理记录：仅配置开启且非预演时执行（预演不删）。
+        # 只处理 moved 状态里 cleanup != done 的任务：本次新移动的 + 以前移动但当时还没生成
+        # CC 整理记录的（pending）。匹配到并删除后标记 cleanup=done，避免反复处理（按具体记录 id 标记）。
+        cleanup_result: Dict[str, Any] = {"enabled": False}
+        if bool(cfg.get("cleanup_history_enabled")) and not dry_run:
+            try:
+                processed_after = _load_processed(context)
+                pending_states = _pending_move_states(processed_after)
+                cleanup_result, processed_after = await asyncio.to_thread(
+                    _cleanup_and_mark, context, cfg, processed_after, pending_states, dry_run=False
+                )
+                cleanup_result = {"enabled": True, **cleanup_result}
+            except Exception as error:  # noqa: BLE001
+                context.logger.warning("联动删除整理记录异常：%s", error)
+                cleanup_result = {"enabled": True, "error": str(error)}
+
         summary = {
             "status": "completed",
             "time": _now_text(),
@@ -1018,6 +1406,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 for n, m, a, b in _explicit_pair_metas(cfg)
             ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
+            "cleanup_history": cleanup_result,
             "records": records[:50],
         }
         _save_last_run(context, summary)
@@ -1081,6 +1470,18 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             except Exception:  # noqa: BLE001
                 pass
             return {"success": True, "data": {"cleared": True, "time": _now_text()}}
+        if action == "cleanup_history" and method == "POST":
+            # 手动触发一次联动删除（按当前配置的删除范围；预演模式下只预览不删除）
+            payload = getattr(request, "payload", None) or {}
+            dry_run = bool(cfg.get("dry_run", True))
+            if isinstance(payload, dict) and "dry_run" in payload:
+                dry_run = _to_bool(payload.get("dry_run"), dry_run)
+            processed = _load_processed(context)
+            pending = _pending_move_states(processed)
+            result, _updated = await asyncio.to_thread(
+                _cleanup_and_mark, context, cfg, processed, pending, dry_run=dry_run
+            )
+            return {"success": True, "data": result}
         raise KeyError(f"未知操作：{action}")
 
     def _page_snapshot(self, context: PluginContext, cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -1107,6 +1508,8 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
+            "cleanup_history_enabled": bool(cfg.get("cleanup_history_enabled", False)),
+            "cleanup_delete_scope": str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE),
             "counts": {
                 "waiting": len(waiting),
                 "moved": len(moved),

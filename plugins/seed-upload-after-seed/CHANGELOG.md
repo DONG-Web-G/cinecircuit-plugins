@@ -3,6 +3,18 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.4.0] - 2026-12-21
+
+- 新增「联动删除整理记录」功能：当保种文件移动到 115 上传目录并被 CC 上传整理后，自动调用 CC 的整理记录删除接口（`POST /organizer/history/batch-delete`）删除对应整理记录。
+- 配置新增：
+  - `cleanup_history_enabled`：是否启用联动删除（默认关闭）；
+  - `cleanup_delete_scope`：删除范围（默认 `history_media` = 删除历史记录和媒体库文件），可选：仅删除历史记录 / 删除历史记录和媒体库文件 / 删除历史记录、源文件和媒体库文件 / 删除历史记录、源文件、媒体库文件、STRM。
+- 配置页新增「联动删除整理记录」卡片（开关 + 删除范围下拉），其余配置保持不变。
+- 删除调用方式：插件后端读取 CC 的 `api_token`（`/config/cc.db` 的 application_config main → system.api_token），以 `Authorization: Bearer` 调用 `http://127.0.0.1:<PORT>/organizer/history/batch-delete`，请求体 `{history_ids, deletesrc, deletedest, deletestrm}` 与 CC 确认框四种选项一一对应。
+- 关联匹配：moved 状态任务的「任务名 / save_path 目录名」匹配 CC 整理记录的 `source`（位于 115 上传目录内），避免误删其他任务；已处理记录记入插件 state（cleanup_handled_v1），不重复删除；对「已移动但整理记录尚未生成」的任务保留 pending，后续扫描继续匹配。
+- 预演模式（dry_run）下联动删除只做预览不实际调用删除接口；实际模式且启用联动删除时，在扫描移动之后执行删除，并在执行摘要 `cleanup_history` 与统计页展示删除数量/失败数量。
+- 新增手动 API：`POST /plugins/seed-upload-after-seed/api/cleanup_history`（按当前配置执行一次联动删除；`dry_run` 可由请求体覆盖）。
+
 ## [1.3.2] - 2026-12-21
 
 - 修复 1.3.1 行首「名称 / 媒体类型」挤在一起：名称列与类型列改为独立 flex 列（名称列 `flex:1 1 0` + 最小宽 140px，类型列固定 160px），不再共用内层容器导致列宽塌缩。

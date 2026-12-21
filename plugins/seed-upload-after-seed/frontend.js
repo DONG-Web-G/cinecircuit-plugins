@@ -70,6 +70,15 @@ export function install(sdk) {
     return Math.round(value / 60) + " 分钟";
   }
 
+  function deleteScopeLabel(scope) {
+    return {
+      history: "仅删除历史记录",
+      history_media: "删除历史记录和媒体库文件",
+      history_source_media: "删除历史记录、源文件和媒体库文件",
+      history_source_media_strm: "删除历史记录、源文件、媒体库文件、STRM",
+    }[String(scope || "history_media")] || "删除历史记录和媒体库文件";
+  }
+
   function useSnapshot(intervalMs) {
     const snapshot = ref(null);
     const loading = ref(false);
@@ -219,6 +228,7 @@ export function install(sdk) {
               h("span", null, "目录对应 " + ((snap.dir_pairs || []).map((p) => (p.seed_dir || "") + " → " + (p.upload_dir || "")).join("；") || "未设置")),
               h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
               h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
+              h("span", null, "联动删除整理记录 " + (snap.cleanup_history_enabled ? "已开启（" + (deleteScopeLabel(snap.cleanup_delete_scope)) + "）" : "未开启")),
               h("span", null, "最近运行 " + (lastRun.time || "-")),
             ]),
             h("div", {
@@ -241,6 +251,12 @@ export function install(sdk) {
                   onClick: doScan,
                 }, { default: () => (scanning.value ? "检查中…" : "立即检查") }),
               ]),
+              (lastRun.cleanup_history && lastRun.cleanup_history.enabled)
+                ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
+                    "联动删除整理记录：" + (lastRun.cleanup_history.error
+                      ? "失败（" + lastRun.cleanup_history.error + "）"
+                      : "删除 " + Number(lastRun.cleanup_history.deleted || 0) + " 条，失败 " + Number(lastRun.cleanup_history.failed || 0) + " 条（" + deleteScopeLabel(lastRun.cleanup_history.scope) + "）"))
+                : null,
               actionError.value
                 ? h("div", { style: { fontSize: "12px", color: "rgb(var(--v-theme-error))" } }, actionError.value)
                 : null,
@@ -741,6 +757,13 @@ export function install(sdk) {
       function fieldByKey(key) {
         return (props.fields || []).filter((f) => f && f.key === key);
       }
+      function _truthy(v) {
+        if (v && typeof v === "object") {
+          if ("target" in v && "checked" in v.target) return !!v.target.checked;
+          if ("value" in v && Object.keys(v).length <= 2) return !!v.value;
+        }
+        return !!v;
+      }
       function updateField(next) {
         emit("update:modelValue", { ...props.modelValue, ...next });
       }
@@ -760,7 +783,68 @@ export function install(sdk) {
 
       if (watch) { watch(() => props.modelValue && props.modelValue.dir_pairs, syncFromModel); }
 
+        const sectionTitle = (title, desc) => h("div", {
+          style: { display: "flex", alignItems: "flex-start", gap: "10px", padding: "2px 2px 0" },
+        }, [
+          h("div", {
+            style: {
+              width: "34px", height: "34px", borderRadius: "10px", flexShrink: 0,
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              background: "rgba(var(--v-theme-primary), 0.12)", color: "rgb(var(--v-theme-primary))",
+            },
+          }, "📁"),
+          h("div", { style: { minWidth: 0 } }, [
+            h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, title),
+            h("div", { style: { marginTop: "2px", fontSize: "11.5px", color: tokens.mutedText, lineHeight: 1.4 } }, desc),
+          ]),
+        ]);
+
       return () => {
+        const cleanupCard = () => h("div", {
+          style: {
+            border: "1px solid " + tokens.border,
+            borderRadius: "14px",
+            background: tokens.mutedSurface,
+            padding: "14px",
+            display: "grid",
+            gap: "12px",
+          },
+        }, [
+          sectionTitle("联动删除整理记录", "文件移到 115 上传目录并整理后，自动调用 CC 整理记录删除接口清理对应记录。"),
+          h("div", {
+            style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
+          }, [
+            h("div", { style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
+              h(ui.Switch, {
+                modelValue: !!(props.modelValue && props.modelValue.cleanup_history_enabled),
+                "onUpdate:modelValue": (v) => updateField({ cleanup_history_enabled: _truthy(v) }),
+                color: "primary",
+                disabled: props.disabled,
+                hideDetails: true,
+              }),
+              h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
+            ]),
+            h("div", { style: { minWidth: "240px", flex: "1 1 260px" } }, [
+              fieldLabel("删除范围（默认：删除历史记录和媒体库文件）"),
+              boxed(h(ui.Select, {
+                modelValue: (props.modelValue && props.modelValue.cleanup_delete_scope) || "history_media",
+                items: [
+                  { title: "仅删除历史记录", value: "history" },
+                  { title: "删除历史记录和媒体库文件", value: "history_media" },
+                  { title: "删除历史记录、源文件和媒体库文件", value: "history_source_media" },
+                  { title: "删除历史记录、源文件、媒体库文件、STRM", value: "history_source_media_strm" },
+                ],
+                "onUpdate:modelValue": (v) => updateField({ cleanup_delete_scope: String(v || "history_media") }),
+                disabled: props.disabled,
+                variant: "plain",
+                density: "compact",
+                hideDetails: true,
+                style: { flex: "1 1 auto", minWidth: 0 },
+              })),
+            ]),
+          ]),
+        ]);
+
         const fieldWrap = (key, extra) => {
           const f = fieldByKey(key);
           if (!f.length) return null;
@@ -934,22 +1018,6 @@ export function install(sdk) {
           ]),
         ]);
 
-        const sectionTitle = (title, desc) => h("div", {
-          style: { display: "flex", alignItems: "flex-start", gap: "10px", padding: "2px 2px 0" },
-        }, [
-          h("div", {
-            style: {
-              width: "34px", height: "34px", borderRadius: "10px", flexShrink: 0,
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-              background: "rgba(var(--v-theme-primary), 0.12)", color: "rgb(var(--v-theme-primary))",
-            },
-          }, "📁"),
-          h("div", { style: { minWidth: 0 } }, [
-            h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, title),
-            h("div", { style: { marginTop: "2px", fontSize: "11.5px", color: tokens.mutedText, lineHeight: 1.4 } }, desc),
-          ]),
-        ]);
-
         return h("div", {
           class: "seed-upload-config",
           style: { display: "grid", gap: "14px", minWidth: 0 },
@@ -988,9 +1056,13 @@ export function install(sdk) {
                 }, "还没有目录对应，点击右上角「添加目录」新增一行。"),
           ]),
 
+          cleanupCard(),
+
           // 常规设置字段（除目录对之外）
           ...(function () {
-            const others = (props.fields || []).filter((f) => f && f.key !== "dir_pairs");
+            const others = (props.fields || []).filter(
+              (f) => f && f.key !== "dir_pairs" && f.key !== "cleanup_history_enabled" && f.key !== "cleanup_delete_scope"
+            );
             // 把 enabled / notification_enabled / downloaders 等放前面，其余放后面，由 fields 顺序决定
             if (!others.length) return [];
             return [h(SchemaFields, {
