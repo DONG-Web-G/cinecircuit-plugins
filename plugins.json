@@ -3298,6 +3298,157 @@
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
       }
+    },
+    {
+      "manifest": {
+        "id": "seed-upload-after-seed",
+        "name": "保种后自动上传 115",
+        "version": "1.0.0",
+        "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动将服务器上的本地源文件上传到 115 网盘上传目录。",
+        "icon": "mdi-cloud-upload-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:SeedUploadAfterSeedPlugin",
+        "permissions": [
+          "downloader:read",
+          "organizer:read",
+          "organizer:history",
+          "organizer:submit",
+          "notification:send"
+        ],
+        "capabilities": [
+          "scheduled_task",
+          "statistics_page"
+        ],
+        "events": [
+          "organizer.completed"
+        ],
+        "schedule_seconds": 1800,
+        "config_schema": {
+          "editor_width": 860,
+          "layout": {
+            "columns": 2,
+            "row_gap": 12,
+            "column_gap": 14
+          },
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用保种后自动上传",
+              "default": false,
+              "icon": "mdi-power"
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "上传后发送通知",
+              "default": false,
+              "icon": "mdi-bell-outline"
+            },
+            {
+              "key": "downloaders",
+              "input_type": "resource_multi_select",
+              "resource_kind": "downloader",
+              "required_capabilities": [
+                "read"
+              ],
+              "label": "监控的下载器",
+              "default": [],
+              "span": true,
+              "description": "留空表示全部已启用的 qBittorrent / Transmission 下载器。",
+              "icon": "mdi-download-network-outline"
+            },
+            {
+              "key": "seed_paths",
+              "input_type": "textarea",
+              "label": "本地保种目录",
+              "default": "/media1/downloads/seed\n/media2/downloads/seed",
+              "placeholder": "每行一个绝对路径（也可用逗号分隔）。只处理保存路径位于这些目录下的任务。",
+              "rows": 3,
+              "span": true,
+              "icon": "mdi-folder-multiple-outline"
+            },
+            {
+              "key": "min_seed_hours",
+              "input_type": "number",
+              "label": "最短保种时间（小时）",
+              "default": 72,
+              "minimum": 1,
+              "description": "任务完成后的做种时长达到该小时数才会触发上传。",
+              "icon": "mdi-timer-outline"
+            },
+            {
+              "key": "check_interval_minutes",
+              "input_type": "number",
+              "label": "检查间隔（分钟）",
+              "default": 30,
+              "minimum": 5,
+              "description": "定时轮询下载器的间隔，用于发现新完成任务和已到保种时间的任务。",
+              "icon": "mdi-calendar-clock"
+            },
+            {
+              "key": "required_tags",
+              "input_type": "text",
+              "label": "仅处理包含标签的任务",
+              "default": "",
+              "placeholder": "多个标签用逗号分隔，留空表示不限制",
+              "icon": "mdi-tag-outline"
+            },
+            {
+              "key": "exclude_tags",
+              "input_type": "text",
+              "label": "排除标签",
+              "default": "",
+              "placeholder": "多个标签用逗号分隔",
+              "icon": "mdi-tag-remove-outline"
+            },
+            {
+              "key": "target_cloud_storage",
+              "input_type": "resource_select",
+              "resource_kind": "storage",
+              "label": "上传目标网盘（可选）",
+              "default": "",
+              "span": true,
+              "description": "不选择时自动使用配置了上传整理的网盘（如 115 网盘）。",
+              "icon": "mdi-cloud-outline"
+            },
+            {
+              "key": "media_source_mapping",
+              "input_type": "text",
+              "label": "上传目录映射：电影 / 电视剧（动漫）",
+              "default": "1/2",
+              "placeholder": "例如 1/2（电影用第1个上传映射，电视剧用第2个）",
+              "span": true,
+              "description": "按媒体类型指定网盘「上传整理」的映射序号（从 1 开始）；动漫跟随电视剧。",
+              "icon": "mdi-folder-upload-outline"
+            },
+            {
+              "key": "dry_run",
+              "input_type": "switch",
+              "label": "仅预演不实际上传",
+              "default": true,
+              "description": "开启后只记录命中任务，不提交上传任务。",
+              "icon": "mdi-eye-outline"
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "立即扫描一次",
+              "default": false,
+              "description": "保存配置后立即执行一次检查。",
+              "icon": "mdi-play-circle-outline"
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {}
+      },
+      "package_url": "packages/seed-upload-after-seed-1.0.0-834067c3f62ad8b4.zip",
+      "sha256": "834067c3f62ad8b42003b7af47867fe1c7d3b6b61a4f845223d39251da2ba95d",
+      "documentation": {
+        "readme": "plugins/seed-upload-after-seed/README.md",
+        "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"
+      }
     }
   ]
 }
