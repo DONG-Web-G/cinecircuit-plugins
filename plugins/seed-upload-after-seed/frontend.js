@@ -228,7 +228,7 @@ export function install(sdk) {
               h("span", null, "目录对应 " + ((snap.dir_pairs || []).map((p) => (p.seed_dir || "") + " → " + (p.upload_dir || "")).join("；") || "未设置")),
               h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
               h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
-              h("span", null, "联动删除整理记录 " + (snap.cleanup_history_enabled ? "已开启（" + (deleteScopeLabel(snap.cleanup_delete_scope)) + "）" : "未开启")),
+              h("span", null, "联动删除整理记录 自动（" + deleteScopeLabel(snap.cleanup_delete_scope) + "）"),
               h("span", null, "最近运行 " + (lastRun.time || "-")),
             ]),
             h("div", {
@@ -400,7 +400,7 @@ export function install(sdk) {
   if (typeof document !== "undefined" && !document.getElementById("seed-upload-after-seed-style")) {
     const st = document.createElement("style");
     st.id = "seed-upload-after-seed-style";
-    st.textContent = "@media (max-width: 760px){.seed-pair-head{flex-wrap:wrap}.seed-pair-head .seed-meta-type{flex:0 0 100% !important;min-width:0 !important}.seed-pair-head .seed-pair-actions{width:100%;justify-content:flex-end}}";
+    st.textContent = "@media (max-width: 760px){.seed-pair-head{flex-wrap:wrap}.seed-pair-head .seed-meta-type{flex:0 0 100% !important;min-width:0 !important}.seed-pair-head .seed-pair-actions{width:100%;justify-content:flex-end}}.seed-dir-collapse-btn:hover{border-color:rgb(var(--v-theme-primary))!important;color:rgb(var(--v-theme-primary))!important}";
     document.head.appendChild(st);
   }
 
@@ -703,6 +703,8 @@ export function install(sdk) {
         ];
       }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
+      // 目录配置折叠（与 CC 网盘「整理 → 目录配置」一致：标题左侧有折叠按钮）
+      const dirCollapsed = ref(false);
       const picker = ref({ open: false, row: -1, key: "", title: "" });
       function openPicker(index, key, title) {
         const item = pairs.value[index] || {};
@@ -783,9 +785,10 @@ export function install(sdk) {
 
       if (watch) { watch(() => props.modelValue && props.modelValue.dir_pairs, syncFromModel); }
 
-        const sectionTitle = (title, desc) => h("div", {
-          style: { display: "flex", alignItems: "flex-start", gap: "10px", padding: "2px 2px 0" },
+        const sectionTitle = (title, desc, leading) => h("div", {
+          style: { display: "flex", alignItems: "flex-start", gap: "10px", padding: "2px 2px 0", minWidth: 0 },
         }, [
+          leading || null,
           h("div", {
             style: {
               width: "34px", height: "34px", borderRadius: "10px", flexShrink: 0,
@@ -810,20 +813,10 @@ export function install(sdk) {
             gap: "12px",
           },
         }, [
-          sectionTitle("联动删除整理记录", "文件移到 115 上传目录并整理后，自动调用 CC 整理记录删除接口清理对应记录。"),
+          sectionTitle("联动删除整理记录", "自动功能：文件从本地保种目录移动到 115 上传目录完成后，自动删除该任务对应的本地硬链接整理记录（无需手动开启）。"),
           h("div", {
             style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
           }, [
-            h("div", { style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
-              h(ui.Switch, {
-                modelValue: !!(props.modelValue && props.modelValue.cleanup_history_enabled),
-                "onUpdate:modelValue": (v) => updateField({ cleanup_history_enabled: _truthy(v) }),
-                color: "primary",
-                disabled: props.disabled,
-                hideDetails: true,
-              }),
-              h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
-            ]),
             h("div", { style: { minWidth: "240px", flex: "1 1 260px" } }, [
               fieldLabel("删除范围（默认：删除历史记录和媒体库文件）"),
               boxed(h(ui.Select, {
@@ -1022,7 +1015,7 @@ export function install(sdk) {
           class: "seed-upload-config",
           style: { display: "grid", gap: "14px", minWidth: 0 },
         }, [
-          // 目录配置区块（与 CC 网盘「整理 → 目录配置」一致的卡片行）
+          // 目录配置区块（与 CC 网盘「整理 → 目录配置」一致的卡片行，标题左侧可折叠/展开）
           h("div", {
             style: {
               border: "1px solid " + tokens.border,
@@ -1030,7 +1023,7 @@ export function install(sdk) {
               background: tokens.mutedSurface,
               padding: "14px",
               display: "grid",
-              gap: "12px",
+              gap: dirCollapsed.value ? "0px" : "12px",
             },
           }, [
             h("div", {
@@ -1038,7 +1031,18 @@ export function install(sdk) {
             }, [
               sectionTitle(
                 "目录配置",
-                "按从上到下顺序匹配：每行左侧是本地保种目录，右侧是对应的 115 上传目录（CC 115 网盘「上传整理」监控的本地目录）。"
+                "按从上到下顺序匹配：每行左侧是本地保种目录，右侧是对应的 115 上传目录（CC 115 网盘「上传整理」监控的本地目录）。",
+                h(ui.Button, {
+                  icon: dirCollapsed.value ? "mdi-chevron-down" : "mdi-chevron-up",
+                  size: "small",
+                  variant: "text",
+                  class: "seed-dir-collapse-btn",
+                  title: dirCollapsed.value ? "展开目录配置" : "折叠目录配置",
+                  "aria-label": dirCollapsed.value ? "展开目录配置" : "折叠目录配置",
+                  "aria-expanded": dirCollapsed.value ? "false" : "true",
+                  style: { width: "34px", height: "34px", minWidth: "34px", padding: 0, color: tokens.mutedText },
+                  onClick: () => { dirCollapsed.value = !dirCollapsed.value; },
+                }),
               ),
               h(ui.Button, {
                 size: "small",
@@ -1049,11 +1053,13 @@ export function install(sdk) {
                 onClick: addPair,
               }, { default: () => "添加目录" }),
             ]),
-            pairs.value.length
-              ? pairs.value.map((item, index) => rowCard(item, index))
-              : h("div", {
-                  style: { padding: "16px", textAlign: "center", fontSize: "12px", color: tokens.mutedText },
-                }, "还没有目录对应，点击右上角「添加目录」新增一行。"),
+            dirCollapsed.value
+              ? null
+              : (pairs.value.length
+                ? pairs.value.map((item, index) => rowCard(item, index))
+                : h("div", {
+                    style: { padding: "16px", textAlign: "center", fontSize: "12px", color: tokens.mutedText },
+                  }, "还没有目录对应，点击右上角「添加目录」新增一行。")),
           ]),
 
           cleanupCard(),

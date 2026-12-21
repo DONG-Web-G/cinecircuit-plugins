@@ -47,7 +47,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.4.0"
+PLUGIN_VERSION = "1.5.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -261,7 +261,7 @@ def _default_config() -> Dict[str, Any]:
         "check_interval_minutes": 30,
         "required_tags": "",
         "exclude_tags": "",
-        "cleanup_history_enabled": False,
+        "cleanup_history_enabled": True,
         "cleanup_delete_scope": DEFAULT_DELETE_SCOPE,
         "run_once": False,
     }
@@ -288,8 +288,8 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
         cfg["min_seed_hours"] = max(1, _to_int(raw.get("min_seed_hours"), 72))
     if "check_interval_minutes" in raw:
         cfg["check_interval_minutes"] = max(5, _to_int(raw.get("check_interval_minutes"), 30))
-    if "cleanup_history_enabled" in raw:
-        cfg["cleanup_history_enabled"] = _to_bool(raw.get("cleanup_history_enabled"), False)
+    # 联动删除为自动功能：配置里不再暴露开关；旧配置若保存过 false 仍视为自动（忽略该字段）
+    cfg["cleanup_history_enabled"] = True
     if "cleanup_delete_scope" in raw:
         scope = str(raw.get("cleanup_delete_scope") or "").strip()
         if scope in DELETE_SCOPE_CHOICES:
@@ -401,7 +401,7 @@ def _cleanup_and_mark(
     result = _delete_history_records(context, cfg, states, dry_run=dry_run)
     if dry_run or int(result.get("deleted") or 0) <= 0:
         return result, processed
-    upload_roots = [_norm_path(x) for x in _upload_roots(cfg) if _norm_path(x)]
+    seed_roots = [_norm_path(x) for x in _seed_roots(cfg) if _norm_path(x)]
     # 只有实际本次新处理（未被 handled_before 覆盖）的记录对应任务才标记 done
     for key, st in processed.items():
         if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
@@ -414,7 +414,7 @@ def _cleanup_and_mark(
             hid = item.get("id")
             if hid is None or int(hid) in handled_before:
                 continue
-            if _history_source_matches(item, keys, upload_roots):
+            if _history_source_matches(item, keys, seed_roots, kind="local"):
                 hit = True
                 break
         if hit:
@@ -436,9 +436,12 @@ def _strict_prefix_match(candidate: str, key: str) -> bool:
 
 
 # ---- 联动删除整理记录 ----
-def _host_history_items() -> List[Dict[str, Any]]:
-    """读取 CC 整理历史列表（/organizer/history）。"""
-    status, data = _host_request("GET", "/organizer/history?limit=500")
+def _host_history_items(kind: str = "") -> List[Dict[str, Any]]:
+    """读取 CC 整理历史列表（/organizer/history）。kind 可指定 local / upload / cloud。"""
+    query = "?limit=500"
+    if kind:
+        query += "&kind=" + kind
+    status, data = _host_request("GET", "/organizer/history" + query)
     if status != 200 or not isinstance(data, dict):
         return []
     items = data.get("items")
@@ -479,7 +482,7 @@ def _state_history_keys(state: Dict[str, Any]) -> List[str]:
     return keys
 
 
-def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots: List[str]) -> bool:
+def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots: List[str], *, kind: str = "") -> bool:
     """整理记录 source 是否与任务匹配。
 
     匹配维度：
@@ -487,10 +490,22 @@ def _history_source_matches(item: Dict[str, Any], keys: List[str], upload_roots:
     - source 文件名以 key 开头且边界干净（_strict_prefix_match）；
     - source 路径中某一段（目录名/文件名）含「.key」或 key + 边界（如种子名
       "[仙逆].Renegade.Immortal.2023.S01.Complete..." 对 key "仙逆" 或 "仙逆.2023"）。
+
+    kind 指定时先校验记录类型：kind="local" 只认本地整理（provider_key=local / kind=local），
+    并且必须是硬链接动作（action=hardlink）；避免误删上传整理（115）记录。
     """
     source = _norm_path(str(item.get("source") or ""))
     if not source:
         return False
+    if kind == "local":
+        if str(item.get("provider_key") or "").strip().lower() != "local" and str(item.get("kind") or "").strip().lower() != "local":
+            return False
+        action = str(item.get("action") or "").strip().lower()
+        if action and action != "hardlink":
+            return False
+    elif kind == "upload":
+        if str(item.get("kind") or "").strip().lower() != "upload":
+            return False
     if upload_roots and not any(source == root or source.startswith(root.rstrip("/") + "/") for root in upload_roots):
         return False
     src_base = os.path.basename(source.rstrip("/"))
@@ -523,17 +538,24 @@ def _find_moved_histories(
     cfg: Dict[str, Any],
     already_handled: Optional[set] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """查找与已移动任务对应的 CC 整理记录，返回 (matched, pending_states)。
+    """查找与已移动任务对应的本地硬链接整理记录，返回 (matched, pending_states)。
 
-    CC 整理记录里 source 是 115 上传目录下的原文件/目录路径（任务名开头），
-    destination 是整理后的媒体库路径。因此用 moved 状态的任务名/save_path 目录名
-    与记录 source 的文件名匹配，且 source 必须位于某个 115 上传目录内。
+    触发条件：文件已从本地保种目录移动到 115 上传目录后（stage=moved），
+    删除该任务原先在本地保种目录→links 的「硬链接整理记录」（kind=local, action=hardlink）。
+
+    整理记录结构（CC /organizer/history?kind=local）：
+      source      = /media1/downloads/seed/电视剧/国漫/<任务>/<文件>  （保种目录内）
+      destination = /media1/links/电视剧/国漫/<剧名>/Season 1/<文件>   （硬链接媒体库）
+    因此用 moved 状态的任务名/save_path 与 source 匹配，且 source 必须位于
+    本地保种目录（dir_pairs 左侧）内；上传整理（115）记录不参与。
     already_handled 里的 history id 不再重复删除。
     """
-    upload_roots = [_norm_path(x) for x in _upload_roots(cfg) if _norm_path(x)]
-    if not upload_roots or not moved_states:
+    seed_roots = [_norm_path(x) for x in _seed_roots(cfg) if _norm_path(x)]
+    if not seed_roots or not moved_states:
         return [], []
-    items = _host_history_items()
+    items = [it for it in _host_history_items("local")
+             if str(it.get("kind") or "").strip().lower() == "local"
+             or str(it.get("provider_key") or "").strip().lower() == "local"]
     handled = already_handled or set()
     matched: List[Dict[str, Any]] = []
     seen_ids = set()
@@ -542,7 +564,8 @@ def _find_moved_histories(
         if not isinstance(state, dict):
             continue
         keys = _state_history_keys(state)
-        base = os.path.basename(_norm_path(str(state.get("save_path") or "")).rstrip("/")) if state.get("save_path") else ""
+        save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
+        base = os.path.basename(save_path) if save_path else ""
         if not keys and not base:
             continue
         state_matched = False
@@ -551,30 +574,24 @@ def _find_moved_histories(
             if hid is None or hid in seen_ids or hid in handled:
                 continue
             source = _norm_path(str(item.get("source") or ""))
-            if not source or (upload_roots and not any(source == r or source.startswith(r.rstrip("/") + "/") for r in upload_roots)):
+            if not source or not any(source == r or source.startswith(r.rstrip("/") + "/") for r in seed_roots):
                 continue
             src_base = os.path.basename(source.rstrip("/"))
-            hit = _history_source_matches(item, keys, upload_roots)
+            hit = _history_source_matches(item, keys, seed_roots, kind="local")
             if not hit and base and keys:
-                # 包目录里文件被整理成独立记录时，source 文件名以任务包目录名+日期前缀
                 for k in keys:
                     if src_base.startswith(k + ".") or src_base.startswith(k + " "):
                         hit = True
                         break
-                if not hit and base and src_base.startswith(base + "."):
+                if not hit and src_base.startswith(base + "."):
                     hit = True
             if hit:
                 seen_ids.add(hid)
                 matched.append(item)
                 state_matched = True
-        if state_matched:
-            # 记录到 state 上：只要本次匹配到的记录被删除，这个任务就标记 cleanup=done
-            pass
         if not state_matched:
             pending_states.append(state)
     return matched, pending_states
-
-
 
 
 def _delete_scope_flags(scope: str) -> Tuple[bool, bool, bool]:
@@ -1352,6 +1369,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                         "stage": STAGE_MOVED,
                         "destination": dest_path,
                         "detail": f"已移动到 {dest_path}",
+                        "source_root": seed_root,
                     })
                     _save_task_state(context, key, state)
                     processed[key] = state
@@ -1374,11 +1392,16 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, state["detail"]))
                     context.logger.warning("移动保种文件失败：%s（%s）- %s", state.get("name"), downloader["name"], error)
 
-        # 联动删除整理记录：仅配置开启且非预演时执行（预演不删）。
-        # 只处理 moved 状态里 cleanup != done 的任务：本次新移动的 + 以前移动但当时还没生成
-        # CC 整理记录的（pending）。匹配到并删除后标记 cleanup=done，避免反复处理（按具体记录 id 标记）。
+        try:
+            moved_or_pending = bool(moved) or bool(_pending_move_states(_load_processed(context)))
+        except Exception:  # noqa: BLE001
+            moved_or_pending = bool(moved)
+        # 联动删除整理记录（自动功能）：文件移动到 115 上传目录完成后，自动删除该任务
+        # 对应的本地硬链接整理记录（kind=local / action=hardlink，source 在本地保种目录内）。
+        # 只处理 moved 状态里 cleanup != done 的任务（本次新移动的 + 以前移动但还没删到记录的 pending），
+        # 匹配到并删除后标记 cleanup=done 避免重复；预演模式不删除。
         cleanup_result: Dict[str, Any] = {"enabled": False}
-        if bool(cfg.get("cleanup_history_enabled")) and not dry_run:
+        if not dry_run and moved_or_pending:
             try:
                 processed_after = _load_processed(context)
                 pending_states = _pending_move_states(processed_after)
@@ -1508,7 +1531,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
-            "cleanup_history_enabled": bool(cfg.get("cleanup_history_enabled", False)),
+            "cleanup_history_enabled": True,
             "cleanup_delete_scope": str(cfg.get("cleanup_delete_scope") or DEFAULT_DELETE_SCOPE),
             "counts": {
                 "waiting": len(waiting),
