@@ -1079,6 +1079,34 @@ def _save_task_state(context: PluginContext, key: str, record: Dict[str, Any]) -
         pass
 
 
+def _history_entries(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """把一次运行的 summary 展开为「最近移动记录」所需的逐任务记录列表。
+
+    前端历史面板按单条记录渲染（依赖 name / downloader_name / time / detail / stage），
+    而 summary 本身没有这些字段；这里优先用 summary.records，缺失时退回最小字段，
+    确保「最近移动记录」始终能显示出内容。
+    """
+    records = summary.get("records") if isinstance(summary, dict) else None
+    entries: List[Dict[str, Any]] = []
+    if isinstance(records, list):
+        for item in records:
+            if isinstance(item, dict):
+                entries.append(dict(item))
+    if entries:
+        return entries
+    # summary 没有任何 records（例如扫描无变动）时，补一条汇总记录，避免历史区显示空行。
+    return [{
+        "time": summary.get("time") or "",
+        "stage": "done" if summary.get("status") == "completed" else str(summary.get("status") or ""),
+        "name": "本次巡检",
+        "downloader_name": "、".join(str(d) for d in (summary.get("downloaders") or [])) or "-",
+        "detail": f"扫描 {summary.get('scanned', 0)}，等待 {summary.get('waiting', 0)}，"
+                  f"移动 {summary.get('moved', 0)}，跳过 {summary.get('skipped', 0)}，失败 {summary.get('failed', 0)}",
+        "destination": "",
+        "seed_seconds": 0,
+    }]
+
+
 def _save_last_run(context: PluginContext, summary: Dict[str, Any]) -> None:
     try:
         store = _state(context)
@@ -1086,7 +1114,19 @@ def _save_last_run(context: PluginContext, summary: Dict[str, Any]) -> None:
         history = store.get("history") or []
         if not isinstance(history, list):
             history = []
-        store.set("history", ([summary] + history)[:HISTORY_LIMIT])
+        # 历史列表统一存「逐任务记录」：本次 summary 展开后写入；
+        # 旧版本遗留的 summary 对象（无 stage、带 records）也展开，避免历史断层。
+        collapsed: List[Dict[str, Any]] = []
+        for item in history:
+            if not isinstance(item, dict):
+                continue
+            if item.get("stage"):
+                collapsed.append(item)
+            elif isinstance(item.get("records"), list) or "scanned" in item or "trigger" in item:
+                collapsed.extend(_history_entries(item))
+            else:
+                collapsed.append(item)
+        store.set("history", (_history_entries(summary) + collapsed)[:HISTORY_LIMIT])
     except Exception:  # noqa: BLE001
         pass
 
@@ -1310,15 +1350,57 @@ def _move_source(source: str, dest: str) -> Tuple[bool, str]:
         return False, f"{type(error).__name__}: {error}"
 
 
-def _move_task_files(source: str, seed_root: str, upload_root: str) -> Tuple[bool, str, str]:
-    """移动任务的源文件到 115 上传目录，返回 (成功, 目标路径, 错误)。
+def _is_under(path: str, root: str) -> bool:
+    path = _norm_path(path)
+    root = _norm_path(root)
+    if not path or not root:
+        return False
+    return path == root or path.startswith(root.rstrip("/") + "/")
 
+
+def _remove_empty_dir(path: str) -> bool:
+    """仅当目录存在且为空时删除它（递归清理无内容的空子目录后删除自身）。
+
+    返回是否删除了该目录。非空目录、根目录或删除失败都返回 False。
+    """
+    target = _norm_path(path)
+    if not target or not os.path.isdir(target):
+        return False
+    try:
+        # 先清理其下所有空的子目录（自底向上），再判断自身是否为空
+        for current, dirnames, filenames in os.walk(target, topdown=False):
+            if _norm_path(current) == target:
+                continue
+            if not filenames and not dirnames:
+                try:
+                    os.rmdir(current)
+                except OSError:
+                    pass
+        if not os.listdir(target):
+            os.rmdir(target)
+            return True
+    except OSError:
+        return False
+    return False
+
+
+def _move_task_files(
+    source: str, seed_root: str, upload_root: str, *, save_path: str = "",
+) -> Tuple[bool, str, str]:
+    """把任务的源内容转移到 115 上传目录，返回 (成功, 目标路径, 错误)。
+
+    逐文件转移，同时保留相对保种根目录的目录层级——这样 115 目标侧会保留
+    「任务文件夹/文件」的结构（连同文件夹一起转过去）：
     - 源是目录：移动整个目录（保留目录名与结构）；
-    - 源是文件：保留相对保种根目录的子目录结构，移动到 upload_root 下的对应位置。
+    - 源是文件：按相对路径搬到 upload_root 下的对应位置。
+
+    转移成功后，如果源文件所在的文件夹（任务文件夹）因此变空，联动删除该空文件夹；
+    文件夹里还有其它未转移的源文件时保留它，等最后一个源文件转移完变空后再删。
     """
     source = _norm_path(source)
     if not source or not os.path.exists(source):
         return False, "", "本地源文件不存在"
+
     rel = _relative_for_source(source, seed_root)
     if rel:
         dest = _norm_path(upload_root.rstrip("/") + "/" + rel)
@@ -1328,8 +1410,52 @@ def _move_task_files(source: str, seed_root: str, upload_root: str) -> Tuple[boo
         return False, dest, "目标与源路径相同"
     if os.path.exists(dest):
         return False, dest, "目标已存在，跳过"
+
+    is_dir_source = os.path.isdir(source)
+    src_parent = _norm_path(os.path.dirname(source) or "")
     ok, error = _move_source(source, dest)
+    if ok:
+        # 源是目录时，目录本身已被搬走，清理其可能残留的空壳；
+        # 源是文件时，清理它所在的任务文件夹（仅当已变空才删，非空保留）。
+        if is_dir_source:
+            _remove_empty_dir(source)
+        elif src_parent:
+            seed_root_norm = _norm_path(seed_root)
+            save_path_norm = _norm_path(save_path or "")
+            # 只清理任务专属文件夹，绝不删除保种根目录或分类目录（save_path 本身）
+            if src_parent not in (seed_root_norm, save_path_norm) and _is_under(src_parent, seed_root_norm):
+                _remove_empty_dir(src_parent)
     return ok, dest, error
+
+
+def _cleanup_empty_parents_for_moved(processed: Dict[str, Dict[str, Any]]) -> int:
+    """为已 moved 的任务清理其源文件残留的任务文件夹（仅当目录已变空）。
+
+    用于回收历史遗留（升级前已移动、空文件夹留在原地的）任务文件夹。
+    绝不删除保种根目录或分类目录本身。
+    返回删除的空文件夹数量。
+    """
+    removed = 0
+    seen: set = set()
+    for state in processed.values():
+        if not isinstance(state, dict) or state.get("stage") != STAGE_MOVED:
+            continue
+        content_path = _norm_path(state.get("content_path") or state.get("source") or "")
+        if not content_path:
+            continue
+        seed_root = _norm_path(state.get("source_root") or "")
+        save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
+        parent = _norm_path(os.path.dirname(content_path) or "")
+        if not parent or parent in seen:
+            continue
+        seen.add(parent)
+        if parent in (seed_root, save_path):
+            continue
+        if seed_root and not _is_under(parent, seed_root):
+            continue
+        if _remove_empty_dir(parent):
+            removed += 1
+    return removed
 
 
 # ------------------------------------------------------------------ 插件主体
@@ -1550,7 +1676,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, detail))
                     continue
 
-                ok, dest_path, error = _move_task_files(source, seed_root, upload_root)
+                ok, dest_path, error = _move_task_files(source, seed_root, upload_root, save_path=save_path)
                 if ok:
                     moved += 1
                     state.update({
@@ -1601,6 +1727,14 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 context.logger.warning("联动删除整理记录异常：%s", error)
                 cleanup_result = {"enabled": True, "error": str(error)}
 
+        # 回收已移动任务遗留的空任务文件夹（历史遗留 / 移动后残留）；预演模式不删除。
+        empty_dirs_removed = 0
+        if not dry_run:
+            try:
+                empty_dirs_removed = _cleanup_empty_parents_for_moved(_load_processed(context))
+            except Exception:  # noqa: BLE001
+                empty_dirs_removed = 0
+
         summary = {
             "status": "completed",
             "time": _now_text(),
@@ -1618,6 +1752,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "cleanup_history": cleanup_result,
+            "empty_dirs_removed": empty_dirs_removed,
             "records": records[:50],
         }
         _save_last_run(context, summary)
