@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-calendar-check-outline",
   "api_version": 2,
@@ -13,6 +13,7 @@
   ],
   "capabilities": [
     "scheduled_task",
+    "statistics_page",
     "plugin_page",
     "event_consumer"
   ],
@@ -21,12 +22,6 @@
   ],
   "schedule_seconds": 86400,
   "frontend_module": "frontend.js",
-  "navigation": {
-    "title": "蜂巢签到",
-    "icon": "mdi-puzzle-outline",
-    "section": "tools",
-    "order": 37
-  },
   "jobs": [
     {
       "name": "tick",

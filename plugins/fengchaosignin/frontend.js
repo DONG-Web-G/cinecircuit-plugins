@@ -285,11 +285,13 @@ export function install(sdk) {
       const loadError = ref("");
       const data = ref({
         history: [],
+        runs: [],
         status: {},
         snapshot: {},
         lastPushTime: "",
         mpPushEnabled: true,
         webhook: {},
+        schedule: {},
       });
       const now = ref(new Date());
 
@@ -308,11 +310,13 @@ export function install(sdk) {
           const payload = result.data || {};
           data.value = {
             history: Array.isArray(payload.history) ? payload.history : [],
+            runs: Array.isArray(payload.runs) ? payload.runs : [],
             status: payload.status && typeof payload.status === "object" ? payload.status : {},
             snapshot: payload.snapshot && typeof payload.snapshot === "object" ? payload.snapshot : {},
             lastPushTime: payload.lastPushTime || "",
             mpPushEnabled: payload.mpPushEnabled !== false,
             webhook: payload.webhook && typeof payload.webhook === "object" ? payload.webhook : {},
+            schedule: payload.schedule && typeof payload.schedule === "object" ? payload.schedule : {},
           };
           now.value = new Date();
         } catch (error) {
@@ -861,12 +865,12 @@ export function install(sdk) {
       return () => h(ui.Dialog, {
         "model-value": true,
         "max-width": 1280,
-        width: "calc(100vw - 32px)",
+        width: "calc(100vw - 16px)",
         "onUpdate:modelValue": (open) => { if (!open) close(); },
       }, {
         default: () => [h(ui.Card, {
           style: {
-            display: "flex", flexDirection: "column", maxHeight: "88dvh", overflow: "hidden",
+            display: "flex", flexDirection: "column", maxHeight: "92dvh", overflow: "hidden",
             border: "1px solid " + tokens.border, borderRadius: "16px",
             background: tokens.surface, color: tokens.text, padding: 0,
           },
@@ -875,7 +879,7 @@ export function install(sdk) {
             h("header", {
               style: {
                 display: "flex", alignItems: "center", justifyContent: "space-between",
-                gap: "12px", minHeight: "56px", padding: "12px 20px",
+                gap: "12px", minHeight: "56px", padding: "12px 16px",
                 borderBottom: "1px solid " + tokens.border, boxSizing: "border-box",
                 flex: "0 0 auto",
               },
@@ -887,12 +891,22 @@ export function install(sdk) {
               h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
             ]),
             h("div", {
-              style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "16px 20px 20px" },
+              style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "12px" },
             }, [h(FengchaoSigninPage)]),
           ],
         })],
       });
     },
+  });
+
+  // 宿主「查看数据统计」弹窗：plugin.statistics 插槽，context 提供 close()/configure()。
+  // 完整页面内容（身份卡、六维雷达、论坛数据、勋章、签到日历、PT 人生、签到记录）放在弹窗里。
+  sdk.registerContribution({
+    pluginId: PLUGIN_ID,
+    slot: "plugin.statistics",
+    key: "fengchaosignin-statistics",
+    order: 37,
+    component: FengchaoSigninPanel,
   });
 
   sdk.registerPage({

@@ -119,6 +119,8 @@ EVENT_TICK = "fengchaosignin.tick"
 STATE_NAMESPACE = PLUGIN_ID
 _COMPRESS_THRESHOLD_BYTES = 180_000
 _WEBHOOK_TICK_HORIZON_SECONDS = 3600
+RUN_RECORDS_LIMIT = 100
+RUN_RECORDS_MAX_AGE_DAYS = 30
 
 
 class _WebhookError(Exception):
@@ -730,13 +732,97 @@ class FengchaoSigninPlugin(PluginBase):
 
         self._ensure_tick(context, cfg, state)
         if executed:
+            finished_at = local_now().strftime("%Y-%m-%d %H:%M:%S")
+            summary_text = self._describe_execution(state, executed)
+            self._append_run_record(
+                state,
+                {
+                    "id": f"{int(epoch(utc_now()))}-{uuid.uuid4().hex[:8]}",
+                    "action": ",".join(executed),
+                    "trigger": trigger,
+                    "status": "ok",
+                    "time": finished_at,
+                    "summary": summary_text,
+                    "detail": summary_text,
+                },
+            )
             return {
                 "status": "ok",
                 "trigger": trigger,
                 "executed": executed,
-                "finished_at": local_now().strftime("%Y-%m-%d %H:%M:%S"),
+                "finished_at": finished_at,
+                "summary": summary_text,
             }
         return {"status": "idle", "trigger": trigger, "reason": "nothing_due"}
+
+    # ------------------------------------------------------------------ 运行记录 / 统计
+    def _describe_execution(self, state: Any, executed: List[str]) -> str:
+        """把一次宿主/手动执行的动作翻译成人可读的摘要，供数据统计页展示。"""
+        labels = {
+            "manual": "手动任务",
+            "force_refresh": "强制刷新论坛信息",
+            "webhook_sync": "论坛通知配置同步",
+            "signin_retry": "签到重试",
+            "sync_retry": "PT 人生重试",
+            "local_stats_retry": "本地统计重试",
+            "signin": "每日签到",
+            "sync": "PT 人生同步",
+        }
+        parts: List[str] = []
+        for action in executed:
+            label = labels.get(action, action)
+            if action in ("signin", "signin_retry"):
+                history = self._get(state, "history", []) or []
+                if isinstance(history, list):
+                    for item in reversed(history):
+                        if isinstance(item, dict) and item.get("status"):
+                            parts.append(f"{label}：{item['status']}")
+                            break
+                    else:
+                        parts.append(label)
+                else:
+                    parts.append(label)
+            elif action in ("sync", "sync_retry", "local_stats_retry"):
+                snapshot = self._get(state, "last_push_result", {}) or {}
+                sites = safe_nonnegative_int(snapshot.get("siteCount")) if isinstance(snapshot, dict) else 0
+                parts.append(f"{label}（{sites} 个站点）")
+            else:
+                parts.append(label)
+        # 去重并保留顺序
+        seen = set()
+        ordered: List[str] = []
+        for item in parts:
+            if item not in seen:
+                seen.add(item)
+                ordered.append(item)
+        return "、".join(ordered) or ",".join(executed)
+
+    def _append_run_record(self, state: Any, record: Dict[str, Any]) -> None:
+        """记录一次有实际动作的执行，供插件数据统计面板展示。"""
+        try:
+            records = self._get(state, "run_records", []) or []
+            if not isinstance(records, list):
+                records = []
+            records = [item for item in records if isinstance(item, dict)]
+            records.insert(0, dict(record))
+            # 只保留最近 RUN_RECORDS_LIMIT 条，并丢弃超期记录
+            cutoff = utc_now() - timedelta(days=RUN_RECORDS_MAX_AGE_DAYS)
+            retained: List[Dict[str, Any]] = []
+            for item in records:
+                text = str(item.get("time") or "")
+                try:
+                    when = datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(
+                        tzinfo=local_timezone()
+                    )
+                except Exception:
+                    when = utc_now()
+                if when.astimezone(timezone.utc) >= cutoff:
+                    retained.append(item)
+                if len(retained) >= RUN_RECORDS_LIMIT:
+                    break
+            self._set(state, "run_records", retained)
+        except Exception as exc:
+            LOGGER.warning("写入插件运行记录失败：%s", exc)
 
     # ------------------------------------------------------------------ 签到重试 / 同步重试
     def _schedule_retry(
@@ -2293,6 +2379,7 @@ class FengchaoSigninPlugin(PluginBase):
             "data": {
                 "lastSync": self._get(state, "last_push_result", {}) or {},
                 "history": self._get(state, "history", []) or [],
+                "runs": self._get(state, "run_records", []) or [],
                 "status": self._get_cached_status(state),
                 "webhook": self._get(state, "webhook_status", {}) or {},
             },
@@ -2307,11 +2394,37 @@ class FengchaoSigninPlugin(PluginBase):
             snapshot = {}
         return {
             "history": history,
+            "runs": self._get(state, "run_records", []) or [],
             "status": self._get_cached_status(state),
             "snapshot": snapshot,
             "lastPushTime": self._get(state, "last_push_time", "") or "",
             "mpPushEnabled": bool(cfg["mp_push_enabled"]),
             "webhook": self._get(state, "webhook_status", {}) or {},
+            "schedule": self._schedule_payload(cfg, state),
+        }
+
+    def _schedule_payload(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
+        """下一次签到/同步时间，便于统计页展示调度状态。"""
+        sched = self._get(state, "sched", {}) or {}
+        retry = self._get(state, "retry", {}) or {}
+        signin_at = float(sched.get("signin_at") or 0) if isinstance(sched, dict) else 0
+        sync_at = float(sched.get("sync_at") or 0) if isinstance(sched, dict) else 0
+        retry_signin = float(retry.get("signin_at") or 0) if isinstance(retry, dict) else 0
+        retry_sync = float(retry.get("sync_at") or 0) if isinstance(retry, dict) else 0
+        retry_local = float(retry.get("local_at") or 0) if isinstance(retry, dict) else 0
+        def _iso(value: float) -> str:
+            if value <= 0:
+                return ""
+            try:
+                return datetime.fromtimestamp(value, tz=timezone.utc).astimezone(local_timezone()).isoformat()
+            except Exception:
+                return ""
+        return {
+            "cron": cfg["cron"],
+            "timedUpdateCron": cfg["timed_update_cron"],
+            "timedUpdateEnabled": bool(cfg["timed_update_enabled"]),
+            "signinAt": _iso(min([v for v in (signin_at, retry_signin) if v > 0] or [0])),
+            "syncAt": _iso(min([v for v in (sync_at, retry_sync, retry_local) if v > 0] or [0])),
         }
 
     # ------------------------------------------------------------------ 公开接口（论坛通知）
