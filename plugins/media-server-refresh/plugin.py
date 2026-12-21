@@ -42,10 +42,17 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
 
 
 SOURCE_EVENTS = ("organizer.completed", "sync.completed")
+# 文件被删除/移走后，媒体服务器若未刷新会残留空壳条目（Emby 尤为明显）。
+# download.deleted 是宿主唯一与"删除"相关的广播事件；它不带文件路径，
+# 因此收到后走整库刷新（paths=[]），让媒体服务器自己发现并移除失效条目。
+DELETE_EVENTS = ("download.deleted",)
 REFRESH_EVENT = "media-server-refresh.run"
+FULL_REFRESH_EVENT = "media-server-refresh.full_refresh"
 PENDING_KEY = "pending_paths"
 RETRY_KEY = "pending_retries"
 MAX_RETRIES = 3
+FULL_REFRESH_KEY = "last_full_refresh_at"
+SCHEDULE_TOLERANCE_SECONDS = 15
 
 
 class MediaServerRefreshPlugin(PluginBase):
@@ -63,19 +70,60 @@ class MediaServerRefreshPlugin(PluginBase):
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
-        return await self._refresh(
-            context, paths=[], source=str(getattr(context, "trigger", "manual"))
-        )
+        trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
+        if trigger == "scheduled":
+            # 宿主按 manifest.schedule_seconds 固定唤醒（默认每分钟）。
+            # 真正的整库刷新间隔由配置项控制，未到点返回 idle：
+            # 宿主不会把 idle 的计划运行写入运行记录，避免刷屏。
+            interval_hours = self._full_refresh_interval_hours(context)
+            if interval_hours <= 0:
+                return {"status": "idle", "reason": "full_refresh_disabled"}
+            if not bool(context.config.get("enabled", False)):
+                return {"status": "idle", "reason": "disabled"}
+            last = self._last_full_refresh(context)
+            now = time.time()
+            if last is not None and now - last < interval_hours * 3600 - SCHEDULE_TOLERANCE_SECONDS:
+                return {"status": "idle", "reason": "interval_not_reached"}
+            result = await self._refresh(context, paths=[], source="scheduled_full_refresh")
+            if (result.get("status") or "") != "failed":
+                try:
+                    context.state.scoped("media-server-refresh").set(FULL_REFRESH_KEY, now)
+                except Exception:  # noqa: BLE001
+                    pass
+            return result
+        # 手动运行：立即整库刷新，不受节流限制。
+        return await self._refresh(context, paths=[], source=trigger)
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> dict[str, Any]:
+        if event.type == FULL_REFRESH_EVENT:
+            return await self._refresh(context, paths=[], source="delete_full_refresh")
         if event.type == REFRESH_EVENT:
             return await self._drain(context)
-        if event.type not in SOURCE_EVENTS:
-            return {"status": "skipped", "reason": "unsupported_event"}
         if not bool(context.config.get("enabled", False)):
             return {"status": "skipped", "reason": "disabled"}
         if not await self._selected_servers(context):
             return {"status": "skipped", "reason": "no_media_servers"}
+
+        # 删除事件不带路径，无法精准刷新；排程一次整库刷新，
+        # 让媒体服务器扫描并移除已不存在文件的空壳条目。
+        if event.type in DELETE_EVENTS:
+            try:
+                delay = max(0, int(context.config.get("delay") or 0))
+            except (TypeError, ValueError):
+                delay = 0
+            scheduled = context.jobs.schedule_event(
+                FULL_REFRESH_EVENT,
+                {},
+                key=f"deleted:{uuid.uuid4().hex}",
+                delay_seconds=delay,
+                survive_restart=True,
+            )
+            if not scheduled:
+                return {"status": "pending", "reason": "queue_full", "delay_seconds": delay}
+            return {"status": "pending", "reason": "delete_full_refresh", "delay_seconds": delay}
+
+        if event.type not in SOURCE_EVENTS:
+            return {"status": "skipped", "reason": "unsupported_event"}
 
         paths = self._event_paths(event.data)
         if not paths:
@@ -302,6 +350,21 @@ class MediaServerRefreshPlugin(PluginBase):
                     paths.append(path)
                     break
         return paths
+
+    @staticmethod
+    def _full_refresh_interval_hours(context: PluginContext) -> float:
+        try:
+            return max(0.0, float(context.config.get("full_refresh_interval_hours") or 0))
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
+    def _last_full_refresh(context: PluginContext) -> float | None:
+        try:
+            value = context.state.scoped("media-server-refresh").get(FULL_REFRESH_KEY)
+            return float(value) if value is not None else None
+        except Exception:  # noqa: BLE001
+            return None
 
     @staticmethod
     def _save_state(context: PluginContext, summary: dict[str, Any]) -> None:

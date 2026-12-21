@@ -1,7 +1,7 @@
 {
   "id": "media-server-refresh",
   "name": "媒体库服务器刷新",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "入库后自动刷新Emby/Jellyfin/Plex服务器海报墙。",
   "icon": "mdi-refresh",
   "api_version": 1,
@@ -13,11 +13,13 @@
   "capabilities": [
     "media_server_controller"
   ],
-  "schedule_seconds": 0,
+  "schedule_seconds": 60,
   "events": [
     "organizer.completed",
     "sync.completed",
-    "media-server-refresh.run"
+    "download.deleted",
+    "media-server-refresh.run",
+    "media-server-refresh.full_refresh"
   ],
   "config_schema": {
     "layout": {
@@ -56,6 +58,18 @@
           "minimum": 0
         },
         "icon": "mdi-timer-outline"
+      },
+      {
+        "key": "full_refresh_interval_hours",
+        "input_type": "number",
+        "label": "定时整库刷新间隔（小时）",
+        "default": 0,
+        "placeholder": "0",
+        "validation": {
+          "minimum": 0
+        },
+        "icon": "mdi-clock-outline",
+        "description": "大于 0 时，每隔该小时数做一次整库扫描，可清除文件删除后残留的空壳条目；0 表示关闭。"
       }
     ]
   }
