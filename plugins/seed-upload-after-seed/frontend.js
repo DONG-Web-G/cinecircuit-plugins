@@ -704,7 +704,8 @@ export function install(sdk) {
       }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
       // 目录配置折叠（与 CC 网盘「整理 → 目录配置」一致：标题左侧有折叠按钮）
-      const dirCollapsed = ref(false);
+      // 打开配置页时默认折叠（用户要求），点箭头展开
+      const dirCollapsed = ref(true);
       const picker = ref({ open: false, row: -1, key: "", title: "" });
       function openPicker(index, key, title) {
         const item = pairs.value[index] || {};
