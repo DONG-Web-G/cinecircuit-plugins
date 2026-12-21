@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -42,7 +43,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.8"
+PLUGIN_VERSION = "1.0.10"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -162,6 +163,32 @@ def _date_part(value: Any) -> str:
     return str(value or "").strip().split("T", 1)[0]
 
 
+def _parse_season(value: Any) -> Optional[int]:
+    """把订阅季数字段解析为整数。
+
+    CineCircuit 的订阅 season 既可能是整数 1、字符串 "1"，也可能是带前缀的
+    "S01"/"S1"/"Season 1" 等格式；旧实现直接 int() 会把带前缀的值判为失败并
+    静默跳过整条订阅（当天有更新也不会提醒）。这里统一兼容常见写法。
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    text = str(value).strip()
+    if not text:
+        return None
+    if text.isdigit():
+        number = int(text)
+        return number if number >= 0 else None
+    match = re.search(r"(?:season\s*)?s?(\d+)", text, re.IGNORECASE)
+    if match:
+        number = int(match.group(1))
+        return number if number >= 0 else None
+    return None
+
+
 def _extract_episodes(detail: Any, season: int) -> List[Dict[str, Any]]:
     if not isinstance(detail, dict):
         return []
@@ -216,11 +243,11 @@ class SubscribeReminderPlugin(PluginBase):
         self, context: PluginContext, item: Dict[str, Any], today: str
     ) -> Optional[Dict[str, Any]]:
         season_raw = _sub_field(item, "season")
-        if season_raw in (None, ""):
-            return None
-        try:
-            season = int(season_raw)
-        except (TypeError, ValueError):
+        season = _parse_season(season_raw)
+        if season is None:
+            context.logger.warning(
+                f"订阅 {_sub_field(item, 'title', 'name') or '未知'} 的季数 {season_raw!r} 无法解析，跳过电视剧提醒"
+            )
             return None
         source_key = str(_sub_field(item, "source_key", "identity_source_key") or "").strip()
         source_id = str(_sub_field(item, "source_id", "identity_source_id") or "").strip()

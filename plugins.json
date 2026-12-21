@@ -727,7 +727,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.9",
+        "version": "1.0.10",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -854,8 +854,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.9-371c9291ac268b3e.zip",
-      "sha256": "371c9291ac268b3e83133d7e11825334f56490fad0205c4da297aeb3a6d9469f",
+      "package_url": "packages/subscribereminder-1.0.10-e231f983bd549288.zip",
+      "sha256": "e231f983bd549288ec4b94ce5d4a534cedb28ebefb175b3547a84d9bb20b8e28",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
