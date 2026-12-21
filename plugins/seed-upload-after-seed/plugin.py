@@ -2,26 +2,26 @@
 
 工作方式（只做本地文件移动，不直接上传）：
 1. 定时巡检 qBittorrent / Transmission 的已完成种子；
-2. 任务的保存路径位于「本地保种目录」内（例如 /media1/downloads/seed）；
+2. 任务的保存路径位于某一行「保种目录」内；
 3. 任务已完成、做种时长达到「最短保种时间」；
-4. 把本地源文件/目录从保种目录【移动】到「115 上传目录」
-   （例如 /media1/downloads/115），例如：
-       /media1/downloads/seed/电视剧/国漫/xxx/
-    -> /media1/downloads/115/电视剧/国漫/xxx/
+4. 按「目录对应（每行一组）」把本地源文件/目录【移动】到该行右侧的
+   「115 上传目录」：
+       /media1/downloads/seed/电视剧/国漫/xxx
+       /media1/downloads/115/电视剧/国漫/xxx
+   对应关系与 CineCircuit 的「目录配置」一致（一行一组，从上到下）。
 5. CineCircuit 的 115 网盘「上传整理」已启用目录监控（monitor_type=directory），
    检测到 115 上传目录出现新文件后会自动上传到网盘，插件不直接调用上传接口。
 
 设计要点：
-- 支持「保种目录 → 115 上传目录」根目录前缀映射（可多组，一行一组
-  「保种目录=>上传目录」，不填写时自动成对匹配同名的 115 上传目录）。
-- 移动时先在同一文件系统内 rename（快），rename 不可行时回退为
-  copy + 校验大小 + 删除源文件（支持跨文件系统/挂载点）。
-- 目标目录若已存在同名文件（已存在），默认跳过，避免覆盖。
+- 「目录对应」每行一组「保种目录 => 上传目录」，一行只对应一个目标，
+  目录多时不会因为顺序错位而串目录。
+- 移动时先在同一文件系统内 rename（快），跨文件系统回退为 shutil.move。
+- 目标目录已存在同名文件/目录时跳过，不覆盖。
 - 每个任务的状态持久化在插件状态里（waiting/moved/dry_run/skipped/failed），
   已移动的任务不会因为再次巡检重复处理。
 - 默认 dry_run=true：只记录命中任务与计划移动路径，不真正移动文件。
-- 同时提供「统计页面」（page/snapshot 接口）：显示保种等待中、已移动、
-  已完成数量与最近记录。
+- 同时提供「统计页面」（page/snapshot 接口）：显示保种等待中、已移动数量
+  与最近记录。
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.2.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -160,9 +160,7 @@ def _default_config() -> Dict[str, Any]:
         "dry_run": True,
         "notification_enabled": False,
         "downloaders": [],
-        "seed_paths": "/media1/downloads/seed\n/media2/downloads/seed",
-        "upload_paths": "/media1/downloads/115\n/media2/downloads/115",
-        "path_mappings": "",
+        "dir_pairs": "/media1/downloads/seed => /media1/downloads/115\n/media2/downloads/seed => /media2/downloads/115",
         "min_seed_hours": 72,
         "check_interval_minutes": 30,
         "required_tags": "",
@@ -181,9 +179,13 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     cfg["run_once"] = _to_bool(raw.get("run_once"), False)
     if "downloaders" in raw:
         cfg["downloaders"] = _split_values(raw.get("downloaders"))
-    for key in ("seed_paths", "upload_paths", "required_tags", "exclude_tags", "path_mappings"):
+    for key in ("dir_pairs", "required_tags", "exclude_tags"):
         if key in raw and raw.get(key) is not None:
             cfg[key] = str(raw.get(key) or "")
+    # 兼容旧配置（1.1.0 的 seed_paths / upload_paths / path_mappings）
+    legacy_pairs = _legacy_pairs(raw)
+    if legacy_pairs and "dir_pairs" not in raw:
+        cfg["dir_pairs"] = "\n".join(f"{src} => {dst}" for src, dst in legacy_pairs)
     if "min_seed_hours" in raw:
         cfg["min_seed_hours"] = max(1, _to_int(raw.get("min_seed_hours"), 72))
     if "check_interval_minutes" in raw:
@@ -191,7 +193,44 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     return cfg
 
 
-def _path_roots(text: Any) -> List[str]:
+def _split_pair_line(line: str) -> Optional[Tuple[str, str]]:
+    """解析一行「保种目录 => 上传目录」（支持 =>、->、=）。"""
+    text = str(line or "").strip()
+    if not text or text.startswith("#"):
+        return None
+    for sep in ("=>", "->", "="):
+        if sep in text:
+            left, right = text.split(sep, 1)
+            src = _norm_path(left.strip())
+            dst = _norm_path(right.strip())
+            if src.startswith("/") and dst.startswith("/"):
+                return src, dst
+            return None
+    return None
+
+
+def _explicit_pairs(config: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """解析「目录对应」配置：每行一组，一行就是一个「保种目录 => 上传目录」。"""
+    pairs: List[Tuple[str, str]] = []
+    for line in str(config.get("dir_pairs") or "").replace("，", ",").replace("\r", "\n").split("\n"):
+        for piece in [line]:
+            parsed = _split_pair_line(piece)
+            if parsed:
+                pairs.append(parsed)
+    return pairs
+
+
+def _legacy_pairs(raw: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """从 1.1.0 的 seed_paths/upload_paths/path_mappings 推导出目录对应。"""
+    pairs = _split_pair_mappings(raw.get("path_mappings"))
+    if pairs:
+        return pairs
+    seeds = _legacy_roots(raw.get("seed_paths"))
+    uploads = _legacy_roots(raw.get("upload_paths"))
+    return [(src, dst) for src, dst in zip(seeds, uploads)]
+
+
+def _legacy_roots(text: Any) -> List[str]:
     roots: List[str] = []
     for line in _split_lines(text):
         path = _norm_path(line)
@@ -200,64 +239,52 @@ def _path_roots(text: Any) -> List[str]:
     return roots
 
 
-def _seed_roots(config: Dict[str, Any]) -> List[str]:
-    return _path_roots(config.get("seed_paths"))
-
-
-def _upload_roots(config: Dict[str, Any]) -> List[str]:
-    return _path_roots(config.get("upload_paths"))
-
-
-def _explicit_pairs(config: Dict[str, Any]) -> List[Tuple[str, str]]:
-    """解析「保种目录 => 上传目录」显式映射（一行一组，支持 = 或 =>）。"""
+def _split_pair_mappings(text: Any) -> List[Tuple[str, str]]:
     pairs: List[Tuple[str, str]] = []
-    for line in _split_lines(config.get("path_mappings")):
-        for sep in ("=>", "->", "="):
-            if sep in line:
-                left, right = line.split(sep, 1)
-                src = _norm_path(left.strip())
-                dst = _norm_path(right.strip())
-                if src.startswith("/") and dst.startswith("/"):
-                    pairs.append((src, dst))
-                break
+    for line in _split_lines(text):
+        parsed = _split_pair_line(line)
+        if parsed:
+            pairs.append(parsed)
     return pairs
 
 
-def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
-    """根据任务的保存路径决定它要移动到的 115 上传目录根。
+def _seed_roots(config: Dict[str, Any]) -> List[str]:
+    """所有保种目录（「目录对应」每行左侧）。"""
+    roots: List[str] = []
+    for src, _dst in _explicit_pairs(config):
+        if src not in roots:
+            roots.append(src)
+    return roots
 
-    规则顺序：
-    1. 「保种目录 => 上传目录」显式映射（最长前缀匹配）；
-    2. 按索引配对：保种目录与上传目录一一对应（例如 /media1/downloads/seed
-       -> /media1/downloads/115、/media2/downloads/seed -> /media2/downloads/115）；
-    3. 无法匹配时返回空字符串（该任务会被跳过并记录原因）。
-    """
+
+def _upload_roots(config: Dict[str, Any]) -> List[str]:
+    """所有 115 上传目录（「目录对应」每行右侧）。"""
+    roots: List[str] = []
+    for _src, dst in _explicit_pairs(config):
+        if dst not in roots:
+            roots.append(dst)
+    return roots
+
+
+def _pair_for_save_path(save_path: str, config: Dict[str, Any]) -> Tuple[str, str]:
+    """找到 save_path 所属的（保种目录, 115上传目录）对应；选最长前缀匹配。"""
     save_path = _norm_path(save_path)
     if not save_path:
-        return ""
-    pairs = _explicit_pairs(config)
-    # 最长前缀优先（显式映射优先于自动配对）
-    matched = [(src, dst) for src, dst in pairs if save_path == src or save_path.startswith(src.rstrip("/") + "/")]
-    if matched:
-        matched.sort(key=lambda item: len(item[0]), reverse=True)
-        return matched[0][1]
-
-    seeds = _seed_roots(config)
-    uploads = _upload_roots(config)
-    if not seeds or not uploads:
-        return ""
-    # 先按索引配对
-    indexed: List[Tuple[str, str]] = list(zip(seeds, uploads))
-    for src, dst in indexed:
+        return "", ""
+    matched: List[Tuple[str, str]] = []
+    for src, dst in _explicit_pairs(config):
         if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
-            return dst
-    # 若只有一个上传目录且多个保种目录（如 /media1/seed -> /media2/115 的情况），
-    # 使用第一个上传目录作为兜底目标。
-    if len(uploads) == 1:
-        for src in seeds:
-            if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
-                return uploads[0]
-    return ""
+            matched.append((src, dst))
+    if not matched:
+        return "", ""
+    matched.sort(key=lambda item: len(item[0]), reverse=True)
+    return matched[0]
+
+
+def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
+    """根据任务的保存路径，返回该行对应的 115 上传目录；找不到返回空。"""
+    _src, dst = _pair_for_save_path(save_path, config)
+    return dst
 
 
 def _tag_sets(config: Dict[str, Any]) -> Tuple[set, set]:
@@ -289,10 +316,8 @@ def _enable_config_errors(context: PluginContext) -> List[str]:
     cfg = _normalize_config(dict(context.config or {}))
     if not cfg["enabled"]:
         errors.append("请先在插件配置中开启「启用保种后自动移动到 115 上传目录」")
-    if not _seed_roots(cfg):
-        errors.append("「本地保种目录」需填写至少一个绝对路径（以 / 开头）")
-    if not _upload_roots(cfg):
-        errors.append("「115 上传目录」需填写至少一个绝对路径（以 / 开头）")
+    if not _explicit_pairs(cfg):
+        errors.append("「目录对应」需至少填写一行「保种目录 => 115 上传目录」，两侧都要是以 / 开头的绝对路径")
     return errors
 
 
@@ -482,13 +507,8 @@ def _relative_for_source(source: str, seed_root: str) -> str:
 
 
 def _find_seed_root_for_path(save_path: str, config: Dict[str, Any]) -> str:
-    save_path = _norm_path(save_path)
-    seeds = _seed_roots(config)
-    matched = [root for root in seeds if save_path == root or save_path.startswith(root.rstrip("/") + "/")]
-    if matched:
-        matched.sort(key=len, reverse=True)
-        return matched[0]
-    return ""
+    src, _dst = _pair_for_save_path(save_path, config)
+    return src
 
 
 def _dedupe_destination(dest: str, source: str) -> str:
@@ -604,8 +624,6 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         main = _host_main_config()
         downloaders = self._active_downloaders(cfg, main)
         now = time.time()
-        seeds = _seed_roots(cfg)
-        uploads = _upload_roots(cfg)
         required_tags, excluded_tags = _tag_sets(cfg)
         min_seconds = max(1, _to_int(cfg.get("min_seed_hours"), 72)) * 3600.0
         dry_run = bool(cfg.get("dry_run", True))
@@ -630,7 +648,8 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 scanned += 1
                 save_path = _norm_path(task.get("save_path") or "")
-                if not save_path or not _under_any(save_path, seeds):
+                pair_src, pair_dst = _pair_for_save_path(save_path, cfg)
+                if not save_path or not pair_src:
                     continue
                 if not _is_completed(task):
                     continue
@@ -683,14 +702,14 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, "本地源文件不存在"))
                     continue
 
-                seed_root = _find_seed_root_for_path(save_path, cfg)
-                upload_root = _resolve_upload_root(save_path, cfg, media_type=str(task.get("media_type") or ""))
+                seed_root = pair_src
+                upload_root = pair_dst
                 if not upload_root:
                     skipped += 1
-                    state.update({"stage": STAGE_SKIPPED, "detail": "未找到对应的 115 上传目录"})
+                    state.update({"stage": STAGE_SKIPPED, "detail": "目录对应中未找到该任务的 115 上传目录"})
                     _save_task_state(context, key, state)
                     processed[key] = state
-                    records.append(self._record(downloader, state, "未找到对应的 115 上传目录"))
+                    records.append(self._record(downloader, state, "目录对应中未找到该任务的 115 上传目录"))
                     continue
 
                 rel = _relative_for_source(source, seed_root)
@@ -748,8 +767,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "moved": moved,
             "skipped": skipped,
             "failed": failed,
-            "seed_roots": seeds,
-            "upload_roots": uploads,
+            "dir_pairs": [{"seed_dir": a, "upload_dir": b} for a, b in _explicit_pairs(cfg)],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "records": records[:50],
         }
@@ -815,8 +833,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "dry_run": bool(cfg.get("dry_run", True)),
             "notification_enabled": bool(cfg.get("notification_enabled", False)),
             "downloaders": [d["name"] for d in downloaders],
-            "seed_roots": _seed_roots(cfg),
-            "upload_roots": _upload_roots(cfg),
+            "dir_pairs": [{"seed_dir": a, "upload_dir": b} for a, b in _explicit_pairs(cfg)],
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
             "counts": {

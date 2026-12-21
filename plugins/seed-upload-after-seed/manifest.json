@@ -1,8 +1,8 @@
 {
   "id": "seed-upload-after-seed",
   "name": "保种到期移到 115 上传目录",
-  "version": "1.1.0",
-  "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
+  "version": "1.2.0",
+  "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
   "icon": "mdi-cloud-upload-outline",
   "api_version": 1,
   "entrypoint": "plugin:SeedUploadAfterSeedPlugin",
@@ -52,36 +52,15 @@
         "icon": "mdi-download-network-outline"
       },
       {
-        "key": "seed_paths",
+        "key": "dir_pairs",
         "input_type": "textarea",
-        "label": "本地保种目录",
-        "default": "/media1/downloads/seed\n/media2/downloads/seed",
-        "placeholder": "每行一个绝对路径（也可用逗号分隔）。只处理保存路径位于这些目录下的任务。",
-        "rows": 3,
+        "label": "目录对应（每行一组：保种目录 => 115 上传目录）",
+        "default": "/media1/downloads/seed => /media1/downloads/115\n/media2/downloads/seed => /media2/downloads/115",
+        "placeholder": "从上到下顺序匹配，每行一组\n/media1/downloads/seed => /media1/downloads/115\n/media2/downloads/seed => /media2/downloads/115",
+        "rows": 4,
         "span": true,
-        "icon": "mdi-folder-multiple-outline"
-      },
-      {
-        "key": "upload_paths",
-        "input_type": "textarea",
-        "label": "115 上传目录",
-        "default": "/media1/downloads/115\n/media2/downloads/115",
-        "placeholder": "每行一个绝对路径（也可用逗号分隔）。这是 CineCircuit 115 网盘「上传整理」监控的本地目录。",
-        "rows": 3,
-        "span": true,
-        "description": "与「本地保种目录」按顺序一一对应（如 /media1/downloads/seed -> /media1/downloads/115）。",
-        "icon": "mdi-cloud-upload-outline"
-      },
-      {
-        "key": "path_mappings",
-        "input_type": "textarea",
-        "label": "目录映射（可选）",
-        "default": "",
-        "placeholder": "保种目录 => 上传目录，每行一组\nex. /media1/downloads/seed => /media1/downloads/115",
-        "rows": 3,
-        "span": true,
-        "description": "多个目录顺序不对应时填写；显式映射优先于按顺序对应。",
-        "icon": "mdi-arrow-right-bold-box-outline"
+        "description": "左侧是本地保种目录，右侧是对应要移动到的 115 上传目录（也是 CC 115「上传整理」监控的本地目录）。一行只对应一个目标，目录多时不会串目录。",
+        "icon": "mdi-folder-swap-outline"
       },
       {
         "key": "min_seed_hours",

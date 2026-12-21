@@ -216,7 +216,7 @@ export function install(sdk) {
               h(ui.Chip, { size: "small", variant: "tonal", color: snap.enabled ? "success" : "warning" },
                 { default: () => (snap.enabled ? "运行中" : "未启用") }),
               h("span", null, "下载器 " + ((snap.downloaders || []).join("、") || "未选择")),
-              h("span", null, "保种目录 " + ((snap.seed_roots || []).join("、") || "未设置")),
+              h("span", null, "目录对应 " + ((snap.dir_pairs || []).map((p) => (p.seed_dir || "") + " → " + (p.upload_dir || "")).join("；") || "未设置")),
               h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
               h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
               h("span", null, "最近运行 " + (lastRun.time || "-")),
