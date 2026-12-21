@@ -3,6 +3,11 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.2.4] - 2026-12-21
+
+- 修复目录选择器报错「Plugin requests must use the controlled /plugins/ endpoint」：插件前端只能请求 `/plugins/<id>/api/` 端点，现改为调用插件自己的 `api/local-folders?path=...`，由后端用宿主环境列出本地目录（返回 current/parent/folders，与 CC `/config/local-folders` 结构一致）。
+- 兼容手写：目录选择器写入的路径同样拼进 `dir_pairs` 文本，手动输入的路径继续有效。
+
 ## [1.2.3] - 2026-12-21
 
 - 目录配置每行的两个输入框增加「目录选择器」按钮：点击打开与 CC「本地目录选择器」风格一致的弹窗（面包屑 + 文件夹列表 + 底部「选择当前目录」），通过 `/config/local-folders` 浏览并选择本地目录；

@@ -40,7 +40,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.2.3"
+PLUGIN_VERSION = "1.2.4"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -400,6 +400,42 @@ def _host_main_config() -> Dict[str, Any]:
     except Exception:  # noqa: BLE001
         pass
     return {}
+
+
+def _local_folder_listing(path: str) -> Dict[str, Any]:
+    """列出容器内本地目录（与 CC /config/local-folders 返回结构一致）。"""
+    requested = str(path or "").strip() or "/"
+    target = None
+    try:
+        candidate = Path(requested).expanduser()
+        if candidate.is_dir():
+            target = candidate.resolve()
+        else:
+            parent_candidate = candidate.parent
+            if parent_candidate.is_dir():
+                target = parent_candidate.resolve()
+    except Exception:  # noqa: BLE001
+        target = None
+    if target is None:
+        target = Path("/")
+    folders: List[Dict[str, str]] = []
+    try:
+        children = sorted(target.iterdir(), key=lambda item: item.name.lower())
+    except OSError as error:
+        raise ValueError(f"无法读取本地目录：{error}") from error
+    for child in children:
+        try:
+            if child.is_dir():
+                folders.append({"name": child.name, "path": str(child.resolve())})
+        except OSError:
+            continue
+    parent = target.parent if target.parent != target else None
+    return {
+        "current": str(target),
+        "parent": str(parent) if parent else "",
+        "folders": folders,
+        "roots": [],
+    }
 
 
 def _host_downloaders(main: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -799,11 +835,27 @@ class SeedUploadAfterSeedPlugin(PluginBase):
 
     # ------------------------------------------------------------ API
     async def handle_api(self, request: Any, context: PluginContext) -> Dict[str, Any]:
-        action = str(getattr(request, "action", "") or "").strip().lower()
+        raw_action = str(getattr(request, "action", "") or "").strip()
+        query: Dict[str, str] = {}
+        if "?" in raw_action:
+            raw_action, _, query_string = raw_action.partition("?")
+            for piece in query_string.split("&"):
+                if "=" in piece:
+                    k, v = piece.split("=", 1)
+                    query[k] = v
+        action = raw_action.strip().lower()
         method = str(getattr(request, "method", "GET") or "GET").upper()
+        if not query:
+            ctx_query = getattr(request, "query", None)
+            if isinstance(ctx_query, dict):
+                query = {str(k): str(v) for k, v in ctx_query.items()}
         cfg = _normalize_config(dict(context.config or {}))
         if action in {"page", "status"} and method == "GET":
             return {"success": True, "data": self._page_snapshot(context, cfg)}
+        if action in {"local-folders", "local_folders"} and method == "GET":
+            from urllib.parse import unquote
+            requested = unquote(str(query.get("path") or "/"))
+            return {"success": True, "data": _local_folder_listing(requested)}
         if action == "scan" and method == "POST":
             summary = await self._scan_and_move(context, {**cfg, "dry_run": True}, trigger="manual")
             return {"success": True, "data": summary}

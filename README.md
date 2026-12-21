@@ -24,7 +24,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | bilibili-explore | B站探索 | 1.0.2 |
 | magicflow | 魔流 | 1.1.12 |
 | subscribeassistantenhanced | 订阅助手（增强版） | 0.8.1.11 |
-| seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.2.3 |
+| seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.2.4 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构

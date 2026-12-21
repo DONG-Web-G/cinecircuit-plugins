@@ -3303,7 +3303,7 @@
       "manifest": {
         "id": "seed-upload-after-seed",
         "name": "保种到期移到 115 上传目录",
-        "version": "1.2.3",
+        "version": "1.2.4",
         "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
@@ -3419,8 +3419,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.2.3-1f2271b48a9b3c7c.zip",
-      "sha256": "1f2271b48a9b3c7ca775c2940a66c6a041321a5bc8bbc5eb62c0102fc0cf7d1f",
+      "package_url": "packages/seed-upload-after-seed-1.2.4-6ddba5a0b97f31bb.zip",
+      "sha256": "6ddba5a0b97f31bbe42196ea969a75fb5695366b071e8c80621040d9ff05a21d",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"

@@ -439,7 +439,7 @@ export function install(sdk) {
         loading.value = true;
         error.value = "";
         try {
-          const res = await sdk.request("/config/local-folders?path=" + encodeURIComponent(target), { method: "GET" });
+          const res = await api("local-folders?path=" + encodeURIComponent(target), { method: "GET" });
           if (my !== seq) return;
           const data = (res && res.data) || res || {};
           current.value = normPath(data.current || target);
