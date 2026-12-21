@@ -1,6 +1,6 @@
 // CineCircuit frontend extension for the seed-upload-after-seed plugin.
 export function install(sdk) {
-  const { defineComponent, h, ref, onMounted, onUnmounted } = sdk.vue;
+  const { defineComponent, h, ref, watch, onMounted, onUnmounted } = sdk.vue;
   const tokens = sdk.ui.tokens;
   const ui = sdk.ui.components;
   const PLUGIN_ID = "seed-upload-after-seed";
@@ -373,6 +373,283 @@ export function install(sdk) {
       };
     },
   });
+
+
+  // ------------------------------------------------------------------
+  // 配置页：目录配置（逐行成对：本地保种目录 -> 115 上传目录）
+  // 与 CineCircuit 网盘「整理 → 目录配置」一致：每行左保种目录、右上传目录，
+  // 可添加 / 复制 / 上移 / 下移 / 删除；其余配置项仍用宿主 SchemaFields 渲染。
+  // ------------------------------------------------------------------
+  function parsePairsText(text) {
+    const result = [];
+    const lines = String(text || "").replace(/，/g, ",").replace(/\r/g, "\n").split("\n");
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      let sep = "";
+      for (const cand of ["=>", "->", "="]) {
+        if (line.includes(cand)) { sep = cand; break; }
+      }
+      if (!sep) continue;
+      const idx = line.indexOf(sep);
+      const left = line.slice(0, idx).trim().replace(/\\/g, "/");
+      const right = line.slice(idx + sep.length).trim().replace(/\\/g, "/");
+      if (left && right) result.push({ seed_dir: left, upload_dir: right });
+    }
+    return result;
+  }
+
+  function pairsToText(pairs) {
+    return (pairs || []).filter((p) => p && (p.seed_dir || p.upload_dir))
+      .map((p) => String(p.seed_dir || "").trim() + " => " + String(p.upload_dir || "").trim())
+      .join("\n");
+  }
+
+  const PairsConfigEditor = defineComponent({
+    name: "SeedUploadConfigEditor",
+    inheritAttrs: false,
+    props: {
+      modelValue: { type: Object, required: true },
+      fields: { type: Array, default: () => [] },
+      disabled: Boolean,
+    },
+    emits: ["update:modelValue"],
+    setup(props, { emit, attrs }) {
+      const tokens = sdk.ui.tokens;
+      const SchemaFields = ui.SchemaFields;
+
+      // 目录对编辑状态：一开始就用 modelValue.dir_pairs 解析成行
+      const pairs = ref(parsePairsText(props.modelValue && props.modelValue.dir_pairs));
+      if (!pairs.value.length) {
+        pairs.value = [
+          { seed_dir: "/media1/downloads/seed", upload_dir: "/media1/downloads/115" },
+          { seed_dir: "/media2/downloads/seed", upload_dir: "/media2/downloads/115" },
+        ];
+      }
+      const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
+      const syncFromModel = () => {
+        const incoming = String((props.modelValue && props.modelValue.dir_pairs) || "");
+        if (incoming !== lastEmitted.value) {
+          lastEmitted.value = incoming;
+          pairs.value = parsePairsText(incoming);
+        }
+      };
+
+      function emitPairs(next) {
+        pairs.value = next;
+        const text = pairsToText(next);
+        lastEmitted.value = text;
+        emit("update:modelValue", { ...props.modelValue, dir_pairs: text });
+      }
+      function updatePair(index, key, value) {
+        const next = pairs.value.map((p, i) => i === index ? { ...p, [key]: value } : p);
+        emitPairs(next);
+      }
+      function addPair() {
+        emitPairs([...pairs.value, { seed_dir: "", upload_dir: "" }]);
+      }
+      function copyPair(index) {
+        const next = pairs.value.slice();
+        next.splice(index + 1, 0, { ...pairs.value[index] });
+        emitPairs(next);
+      }
+      function removePair(index) {
+        emitPairs(pairs.value.filter((_, i) => i !== index));
+      }
+      function movePair(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target >= pairs.value.length) return;
+        const next = pairs.value.slice();
+        const tmp = next[index]; next[index] = next[target]; next[target] = tmp;
+        emitPairs(next);
+      }
+
+      function fieldByKey(key) {
+        return (props.fields || []).filter((f) => f && f.key === key);
+      }
+      function updateField(next) {
+        emit("update:modelValue", { ...props.modelValue, ...next });
+      }
+      function onSchemaUpdate(next) {
+        // SchemaFields 处理其它字段时不要覆盖 dir_pairs（目录对由本组件维护）
+        const merged = { ...next };
+        if (merged.dir_pairs !== pairsToText(pairs.value)) merged.dir_pairs = pairsToText(pairs.value);
+        emit("update:modelValue", merged);
+      }
+
+      const iconBtn = (icon, onClick, title, extra) => h(ui.Button, {
+        icon: icon, size: "small", variant: "text", "aria-label": title, title: title,
+        disabled: props.disabled,
+        ...extra,
+        onClick: onClick,
+      });
+
+      if (watch) { watch(() => props.modelValue && props.modelValue.dir_pairs, syncFromModel); }
+
+      return () => {
+        const fieldWrap = (key, extra) => {
+          const f = fieldByKey(key);
+          if (!f.length) return null;
+          return h(SchemaFields, {
+            modelValue: props.modelValue,
+            disabled: props.disabled,
+            pluginId: PLUGIN_ID,
+            compact: true,
+            fields: f,
+            ...(extra || {}),
+            "onUpdate:modelValue": onSchemaUpdate,
+          });
+        };
+
+        const rowCard = (item, index) => h("div", {
+          key: index,
+          style: {
+            border: "1px solid " + tokens.border,
+            borderRadius: "12px",
+            background: tokens.surface,
+            padding: "12px 14px",
+            display: "grid",
+            gap: "10px",
+          },
+        }, [
+          h("div", {
+            style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" },
+          }, [
+            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 } }, [
+              h("span", {
+                style: {
+                  display: "inline-flex", alignItems: "center", justifyContent: "center",
+                  width: "26px", height: "26px", borderRadius: "8px",
+                  background: tokens.mutedSurface, color: tokens.mutedText, fontSize: "12px", fontWeight: 600,
+                },
+              }, String(index + 1)),
+              h("div", {
+                style: { fontSize: "13px", fontWeight: 600, color: tokens.text },
+              }, "保种目录 → 115 上传目录"),
+            ]),
+            h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 } }, [
+              iconBtn("mdi-content-copy", () => copyPair(index), "复制此行"),
+              iconBtn("mdi-arrow-up", () => movePair(index, -1), "上移", { disabled: props.disabled || index === 0 }),
+              iconBtn("mdi-arrow-down", () => movePair(index, 1), "下移", { disabled: props.disabled || index === pairs.value.length - 1 }),
+              iconBtn("mdi-close", () => removePair(index), "删除此行", { color: "error" }),
+            ]),
+          ]),
+          h("div", {
+            style: {
+              display: "grid",
+              gap: "10px",
+              gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+              alignItems: "center",
+            },
+          }, [
+            h(ui.TextField, {
+              label: "本地保种目录",
+              placeholder: "/media1/downloads/seed",
+              modelValue: item.seed_dir || "",
+              "onUpdate:modelValue": (v) => updatePair(index, "seed_dir", String(v || "")),
+              disabled: props.disabled,
+              variant: "outlined",
+              density: "comfortable",
+              hideDetails: true,
+              "prepend-inner-icon": "mdi-folder-outline",
+            }),
+            h("span", { style: { color: tokens.mutedText, fontSize: "18px" } }, "→"),
+            h(ui.TextField, {
+              label: "115 上传目录",
+              placeholder: "/media1/downloads/115",
+              modelValue: item.upload_dir || "",
+              "onUpdate:modelValue": (v) => updatePair(index, "upload_dir", String(v || "")),
+              disabled: props.disabled,
+              variant: "outlined",
+              density: "comfortable",
+              hideDetails: true,
+              "prepend-inner-icon": "mdi-cloud-upload-outline",
+            }),
+          ]),
+        ]);
+
+        const sectionTitle = (title, desc) => h("div", {
+          style: { display: "flex", alignItems: "flex-start", gap: "10px", padding: "2px 2px 0" },
+        }, [
+          h("div", {
+            style: {
+              width: "34px", height: "34px", borderRadius: "10px", flexShrink: 0,
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              background: "rgba(var(--v-theme-primary), 0.12)", color: "rgb(var(--v-theme-primary))",
+            },
+          }, "📁"),
+          h("div", { style: { minWidth: 0 } }, [
+            h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, title),
+            h("div", { style: { marginTop: "2px", fontSize: "11.5px", color: tokens.mutedText, lineHeight: 1.4 } }, desc),
+          ]),
+        ]);
+
+        return h("div", {
+          class: "seed-upload-config",
+          style: { display: "grid", gap: "14px", minWidth: 0 },
+        }, [
+          // 目录配置区块（与 CC 网盘「整理 → 目录配置」一致的卡片行）
+          h("div", {
+            style: {
+              border: "1px solid " + tokens.border,
+              borderRadius: "14px",
+              background: tokens.mutedSurface,
+              padding: "14px",
+              display: "grid",
+              gap: "12px",
+            },
+          }, [
+            h("div", {
+              style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" },
+            }, [
+              sectionTitle(
+                "目录配置",
+                "按从上到下顺序匹配：每行左侧是本地保种目录，右侧是对应的 115 上传目录（CC 115 网盘「上传整理」监控的本地目录）。"
+              ),
+              h(ui.Button, {
+                size: "small",
+                variant: "tonal",
+                color: "primary",
+                prependIcon: "mdi-plus",
+                disabled: props.disabled,
+                onClick: addPair,
+              }, { default: () => "添加目录" }),
+            ]),
+            pairs.value.length
+              ? pairs.value.map((item, index) => rowCard(item, index))
+              : h("div", {
+                  style: { padding: "16px", textAlign: "center", fontSize: "12px", color: tokens.mutedText },
+                }, "还没有目录对应，点击右上角「添加目录」新增一行。"),
+          ]),
+
+          // 常规设置字段（除目录对之外）
+          ...(function () {
+            const others = (props.fields || []).filter((f) => f && f.key !== "dir_pairs");
+            // 把 enabled / notification_enabled / downloaders 等放前面，其余放后面，由 fields 顺序决定
+            if (!others.length) return [];
+            return [h(SchemaFields, {
+              modelValue: props.modelValue,
+              disabled: props.disabled,
+              pluginId: PLUGIN_ID,
+              extensionDomain: "plugin",
+              extensionKey: PLUGIN_ID,
+              fields: others,
+              "onUpdate:modelValue": onSchemaUpdate,
+            })];
+          })(),
+
+        ]);
+      };
+    },
+  });
+
+  if (sdk.registerEditor) {
+    sdk.registerEditor({
+      domain: "plugin",
+      key: PLUGIN_ID,
+      component: PairsConfigEditor,
+    });
+  }
 
   sdk.registerContribution({
     pluginId: PLUGIN_ID,
