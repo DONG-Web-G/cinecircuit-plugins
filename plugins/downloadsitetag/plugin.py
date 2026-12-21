@@ -20,6 +20,7 @@ from app.modules.plugins.contracts import (
     PluginApiRequest,
     PluginBase,
     PluginContext,
+    PluginEvent,
 )
 
 from .manifest import manifest
@@ -50,8 +51,12 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "downloadsitetag"
-PLUGIN_VERSION = "1.0.7"
+PLUGIN_VERSION = "1.0.9"
 LAST_RUN_KEY = "last_run"
+# 任务入库后立即补打标签，不再等下一次每日定时任务。
+DOWNLOAD_ADDED_EVENT = "download.added"
+RUN_EVENT = "downloadsitetag.run"
+DEDUP_KEY = "download-added"
 CCWJ_MAGIC = b"CCWJ\x01"
 
 DEFAULT_TRACKER_MAPPINGS_STR = "\n".join([
@@ -72,6 +77,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "enabled_media_tag": False,
     "enabled_category": False,
     "enabled_del_tags": False,
+    "event_delay_seconds": 15,
     "category_movie": "电影",
     "category_tv": "电视",
     "category_anime": "动漫",
@@ -136,6 +142,11 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     if not cfg["category_anime"]:
         cfg["category_anime"] = "动漫"
     cfg["downloaders"] = _string_list(raw.get("downloaders"))
+    try:
+        delay = int(raw.get("event_delay_seconds", DEFAULT_CONFIG["event_delay_seconds"]))
+    except (TypeError, ValueError):
+        delay = int(DEFAULT_CONFIG["event_delay_seconds"])
+    cfg["event_delay_seconds"] = max(0, min(300, delay))
     if "cron" in raw:
         cfg["cron"] = str(raw.get("cron") or "").strip()
     else:
@@ -291,6 +302,52 @@ class DownloadSiteTagPlugin(PluginBase):
             errors = _enable_config_errors(context)
             if errors:
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
+
+    async def on_event(self, event: PluginEvent, context: PluginContext) -> dict[str, Any]:
+        """新任务入库后自动补打标签，避免只能等每日定时任务。"""
+        event_type = str(getattr(event, "type", "") or "")
+        cfg = _normalize_config(dict(context.config or {}))
+
+        if event_type == RUN_EVENT:
+            if not cfg.get("enabled"):
+                return {"status": "skipped", "reason": "disabled"}
+            return await self.run(context)
+
+        if event_type != DOWNLOAD_ADDED_EVENT:
+            return {"status": "skipped", "reason": "unsupported_event"}
+        if not cfg.get("enabled"):
+            return {"status": "skipped", "reason": "disabled"}
+        if not (cfg.get("enabled_tag") or cfg.get("enabled_media_tag") or cfg.get("enabled_category")):
+            return {"status": "skipped", "reason": "no_action_enabled"}
+
+        active = self._active_downloaders(cfg)
+        if not active:
+            return {"status": "skipped", "reason": "no_downloader"}
+        data = getattr(event, "data", None) or {}
+        downloader_id = str(data.get("downloader_id") or "").strip().casefold()
+        if downloader_id:
+            allowed = set()
+            for downloader in active:
+                allowed.add(str(downloader.get("uid") or "").strip().casefold())
+                allowed.add(str(downloader.get("name") or "").strip().casefold())
+            if downloader_id not in allowed:
+                return {"status": "skipped", "reason": "downloader_not_selected"}
+
+        jobs = getattr(context, "jobs", None)
+        if jobs is None or not hasattr(jobs, "schedule_event"):
+            # 无延迟事件能力的上下文直接执行，保证兜底仍然生效。
+            return await self.run(context)
+        delay = int(cfg.get("event_delay_seconds") or 0)
+        scheduled = jobs.schedule_event(
+            RUN_EVENT,
+            {"source": DOWNLOAD_ADDED_EVENT},
+            key=DEDUP_KEY,
+            delay_seconds=delay,
+            survive_restart=False,
+        )
+        if not scheduled:
+            return {"status": "pending", "reason": "already_scheduled"}
+        return {"status": "pending", "reason": "download_added", "delay_seconds": delay}
 
     # ------------------------------------------------------------ config helpers
     @staticmethod
