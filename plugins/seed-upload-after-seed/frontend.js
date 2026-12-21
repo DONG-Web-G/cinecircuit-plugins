@@ -793,6 +793,9 @@ export function install(sdk) {
         return (props.fields || []).filter((f) => f && f.key === key);
       }
       function _truthy(v) {
+        if (typeof v === "boolean") return v;
+        if (v === 1 || v === "true" || v === "1" || v === "on") return true;
+        if (v === 0 || v === "false" || v === "0" || v === "off" || v === null || v === undefined) return false;
         if (v && typeof v === "object") {
           if ("target" in v && "checked" in v.target) return !!v.target.checked;
           if ("value" in v && Object.keys(v).length <= 2) return !!v.value;
@@ -850,15 +853,39 @@ export function install(sdk) {
           h("div", {
             style: { display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" },
           }, [
-            h("div", { class: "seed-cleanup-switch", style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto", gap: "8px" } }, [
-              h(ui.Switch, {
-                modelValue: !!(props.modelValue && props.modelValue.cleanup_history_enabled),
-                "onUpdate:modelValue": (v) => updateField({ cleanup_history_enabled: _truthy(v) }),
-                color: "primary",
-                disabled: props.disabled,
-                hideDetails: true,
-              }),
-              h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
+            h("div", { class: "seed-cleanup-switch", style: { display: "flex", alignItems: "center", height: "42px", flex: "0 0 auto" } }, [
+              h("label", {
+                class: "seed-switch-label",
+                style: { display: "inline-flex", alignItems: "center", gap: "10px", cursor: props.disabled ? "default" : "pointer", userSelect: "none" },
+              }, [
+                h("button", {
+                  type: "button",
+                  role: "switch",
+                  class: "seed-switch",
+                  "aria-checked": (props.modelValue && props.modelValue.cleanup_history_enabled) ? "true" : "false",
+                  "aria-label": "启用联动删除",
+                  title: "启用联动删除",
+                  disabled: props.disabled,
+                  onClick: () => updateField({ cleanup_history_enabled: !(props.modelValue && props.modelValue.cleanup_history_enabled) }),
+                  style: {
+                    position: "relative", display: "inline-flex", alignItems: "center",
+                    width: "40px", height: "22px", borderRadius: "11px", padding: "0 2px",
+                    boxSizing: "border-box", border: "none", cursor: props.disabled ? "not-allowed" : "pointer",
+                    background: (props.modelValue && props.modelValue.cleanup_history_enabled) ? "rgb(var(--v-theme-primary))" : "rgba(148, 163, 184, 0.35)",
+                    transition: "background .15s ease", opacity: props.disabled ? 0.5 : 1,
+                  },
+                }, [
+                  h("span", {
+                    style: {
+                      display: "block", width: "18px", height: "18px", borderRadius: "50%",
+                      background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.25)",
+                      transform: (props.modelValue && props.modelValue.cleanup_history_enabled) ? "translateX(18px)" : "translateX(0px)",
+                      transition: "transform .15s ease",
+                    },
+                  }),
+                ]),
+                h("span", { style: { fontSize: "13px", color: tokens.text } }, "启用联动删除"),
+              ]),
             ]),
             h("div", { style: { minWidth: "240px", flex: "1 1 260px" } }, [
               fieldLabel("删除范围（默认：删除历史记录和媒体库文件）"),
