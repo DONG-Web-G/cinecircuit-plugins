@@ -39,6 +39,7 @@ export function install(sdk) {
     const stage = String((item && item.stage) || "");
     return {
       waiting: "保种中",
+      moved: "已移动",
       queued: "已提交",
       done: "已完成",
       failed: "失败",
@@ -51,6 +52,7 @@ export function install(sdk) {
     const stage = String((item && item.stage) || "");
     return {
       waiting: "info",
+      moved: "success",
       queued: "primary",
       done: "success",
       failed: "error",
@@ -155,7 +157,7 @@ export function install(sdk) {
             actionError.value = res.message || "清除记录失败";
           } else {
             const cleared = Number((res && res.data && res.data.cleared) || 0);
-            notify("保种后自动上传", "已清除 " + cleared + " 条记录", "success");
+            notify("保种到期移到 115", "已清除 " + cleared + " 条记录", "success");
             await state.load();
           }
         } catch (err) {
@@ -187,7 +189,7 @@ export function install(sdk) {
         if (!snap) {
           body.push(h("div", {
             style: { padding: "36px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText },
-          }, state.error.value ? "状态加载失败：" + state.error.value : "正在加载上传概览…"));
+          }, state.error.value ? "状态加载失败：" + state.error.value : "正在加载移动概览…"));
         } else {
           const counts = snap.counts || {};
           const history = (snap.history || []).slice(0, 30);
@@ -197,10 +199,10 @@ export function install(sdk) {
             h("div", {
               style: { display: "grid", gridTemplateColumns: mobile.value ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: mobile.value ? "8px" : "12px" },
             }, [
-              metricCard("已提交上传", String(counts.queued || 0)),
-              metricCard("已完成上传", String(counts.done || 0)),
+              metricCard("已移动", String(counts.moved || 0)),
               metricCard("保种等待中", String(counts.waiting || 0)),
               metricCard("已跟踪任务", String(counts.tracked || 0)),
+              metricCard("运行模式", snap.dry_run ? "预演" : "实际移动"),
             ]),
             h("div", {
               style: {
@@ -216,7 +218,7 @@ export function install(sdk) {
               h("span", null, "下载器 " + ((snap.downloaders || []).join("、") || "未选择")),
               h("span", null, "保种目录 " + ((snap.seed_roots || []).join("、") || "未设置")),
               h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
-              h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实时上传")),
+              h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
               h("span", null, "最近运行 " + (lastRun.time || "-")),
             ]),
             h("div", {
@@ -231,7 +233,7 @@ export function install(sdk) {
                 h("div", { style: { minWidth: 0 } }, [
                   h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, "立即检查"),
                   h("div", { style: { marginTop: "3px", fontSize: "11px", color: tokens.mutedText } },
-                    "立即扫描下载器并评估需要上传的任务（仅预演，不实际提交上传）。"),
+                    "立即扫描下载器并评估保种到期的任务（按当前预演/实际设置）。"),
                 ]),
                 h(ui.Button, {
                   size: "small", variant: "tonal", color: "primary",
@@ -245,8 +247,8 @@ export function install(sdk) {
               scanResult.value
                 ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
                     "扫描 " + Number(scanResult.value.scanned || 0) + " 个任务，保种中 " +
-                    Number(scanResult.value.waiting || 0) + " 个，命中上传 " +
-                    Number(scanResult.value.submitted || 0) + " 个，跳过 " +
+                    Number(scanResult.value.waiting || 0) + " 个，已移动 " +
+                    Number(scanResult.value.moved || 0) + " 个，跳过 " +
                     Number(scanResult.value.skipped || 0) + " 个，失败 " +
                     Number(scanResult.value.failed || 0) + " 个")
                 : null,
@@ -277,7 +279,7 @@ export function install(sdk) {
           ]),
           h("div", { style: { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, gap: "10px" } }, [
             h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } }, [
-              h("h3", { style: { margin: 0, fontSize: "14px", fontWeight: 600, color: tokens.text } }, "最近上传记录"),
+              h("h3", { style: { margin: 0, fontSize: "14px", fontWeight: 600, color: tokens.text } }, "最近移动记录"),
               h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flex: "0 0 auto", flexWrap: "wrap" } }, [
                 h("span", { style: { fontSize: mobile.value ? "11px" : "12px", color: tokens.mutedText } },
                   "显示最近 " + history.length + " 条"),
@@ -320,7 +322,7 @@ export function install(sdk) {
                   h(ui.Chip, { size: "small", variant: "tonal", color: statusColor(item), style: { flexShrink: 0 } },
                     { default: () => statusLabel(item) }),
                 ])))
-              : h("div", { style: { flex: "1 1 auto", minHeight: 0, padding: "24px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } }, "暂无上传记录"),
+              : h("div", { style: { flex: "1 1 auto", minHeight: 0, padding: "24px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } }, "暂无移动记录"),
           ]),
           );
         }
@@ -351,10 +353,10 @@ export function install(sdk) {
                 },
               }, [
                 h("div", { style: { minWidth: 0 } }, [
-                  h("h2", { style: { margin: 0, fontSize: isMobile ? "15px" : "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "保种后自动上传 115 · 数据统计"),
+                  h("h2", { style: { margin: 0, fontSize: isMobile ? "15px" : "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "保种到期移到 115 上传目录 · 数据统计"),
                   h("div", { style: { marginTop: isMobile ? "2px" : "4px", fontSize: isMobile ? "11px" : "12px", color: tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
                     snap
-                      ? (snap.enabled ? "定时巡检下载器 · 已提交 " + (snap.counts && snap.counts.queued || 0) + " 个任务" : "插件未启用")
+                      ? (snap.enabled ? "定时巡检下载器 · 已移动 " + (snap.counts && snap.counts.moved || 0) + " 个任务" : "插件未启用")
                       : "加载中…"),
                 ]),
                 h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flex: "0 0 auto" } }, [

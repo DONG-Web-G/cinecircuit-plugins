@@ -20,6 +20,7 @@ PLUGINS = [
     "media-library-scraper", "media-server-refresh", "person-meta", "emby-meta-refresh",
     "nexusinvitee", "bilibili-explore", "magicflow",
     "subscribeassistantenhanced",
+    "seed-upload-after-seed",
 ]
 
 EXCLUDE_DIRS = {"__pycache__", ".git"}

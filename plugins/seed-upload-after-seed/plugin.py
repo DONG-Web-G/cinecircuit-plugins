@@ -1,25 +1,34 @@
-"""CineCircuit 保种后自动上传 115 插件。
+"""CineCircuit 保种后移动到 115 上传目录 插件。
 
-监控 qBittorrent / Transmission 的已完成种子：
-- 任务的保存路径位于配置的「本地保种目录」内；
-- 任务已完成、做种时长达到「最短保种时间」；
-- 本地源文件仍存在，且 CineCircuit 尚未记录过成功上传；
-- 满足条件后调用 CineCircuit 手动整理上传接口，把本地源文件上传到
-  115 网盘「上传整理」的目标目录。
+工作方式（只做本地文件移动，不直接上传）：
+1. 定时巡检 qBittorrent / Transmission 的已完成种子；
+2. 任务的保存路径位于「本地保种目录」内（例如 /media1/downloads/seed）；
+3. 任务已完成、做种时长达到「最短保种时间」；
+4. 把本地源文件/目录从保种目录【移动】到「115 上传目录」
+   （例如 /media1/downloads/115），例如：
+       /media1/downloads/seed/电视剧/国漫/xxx/
+    -> /media1/downloads/115/电视剧/国漫/xxx/
+5. CineCircuit 的 115 网盘「上传整理」已启用目录监控（monitor_type=directory），
+   检测到 115 上传目录出现新文件后会自动上传到网盘，插件不直接调用上传接口。
 
 设计要点：
-- 以 manifest.schedule_seconds（秒）定时巡检；每次巡检同时负责发现新完成
-  任务（记录首次观察时间）和触发到期的上传。
-- 每个任务的状态持久化在插件状态里（waiting/queued/done/failed/dry_run），
-  已提交或已成功的任务不会重复上传。
-- 默认 dry_run=true：只记录命中任务，不真正提交上传，确认无误后再关闭。
+- 支持「保种目录 → 115 上传目录」根目录前缀映射（可多组，一行一组
+  「保种目录=>上传目录」，不填写时自动成对匹配同名的 115 上传目录）。
+- 移动时先在同一文件系统内 rename（快），rename 不可行时回退为
+  copy + 校验大小 + 删除源文件（支持跨文件系统/挂载点）。
+- 目标目录若已存在同名文件（已存在），默认跳过，避免覆盖。
+- 每个任务的状态持久化在插件状态里（waiting/moved/dry_run/skipped/failed），
+  已移动的任务不会因为再次巡检重复处理。
+- 默认 dry_run=true：只记录命中任务与计划移动路径，不真正移动文件。
+- 同时提供「统计页面」（page/snapshot 接口）：显示保种等待中、已移动、
+  已完成数量与最近记录。
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -31,7 +40,7 @@ from .manifest import manifest
 
 
 NAMESPACE = "seed-upload-after-seed"
-PLUGIN_VERSION = "1.0.1"
+PLUGIN_VERSION = "1.1.0"
 LAST_RUN_KEY = "last_run"
 HISTORY_LIMIT = 100
 INVENTORY_PAGE = 200
@@ -39,7 +48,7 @@ MAX_SCAN_PER_DOWNLOADER = 5000
 TASK_KEY_PREFIX = "task:"
 
 STAGE_WAITING = "waiting"
-STAGE_QUEUED = "queued"
+STAGE_MOVED = "moved"
 STAGE_DONE = "done"
 STAGE_FAILED = "failed"
 STAGE_DRY = "dry_run"
@@ -86,6 +95,19 @@ def _split_values(value: Any) -> List[str]:
     return result
 
 
+def _split_lines(value: Any) -> List[str]:
+    """按行/逗号拆分配置文本。"""
+    raw = str(value or "")
+    text = raw.replace("，", ",").replace("\r", "\n")
+    result: List[str] = []
+    for piece in text.split("\n"):
+        for sub in piece.split(","):
+            cleaned = sub.strip()
+            if cleaned:
+                result.append(cleaned)
+    return result
+
+
 def _norm_path(value: Any) -> str:
     """规范化容器/Linux 路径（不依赖宿主操作系统，Windows 上也不会变成反斜杠）。"""
     text = str(value or "").strip().replace("\\", "/")
@@ -122,6 +144,16 @@ def _format_duration(seconds: float) -> str:
     return f"{seconds / 60.0:.0f} 分钟"
 
 
+def _norm_media_type(value: Any) -> str:
+    """规范化媒体类型：movie / tv。"""
+    text = str(value or "").strip().lower()
+    if text in {"movie", "film", "电影"}:
+        return "movie"
+    if text in {"tv", "series", "show", "电视剧", "动漫", "番剧", "anime"}:
+        return "tv"
+    return ""
+
+
 def _default_config() -> Dict[str, Any]:
     return {
         "enabled": False,
@@ -129,12 +161,12 @@ def _default_config() -> Dict[str, Any]:
         "notification_enabled": False,
         "downloaders": [],
         "seed_paths": "/media1/downloads/seed\n/media2/downloads/seed",
+        "upload_paths": "/media1/downloads/115\n/media2/downloads/115",
+        "path_mappings": "",
         "min_seed_hours": 72,
         "check_interval_minutes": 30,
         "required_tags": "",
         "exclude_tags": "",
-        "target_cloud_storage": "",
-        "media_source_mapping": "1/2",
         "run_once": False,
     }
 
@@ -149,28 +181,83 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     cfg["run_once"] = _to_bool(raw.get("run_once"), False)
     if "downloaders" in raw:
         cfg["downloaders"] = _split_values(raw.get("downloaders"))
-    if "seed_paths" in raw:
-        cfg["seed_paths"] = str(raw.get("seed_paths") or "")
+    for key in ("seed_paths", "upload_paths", "required_tags", "exclude_tags", "path_mappings"):
+        if key in raw and raw.get(key) is not None:
+            cfg[key] = str(raw.get(key) or "")
     if "min_seed_hours" in raw:
         cfg["min_seed_hours"] = max(1, _to_int(raw.get("min_seed_hours"), 72))
     if "check_interval_minutes" in raw:
         cfg["check_interval_minutes"] = max(5, _to_int(raw.get("check_interval_minutes"), 30))
-    for key in ("required_tags", "exclude_tags", "target_cloud_storage", "media_source_mapping"):
-        if key in raw and raw.get(key) is not None:
-            cfg[key] = str(raw.get(key) or "").strip()
-    if not cfg["media_source_mapping"]:
-        cfg["media_source_mapping"] = "1/2"
     return cfg
 
 
-def _seed_roots(config: Dict[str, Any]) -> List[str]:
+def _path_roots(text: Any) -> List[str]:
     roots: List[str] = []
-    raw = str(config.get("seed_paths") or "")
-    for line in raw.replace("，", ",").replace("\r", "\n").replace(",", "\n").split("\n"):
+    for line in _split_lines(text):
         path = _norm_path(line)
         if path.startswith("/") and path not in roots:
             roots.append(path)
     return roots
+
+
+def _seed_roots(config: Dict[str, Any]) -> List[str]:
+    return _path_roots(config.get("seed_paths"))
+
+
+def _upload_roots(config: Dict[str, Any]) -> List[str]:
+    return _path_roots(config.get("upload_paths"))
+
+
+def _explicit_pairs(config: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """解析「保种目录 => 上传目录」显式映射（一行一组，支持 = 或 =>）。"""
+    pairs: List[Tuple[str, str]] = []
+    for line in _split_lines(config.get("path_mappings")):
+        for sep in ("=>", "->", "="):
+            if sep in line:
+                left, right = line.split(sep, 1)
+                src = _norm_path(left.strip())
+                dst = _norm_path(right.strip())
+                if src.startswith("/") and dst.startswith("/"):
+                    pairs.append((src, dst))
+                break
+    return pairs
+
+
+def _resolve_upload_root(save_path: str, config: Dict[str, Any], *, media_type: str = "") -> str:
+    """根据任务的保存路径决定它要移动到的 115 上传目录根。
+
+    规则顺序：
+    1. 「保种目录 => 上传目录」显式映射（最长前缀匹配）；
+    2. 按索引配对：保种目录与上传目录一一对应（例如 /media1/downloads/seed
+       -> /media1/downloads/115、/media2/downloads/seed -> /media2/downloads/115）；
+    3. 无法匹配时返回空字符串（该任务会被跳过并记录原因）。
+    """
+    save_path = _norm_path(save_path)
+    if not save_path:
+        return ""
+    pairs = _explicit_pairs(config)
+    # 最长前缀优先（显式映射优先于自动配对）
+    matched = [(src, dst) for src, dst in pairs if save_path == src or save_path.startswith(src.rstrip("/") + "/")]
+    if matched:
+        matched.sort(key=lambda item: len(item[0]), reverse=True)
+        return matched[0][1]
+
+    seeds = _seed_roots(config)
+    uploads = _upload_roots(config)
+    if not seeds or not uploads:
+        return ""
+    # 先按索引配对
+    indexed: List[Tuple[str, str]] = list(zip(seeds, uploads))
+    for src, dst in indexed:
+        if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
+            return dst
+    # 若只有一个上传目录且多个保种目录（如 /media1/seed -> /media2/115 的情况），
+    # 使用第一个上传目录作为兜底目标。
+    if len(uploads) == 1:
+        for src in seeds:
+            if save_path == src or save_path.startswith(src.rstrip("/") + "/"):
+                return uploads[0]
+    return ""
 
 
 def _tag_sets(config: Dict[str, Any]) -> Tuple[set, set]:
@@ -197,27 +284,15 @@ def _tag_allowed(task: Dict[str, Any], required: set, excluded: set) -> bool:
     return True
 
 
-def _mapping_indices(config: Dict[str, Any]) -> Tuple[int, int]:
-    raw = str(config.get("media_source_mapping") or "1/2")
-    parts = [part.strip() for part in raw.replace("：", "/").replace(":", "/").split("/") if part.strip()]
-    movie = _to_int(parts[0], 1) if parts else 1
-    tv = _to_int(parts[1], 2) if len(parts) > 1 else movie
-    return max(1, movie), max(1, tv)
-
-
-def _mapping_index_for_media(config: Dict[str, Any], media_type: str) -> int:
-    movie, tv = _mapping_indices(config)
-    kind = str(media_type or "").strip().lower()
-    return movie if kind in {"movie", ""} else tv
-
-
 def _enable_config_errors(context: PluginContext) -> List[str]:
     errors: List[str] = []
     cfg = _normalize_config(dict(context.config or {}))
     if not cfg["enabled"]:
-        errors.append("请先在插件配置中开启「启用保种后自动上传」")
+        errors.append("请先在插件配置中开启「启用保种后自动移动到 115 上传目录」")
     if not _seed_roots(cfg):
         errors.append("「本地保种目录」需填写至少一个绝对路径（以 / 开头）")
+    if not _upload_roots(cfg):
+        errors.append("「115 上传目录」需填写至少一个绝对路径（以 / 开头）")
     return errors
 
 
@@ -302,48 +377,8 @@ def _host_main_config() -> Dict[str, Any]:
     return {}
 
 
-def _host_base_url() -> str:
-    port = os.getenv("PORT") or "8000"
-    return f"http://127.0.0.1:{port}"
-
-
-def _host_api_token() -> str:
-    token = os.getenv("CINECIRCUIT_API_TOKEN") or os.getenv("API_TOKEN") or ""
-    if token.strip():
-        return token.strip()
-    main = _host_main_config()
-    system = main.get("system") if isinstance(main.get("system"), dict) else {}
-    return str(system.get("api_token") or "").strip()
-
-
-async def _host_request(method: str, path: str, *, payload: Optional[Dict[str, Any]] = None, timeout: float = 90.0) -> Tuple[int, Any]:
-    import httpx
-
-    url = _host_base_url() + "/" + path.lstrip("/")
-    headers = {"Accept": "application/json"}
-    token = _host_api_token()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-        if method.upper() == "GET":
-            response = await client.get(url, headers=headers)
-        else:
-            response = await client.request(method.upper(), url, headers=headers, json=payload or {})
-    try:
-        data = response.json()
-    except Exception:  # noqa: BLE001
-        data = response.text
-    return response.status_code, data
-
-
 def _host_downloaders(main: Dict[str, Any]) -> List[Dict[str, Any]]:
     section = main.get("downloaders") if isinstance(main, dict) else None
-    items = section.get("items") if isinstance(section, dict) else section
-    return [item for item in (items or []) if isinstance(item, dict)]
-
-
-def _host_cloud_storages(main: Dict[str, Any]) -> List[Dict[str, Any]]:
-    section = main.get("cloud_storages") if isinstance(main, dict) else None
     items = section.get("items") if isinstance(section, dict) else section
     return [item for item in (items or []) if isinstance(item, dict)]
 
@@ -420,55 +455,7 @@ async def _list_downloader_tasks(context: PluginContext, downloader_id: str) -> 
     return tasks
 
 
-# ------------------------------------------------------------------ 上传目标
-def _select_cloud_storage(main: Dict[str, Any], config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    cloud_items = [item for item in _host_cloud_storages(main) if item.get("enabled", True) is not False]
-    wanted = str(config.get("target_cloud_storage") or "").strip()
-    if wanted:
-        for item in cloud_items:
-            if str(item.get("uid") or "") == wanted or str(item.get("name") or "") == wanted:
-                return item
-        return None
-    candidates: List[Dict[str, Any]] = []
-    for item in cloud_items:
-        mappings = _upload_mappings(item)
-        if mappings:
-            candidates.append(item)
-    if not candidates:
-        return None
-    for item in candidates:
-        if str(item.get("provider") or "").lower() in {"115", "p115"}:
-            return item
-    return candidates[0]
-
-
-def _upload_mappings(storage: Dict[str, Any]) -> List[Dict[str, Any]]:
-    cfg = storage.get("config") if isinstance(storage.get("config"), dict) else {}
-    organizer = cfg.get("organizer") if isinstance(cfg.get("organizer"), dict) else {}
-    upload = organizer.get("upload") if isinstance(organizer.get("upload"), dict) else {}
-    mappings = upload.get("mappings") if isinstance(upload.get("mappings"), list) else []
-    return [m for m in mappings if isinstance(m, dict) and str(m.get("target_folder_id") or "").strip()]
-
-
-def _manual_target_token(config: Dict[str, Any], main: Dict[str, Any], media_type: str) -> Tuple[Optional[str], Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
-    storage = _select_cloud_storage(main, config)
-    if storage is None:
-        return None, None, None
-    mappings = _upload_mappings(storage)
-    if not mappings:
-        return None, None, None
-    index = _mapping_index_for_media(config, media_type)
-    if index > len(mappings):
-        index = len(mappings)
-    mapping = mappings[index - 1]
-    identity = {key: value for key, value in mapping.items() if key not in {"name", "_mapping_index"}}
-    digest = hashlib.sha256(
-        json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()
-    ).hexdigest()
-    token = f"manual-target:v2:upload:{storage.get('uid') or ''}:upload:{digest}"
-    return token, mapping, storage
-
-
+# ------------------------------------------------------------------ 文件移动
 def _source_path(task: Dict[str, Any]) -> str:
     save_path = _norm_path(task.get("save_path") or "")
     content_path = _norm_path(task.get("content_path") or "")
@@ -483,91 +470,91 @@ def _source_path(task: Dict[str, Any]) -> str:
     return content_path
 
 
-def _already_uploaded(task_hash: str, source: str) -> bool:
-    path = _config_db_path()
-    if path is None:
-        return False
+def _relative_for_source(source: str, seed_root: str) -> str:
+    source = _norm_path(source)
+    seed_root = _norm_path(seed_root)
+    if not source:
+        return ""
+    if seed_root and (source == seed_root or source.startswith(seed_root.rstrip("/") + "/")):
+        rel = source[len(seed_root):]
+        return rel.lstrip("/")
+    return ""
+
+
+def _find_seed_root_for_path(save_path: str, config: Dict[str, Any]) -> str:
+    save_path = _norm_path(save_path)
+    seeds = _seed_roots(config)
+    matched = [root for root in seeds if save_path == root or save_path.startswith(root.rstrip("/") + "/")]
+    if matched:
+        matched.sort(key=len, reverse=True)
+        return matched[0]
+    return ""
+
+
+def _dedupe_destination(dest: str, source: str) -> str:
+    """目标已存在且不是同一路径时，返回 "" 表示跳过。"""
+    if not dest:
+        return ""
+    if _norm_path(dest) == _norm_path(source):
+        return ""
+    if os.path.exists(dest):
+        return ""
+    return dest
+
+
+def _move_source(source: str, dest: str) -> Tuple[bool, str]:
+    """移动文件/目录。同文件系统 rename，失败回退 shutil.move（复制后删除源）。
+
+    返回 (是否成功, 错误信息)。
+    """
+    if not source or not dest:
+        return False, "路径为空"
+    if not os.path.exists(source):
+        return False, "本地源文件不存在"
+    parent = os.path.dirname(dest)
     try:
-        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
+        if parent and not os.path.isdir(parent):
+            os.makedirs(parent, exist_ok=True)
         try:
-            row = con.execute(
-                "select id from organizer_history where status='success' and "
-                "(lower(info_hash)=lower(?) or source=? or source like ?) limit 1",
-                (task_hash, source, source.rstrip("/") + "/%"),
-            ).fetchone()
-        finally:
-            con.close()
-        return row is not None
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _manual_source_payload(folder: str) -> Dict[str, Any]:
-    name = os.path.basename(folder.rstrip("/")) or folder
-    kind = "folder" if os.path.isdir(folder) else "file"
-    return {
-        "provider_key": "local",
-        "storage_uid": "local",
-        "item": {
-            "kind": kind,
-            "ref": {"provider_key": "local", "storage_uid": "local", "remote_id": folder},
-            "path": folder,
-            "name": name,
-        },
-    }
-
-
-async def _submit_upload(
-    context: PluginContext,
-    config: Dict[str, Any],
-    main: Dict[str, Any],
-    task: Dict[str, Any],
-    folder: str,
-) -> Dict[str, Any]:
-    token, mapping, storage = _manual_target_token(config, main, str(task.get("media_type") or ""))
-    if not token:
-        return {"ok": False, "error": "未找到可用的网盘上传映射（请先在 115 网盘「整理 → 上传」保存映射）"}
-    source = _manual_source_payload(folder)
-    options: Dict[str, Any] = {"target_token": token}
-    media_type = str(task.get("media_type") or "").strip().lower()
-    if media_type in {"movie", "tv"}:
-        options["media_type"] = media_type
-    payload = {"source": source, "options": options}
-    try:
-        code, data = await _host_request("POST", "/organizer/manual-source/preview", payload=payload)
+            os.rename(source, dest)
+            return True, ""
+        except OSError:
+            pass
+        shutil.move(source, dest)
+        return True, ""
     except Exception as error:  # noqa: BLE001
-        return {"ok": False, "error": f"预览上传失败：{type(error).__name__}: {error}"}
-    if code != 200 or not isinstance(data, dict):
-        detail = data.get("detail") if isinstance(data, dict) else str(data)
-        return {"ok": False, "error": f"预览上传失败：{str(detail or code)[:300]}"}
-    plan_hash = str(data.get("plan_hash") or "")
-    if not plan_hash:
-        return {"ok": False, "error": "预览未返回可执行的上传计划"}
-    submit_payload = {**payload, "plan_hash": plan_hash}
-    try:
-        code, result = await _host_request("POST", "/organizer/manual-source/run", payload=submit_payload)
-    except Exception as error:  # noqa: BLE001
-        return {"ok": False, "error": f"提交上传失败：{type(error).__name__}: {error}", "plan_hash": plan_hash}
-    if code not in (200, 202) or not isinstance(result, dict) or not result.get("accepted"):
-        detail = result.get("detail") if isinstance(result, dict) else str(result)
-        return {"ok": False, "error": f"提交上传被拒绝：{str(detail or code)[:300]}", "plan_hash": plan_hash}
-    return {
-        "ok": True,
-        "task_id": str(result.get("task_id") or ""),
-        "plan_hash": plan_hash,
-        "action": data.get("action"),
-        "destination": data.get("destination"),
-        "storage": str((storage or {}).get("name") or ""),
-    }
+        return False, f"{type(error).__name__}: {error}"
+
+
+def _move_task_files(source: str, seed_root: str, upload_root: str) -> Tuple[bool, str, str]:
+    """移动任务的源文件到 115 上传目录，返回 (成功, 目标路径, 错误)。
+
+    - 源是目录：移动整个目录（保留目录名与结构）；
+    - 源是文件：保留相对保种根目录的子目录结构，移动到 upload_root 下的对应位置。
+    """
+    source = _norm_path(source)
+    if not source or not os.path.exists(source):
+        return False, "", "本地源文件不存在"
+    rel = _relative_for_source(source, seed_root)
+    if rel:
+        dest = _norm_path(upload_root.rstrip("/") + "/" + rel)
+    else:
+        dest = _norm_path(upload_root.rstrip("/") + "/" + os.path.basename(source))
+    if _norm_path(dest) == source:
+        return False, dest, "目标与源路径相同"
+    if os.path.exists(dest):
+        return False, dest, "目标已存在，跳过"
+    ok, error = _move_source(source, dest)
+    return ok, dest, error
 
 
 # ------------------------------------------------------------------ 插件主体
 class SeedUploadAfterSeedPlugin(PluginBase):
-    """保种后自动上传 115 插件。"""
+    """保种后自动移动到 115 上传目录插件。"""
 
     manifest = manifest
     disabled_read_actions = ("page",)
-    api_action_timeouts = {"page": 20, "scan": 90, "clear_history": 15}
+    api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15}
 
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
         del previous_version
@@ -588,11 +575,10 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 cfg = {**cfg, "dry_run": True}
         except Exception:  # noqa: BLE001
             pass
-        return await self._scan_and_upload(context, cfg, trigger=trigger)
+        return await self._scan_and_move(context, cfg, trigger=trigger)
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> Dict[str, Any]:
-        if event.type != "organizer.completed":
-            return {"status": "skipped", "reason": "unsupported_event"}
+        # 该插件不再声明事件；保留兜底处理。
         return {"status": "skipped", "reason": "noop"}
 
     def _active_downloaders(self, cfg: Dict[str, Any], main: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -614,19 +600,19 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             result.append({"uid": uid, "name": name or uid, "type": dtype, "item": item})
         return result
 
-    async def _scan_and_upload(self, context: PluginContext, cfg: Dict[str, Any], *, trigger: str) -> Dict[str, Any]:
+    async def _scan_and_move(self, context: PluginContext, cfg: Dict[str, Any], *, trigger: str) -> Dict[str, Any]:
         main = _host_main_config()
         downloaders = self._active_downloaders(cfg, main)
         now = time.time()
-        roots = _seed_roots(cfg)
+        seeds = _seed_roots(cfg)
+        uploads = _upload_roots(cfg)
         required_tags, excluded_tags = _tag_sets(cfg)
         min_seconds = max(1, _to_int(cfg.get("min_seed_hours"), 72)) * 3600.0
         dry_run = bool(cfg.get("dry_run", True))
         processed = _load_processed(context)
 
         records: List[Dict[str, Any]] = []
-        submitted = 0
-        done = 0
+        moved = 0
         waiting = 0
         skipped = 0
         failed = 0
@@ -644,7 +630,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 scanned += 1
                 save_path = _norm_path(task.get("save_path") or "")
-                if not save_path or not _under_any(save_path, roots):
+                if not save_path or not _under_any(save_path, seeds):
                     continue
                 if not _is_completed(task):
                     continue
@@ -652,7 +638,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     continue
                 key = _task_key(downloader["uid"], task_hash)
                 state = dict(processed.get(key) or {})
-                if state.get("stage") in {STAGE_DONE, STAGE_QUEUED}:
+                if state.get("stage") == STAGE_MOVED:
                     continue
 
                 seed_seconds = _seeding_seconds(task)
@@ -688,59 +674,68 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     processed[key] = state
                     continue
 
-                folder = _source_path({**task, "content_path": content_path})
-                if not folder or not os.path.exists(folder):
+                source = _source_path({**task, "content_path": content_path})
+                if not source or not os.path.exists(source):
                     skipped += 1
                     state.update({"stage": STAGE_SKIPPED, "detail": "本地源文件不存在"})
                     _save_task_state(context, key, state)
                     processed[key] = state
                     records.append(self._record(downloader, state, "本地源文件不存在"))
                     continue
-                if _already_uploaded(task_hash, folder):
+
+                seed_root = _find_seed_root_for_path(save_path, cfg)
+                upload_root = _resolve_upload_root(save_path, cfg, media_type=str(task.get("media_type") or ""))
+                if not upload_root:
                     skipped += 1
-                    state.update({"stage": STAGE_SKIPPED, "detail": "CineCircuit 已有成功上传记录"})
+                    state.update({"stage": STAGE_SKIPPED, "detail": "未找到对应的 115 上传目录"})
                     _save_task_state(context, key, state)
                     processed[key] = state
-                    records.append(self._record(downloader, state, "已有成功上传记录"))
+                    records.append(self._record(downloader, state, "未找到对应的 115 上传目录"))
                     continue
+
+                rel = _relative_for_source(source, seed_root)
+                dest = _norm_path(upload_root.rstrip("/") + "/" + (rel or os.path.basename(source)))
+                state["destination"] = dest
 
                 if dry_run:
                     skipped += 1
-                    state.update({
-                        "stage": STAGE_DRY,
-                        "detail": f"预演：已保种 {_format_duration(seed_seconds)}，可上传",
-                    })
+                    detail = f"预演：已保种 {_format_duration(seed_seconds)}，将移动到 {dest}"
+                    if os.path.exists(dest):
+                        detail += "（目标已存在，实际将跳过）"
+                    state.update({"stage": STAGE_DRY, "detail": detail})
                     _save_task_state(context, key, state)
                     processed[key] = state
-                    records.append(self._record(downloader, state, state["detail"]))
+                    records.append(self._record(downloader, state, detail))
                     continue
 
-                result = await _submit_upload(context, cfg, main, {**task, "content_path": folder}, folder)
-                if result.get("ok"):
-                    submitted += 1
+                ok, dest_path, error = _move_task_files(source, seed_root, upload_root)
+                if ok:
+                    moved += 1
                     state.update({
-                        "stage": STAGE_QUEUED,
-                        "task_id": result.get("task_id") or "",
-                        "plan_hash": result.get("plan_hash") or "",
-                        "destination": result.get("destination") or "",
-                        "action": result.get("action") or "",
+                        "stage": STAGE_MOVED,
+                        "destination": dest_path,
+                        "detail": f"已移动到 {dest_path}",
                     })
                     _save_task_state(context, key, state)
                     processed[key] = state
-                    records.append(self._record(downloader, state, f"已提交上传：{result.get('destination') or ''}"))
+                    records.append(self._record(downloader, state, state["detail"]))
                     context.logger.info(
-                        "已提交上传任务：%s（%s）→ %s",
-                        state.get("name"), downloader["name"], result.get("destination") or "-",
+                        "已移动保种文件到 115 上传目录：%s（%s）%s -> %s",
+                        state.get("name"), downloader["name"], source, dest_path,
                     )
+                elif "已存在" in error or "目标与源路径相同" in error:
+                    skipped += 1
+                    state.update({"stage": STAGE_SKIPPED, "detail": error})
+                    _save_task_state(context, key, state)
+                    processed[key] = state
+                    records.append(self._record(downloader, state, error))
                 else:
                     failed += 1
-                    state.update({"stage": STAGE_FAILED, "detail": str(result.get("error") or "上传提交失败")})
+                    state.update({"stage": STAGE_FAILED, "detail": error or "移动失败"})
                     _save_task_state(context, key, state)
                     processed[key] = state
                     records.append(self._record(downloader, state, state["detail"]))
-                    context.logger.warning("提交上传失败：%s（%s）- %s", state.get("name"), downloader["name"], state["detail"])
-
-        done, records = self._refresh_queued(context, processed, records, done)
+                    context.logger.warning("移动保种文件失败：%s（%s）- %s", state.get("name"), downloader["name"], error)
 
         summary = {
             "status": "completed",
@@ -750,78 +745,25 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "downloaders": [d["name"] for d in downloaders],
             "scanned": scanned,
             "waiting": waiting,
-            "submitted": submitted,
-            "done": done,
+            "moved": moved,
             "skipped": skipped,
             "failed": failed,
-            "seed_roots": roots,
+            "seed_roots": seeds,
+            "upload_roots": uploads,
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "records": records[:50],
         }
         _save_last_run(context, summary)
-        if submitted and not dry_run and bool(cfg.get("notification_enabled")):
+        if moved and not dry_run and bool(cfg.get("notification_enabled")):
             try:
-                lines = [f"保种已满，已提交 {submitted} 个本地任务上传到网盘："]
+                lines = [f"保种已满，已把 {moved} 个本地源文件移动到 115 上传目录："]
                 for item in records[:10]:
-                    if item.get("stage") == STAGE_QUEUED:
-                        lines.append(f"• {item.get('name') or '-'}（{item.get('downloader_name') or '-'}）")
-                await context.notifications.send("保种后自动上传 115", "\n".join(lines))
+                    if item.get("stage") == STAGE_MOVED:
+                        lines.append(f"• {item.get('name') or '-'} -> {item.get('destination') or '-'}")
+                await context.notifications.send("保种后移动到 115 上传目录", "\n".join(lines))
             except Exception as error:  # noqa: BLE001
-                context.logger.warning("上传通知发送失败：%s", error)
+                context.logger.warning("移动通知发送失败：%s", error)
         return summary
-
-    def _refresh_queued(
-        self,
-        context: PluginContext,
-        processed: Dict[str, Dict[str, Any]],
-        records: List[Dict[str, Any]],
-        done: int,
-    ) -> Tuple[int, List[Dict[str, Any]]]:
-        path = _config_db_path()
-        if path is None:
-            return done, records
-        queued = [(key, value) for key, value in processed.items() if value.get("stage") == STAGE_QUEUED]
-        if not queued:
-            return done, records
-        try:
-            con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
-            try:
-                for key, value in queued:
-                    task_hash = str(value.get("hash") or "").lower()
-                    source = str(value.get("content_path") or "")
-                    if not task_hash and not source:
-                        continue
-                    row = con.execute(
-                        "select status, destination, detail from organizer_history "
-                        "where lower(info_hash)=lower(?) or source=? or source like ? "
-                        "order by id desc limit 1",
-                        (task_hash, source, source.rstrip("/") + "/%"),
-                    ).fetchone()
-                    if not row:
-                        continue
-                    status, destination, detail = row
-                    if str(status) == "success":
-                        done += 1
-                        d = dict(value)
-                        d.update({
-                            "stage": STAGE_DONE,
-                            "destination": destination or d.get("destination") or "",
-                            "detail": "上传成功",
-                            "updated_at": _now_text(),
-                        })
-                        _save_task_state(context, key, d)
-                        processed[key] = d
-                        records.append(self._record({"uid": d.get("downloader_id"), "name": d.get("downloader_name")}, d, "上传成功"))
-                    elif str(status) == "failed":
-                        d = dict(value)
-                        d.update({"stage": STAGE_FAILED, "detail": str(detail or "上传失败"), "updated_at": _now_text()})
-                        _save_task_state(context, key, d)
-                        processed[key] = d
-            finally:
-                con.close()
-        except Exception:  # noqa: BLE001
-            pass
-        return done, records
 
     def _record(self, downloader: Dict[str, Any], state: Dict[str, Any], detail: str) -> Dict[str, Any]:
         return {
@@ -834,7 +776,6 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "save_path": state.get("save_path") or "",
             "seed_seconds": state.get("seed_seconds") or 0,
             "destination": state.get("destination") or "",
-            "task_id": state.get("task_id") or "",
             "detail": detail,
         }
 
@@ -846,7 +787,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         if action in {"page", "status"} and method == "GET":
             return {"success": True, "data": self._page_snapshot(context, cfg)}
         if action == "scan" and method == "POST":
-            summary = await self._scan_and_upload(context, {**cfg, "dry_run": True}, trigger="manual")
+            summary = await self._scan_and_move(context, {**cfg, "dry_run": True}, trigger="manual")
             return {"success": True, "data": summary}
         if action == "clear_history" and method == "POST":
             try:
@@ -866,8 +807,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             history = []
         processed = _load_processed(context)
         waiting = [v for v in processed.values() if v.get("stage") == STAGE_WAITING]
-        queued = [v for v in processed.values() if v.get("stage") == STAGE_QUEUED]
-        done = [v for v in processed.values() if v.get("stage") == STAGE_DONE]
+        moved = [v for v in processed.values() if v.get("stage") == STAGE_MOVED]
         main = _host_main_config()
         downloaders = self._active_downloaders(cfg, main)
         return {
@@ -876,12 +816,12 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             "notification_enabled": bool(cfg.get("notification_enabled", False)),
             "downloaders": [d["name"] for d in downloaders],
             "seed_roots": _seed_roots(cfg),
+            "upload_roots": _upload_roots(cfg),
             "min_seed_hours": _to_int(cfg.get("min_seed_hours"), 72),
             "check_interval_minutes": _to_int(cfg.get("check_interval_minutes"), 30),
             "counts": {
                 "waiting": len(waiting),
-                "queued": len(queued),
-                "done": len(done),
+                "moved": len(moved),
                 "tracked": len(processed),
             },
             "waiting": [

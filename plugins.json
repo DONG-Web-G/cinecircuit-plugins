@@ -3302,26 +3302,21 @@
     {
       "manifest": {
         "id": "seed-upload-after-seed",
-        "name": "保种后自动上传 115",
-        "version": "1.0.1",
-        "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动将服务器上的本地源文件上传到 115 网盘上传目录。",
+        "name": "保种到期移到 115 上传目录",
+        "version": "1.1.0",
+        "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，自动把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
         "entrypoint": "plugin:SeedUploadAfterSeedPlugin",
         "permissions": [
           "downloader:read",
-          "organizer:read",
-          "organizer:history",
-          "organizer:submit",
           "notification:send"
         ],
         "capabilities": [
           "scheduled_task",
           "statistics_page"
         ],
-        "events": [
-          "organizer.completed"
-        ],
+        "events": [],
         "schedule_seconds": 1800,
         "config_schema": {
           "editor_width": 860,
@@ -3334,14 +3329,14 @@
             {
               "key": "enabled",
               "input_type": "switch",
-              "label": "启用保种后自动上传",
+              "label": "启用保种到期移动到 115 上传目录",
               "default": false,
               "icon": "mdi-power"
             },
             {
               "key": "notification_enabled",
               "input_type": "switch",
-              "label": "上传后发送通知",
+              "label": "移动后发送通知",
               "default": false,
               "icon": "mdi-bell-outline"
             },
@@ -3369,12 +3364,34 @@
               "icon": "mdi-folder-multiple-outline"
             },
             {
+              "key": "upload_paths",
+              "input_type": "textarea",
+              "label": "115 上传目录",
+              "default": "/media1/downloads/115\n/media2/downloads/115",
+              "placeholder": "每行一个绝对路径（也可用逗号分隔）。这是 CineCircuit 115 网盘「上传整理」监控的本地目录。",
+              "rows": 3,
+              "span": true,
+              "description": "与「本地保种目录」按顺序一一对应（如 /media1/downloads/seed -> /media1/downloads/115）。",
+              "icon": "mdi-cloud-upload-outline"
+            },
+            {
+              "key": "path_mappings",
+              "input_type": "textarea",
+              "label": "目录映射（可选）",
+              "default": "",
+              "placeholder": "保种目录 => 上传目录，每行一组\nex. /media1/downloads/seed => /media1/downloads/115",
+              "rows": 3,
+              "span": true,
+              "description": "多个目录顺序不对应时填写；显式映射优先于按顺序对应。",
+              "icon": "mdi-arrow-right-bold-box-outline"
+            },
+            {
               "key": "min_seed_hours",
               "input_type": "number",
               "label": "最短保种时间（小时）",
               "default": 72,
               "minimum": 1,
-              "description": "任务完成后的做种时长达到该小时数才会触发上传。",
+              "description": "任务完成后的做种时长达到该小时数才会触发移动。",
               "icon": "mdi-timer-outline"
             },
             {
@@ -3403,31 +3420,11 @@
               "icon": "mdi-tag-remove-outline"
             },
             {
-              "key": "target_cloud_storage",
-              "input_type": "resource_select",
-              "resource_kind": "storage",
-              "label": "上传目标网盘（可选）",
-              "default": "",
-              "span": true,
-              "description": "不选择时自动使用配置了上传整理的网盘（如 115 网盘）。",
-              "icon": "mdi-cloud-outline"
-            },
-            {
-              "key": "media_source_mapping",
-              "input_type": "text",
-              "label": "上传目录映射：电影 / 电视剧（动漫）",
-              "default": "1/2",
-              "placeholder": "例如 1/2（电影用第1个上传映射，电视剧用第2个）",
-              "span": true,
-              "description": "按媒体类型指定网盘「上传整理」的映射序号（从 1 开始）；动漫跟随电视剧。",
-              "icon": "mdi-folder-upload-outline"
-            },
-            {
               "key": "dry_run",
               "input_type": "switch",
-              "label": "仅预演不实际上传",
+              "label": "仅预演不实际移动",
               "default": true,
-              "description": "开启后只记录命中任务，不提交上传任务。",
+              "description": "开启后只记录命中任务和计划移动到的路径，不真正移动文件。",
               "icon": "mdi-eye-outline"
             },
             {
@@ -3435,7 +3432,7 @@
               "input_type": "switch",
               "label": "立即扫描一次",
               "default": false,
-              "description": "保存配置后立即执行一次检查。",
+              "description": "保存配置后立即执行一次检查（按当前预演/实际设置）。",
               "icon": "mdi-play-circle-outline"
             }
           ]
@@ -3443,8 +3440,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.0.1-7bafe327ea66fb88.zip",
-      "sha256": "7bafe327ea66fb8831ac377462bcece1053f3e8f2469f8683b5d070a918c4aa7",
+      "package_url": "packages/seed-upload-after-seed-1.1.0-d628113634caef5a.zip",
+      "sha256": "d628113634caef5aaf00c60e3487cd03002ff6a3cc1fe59c95c7fc1601edab08",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"
