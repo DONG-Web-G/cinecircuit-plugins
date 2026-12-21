@@ -175,9 +175,14 @@ class HdhavenSigninPlugin(PluginBase):
 
     # ------------------------------------------------------------------ 客户端
     def _browser_solver(self):
-        """返回浏览器 Turnstile 求解函数；宿主没有 playwright 时返回 None。"""
+        """返回浏览器 Turnstile 求解函数；宿主没有可用的 playwright/浏览器内核时返回 None。"""
         module = _browser_login_module
         if module is None:
+            return None
+        try:
+            if not module.playwright_available():
+                return None
+        except Exception:
             return None
 
         def _solve(site_key: str, base_url: str) -> str:

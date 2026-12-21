@@ -88,3 +88,40 @@ def mint_turnstile_token(site_key: str, base_url: str, timeout: int = 45) -> str
                 browser.close()
             except Exception:
                 pass
+
+
+_AVAIL_CACHE = None
+
+
+def playwright_available() -> bool:
+    """快速探测：playwright 可导入且至少存在一个可用的浏览器可执行文件（结果缓存）。"""
+    global _AVAIL_CACHE
+    if _AVAIL_CACHE is not None:
+        return _AVAIL_CACHE
+    _AVAIL_CACHE = _probe_playwright()
+    return _AVAIL_CACHE
+
+
+def _probe_playwright() -> bool:
+    try:
+        import playwright  # noqa: F401
+    except Exception:
+        return False
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore
+
+        with sync_playwright() as pw:
+            exe = pw.chromium.executable_path
+            import os
+
+            if not exe or not os.path.exists(exe):
+                return False
+            # 尝试启动一个轻量无头上下文来验证可运行
+            browser = pw.chromium.launch(headless=True)
+            try:
+                browser.close()
+            except Exception:
+                pass
+            return True
+    except Exception:
+        return False

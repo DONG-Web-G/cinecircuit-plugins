@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOGGER = logging.getLogger("cinecircuit.plugins.hdhavensignin")
 
-PLUGIN_VERSION = "1.0.1"
+PLUGIN_VERSION = "1.0.2"
 PLUGIN_ID = "hdhavensignin"
 DEFAULT_BASE_URL = "https://hdhaven.com"
 DEFAULT_CRON = "30 8 * * *"

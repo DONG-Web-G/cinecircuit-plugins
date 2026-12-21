@@ -2,6 +2,10 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.0.2] - 2026-12-22
+
+- 登录前探测 playwright/浏览器是否真正可用（缓存结果）；不可用时不尝试启动浏览器，直接提示使用「会话 Cookie」，避免出现 “Connection closed while reading from the driver” 之类的底层错误。
+
 ## [1.0.1] - 2026-12-22
 
 - Cookie 失效（401）时给出明确提示「请重新复制 Cookie」，不再悄悄尝试 Turnstile 登录。
