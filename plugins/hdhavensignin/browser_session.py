@@ -14,6 +14,34 @@ import random
 import time
 from typing import Any, Dict, Optional, Tuple
 
+from .common import LOGGER
+
+
+def detect_cf_challenge(status_code: int, headers: Optional[Dict[str, str]] = None, text: str = "") -> str:
+    """识别 Cloudflare 挑战/阻断页，返回提示文本；不是挑战返回空字符串。
+
+    参考人人人守护者的判定：标题/页面关键词、Turnstile 组件、挑战脚本、
+    cf-chl 参数与 403/503 的 HTML 页面都算；业务 JSON（如 BROWSER_REQUIRED）不算。
+    """
+    lower = (text or "").lower()
+    content_type = str((headers or {}).get("content-type", "")).lower()
+    if "just a moment" in lower or "attention required" in lower:
+        return "Cloudflare 人机验证（Just a moment / Attention Required）"
+    if "checking your browser" in lower or "cf-challenge-running" in lower:
+        return "Cloudflare 浏览器检查中（Checking your browser）"
+    if "cf-turnstile" in lower or "challenges.cloudflare.com" in lower:
+        # 静态组件存在不等于被拦截，需配合状态/HTML 一起判断
+        if status_code in (403, 503) or "<html" in lower[:400]:
+            return "Cloudflare Turnstile 验证"
+    if "cf-chl" in lower or "cf_chl_" in lower:
+        return "Cloudflare 挑战脚本（cf-chl）"
+    if status_code in (403, 503) and "text/html" in content_type and "<" in (text or "")[:200]:
+        return "Cloudflare 403/503 阻断页"
+    if status_code == 503 and "cloudflare" in lower:
+        return "Cloudflare 服务不可用（503）"
+    return ""
+
+
 # 常见 Chrome 版本（与 sec-ch-ua 版本号保持一致）
 _CHROME_VERSIONS = ("128", "129", "130", "131")
 _CHROME_PLATFORMS = {
@@ -245,8 +273,69 @@ class SimulatedBrowser:
             self._last_request_at = time.monotonic()
 
     def warmup(self, path: str = "/login") -> Tuple[int, Dict[str, str], str]:
-        """先访问一次登录页（文档请求），让站点下发基础 Cookie 并模拟浏览器导航。"""
-        return self.request("GET", path, is_document=True, referer_path="/")
+        """先访问一次登录页（文档请求），让站点下发基础 Cookie 并模拟浏览器导航。
+
+        除 /login 外同时尝试首页一次：Cloudflare 托管挑战/JS 检测脚本会在首页下发，
+        拿到的 cf_clearance 等基础 Cookie 会被 ``_absorb_cookies`` 合并进会话。
+        """
+        status, headers, text = self.request("GET", path, is_document=True, referer_path="/")
+        try:
+            self.request("GET", "/", is_document=True, referer_path="/")
+        except Exception:
+            pass
+        return status, headers, text
+
+    def fetch_clearance(
+        self, base_url: str = "", timeout: float = 40.0, rounds: int = 3
+    ) -> Tuple[bool, str]:
+        """主动访问首页并等待 Cloudflare 下发 ``cf_clearance``。
+
+        与人人人守护者的过盾思路一致：像浏览器一样导航一次，让站点完成挑战并下发
+        clearance Cookie；这里只做「导航 + 等待 cf_clearance 出现」，真正的 JS 挑战
+        由真实浏览器（Playwright）路径完成，HTTP 层只负责把可用的 clearance 合并进
+        会话供后续接口请求复用。
+
+        返回 ``(ok, message)``；ok 表示拿到 cf_clearance，或站点本身未触发挑战。
+        """
+        del base_url  # 会话已绑定 base_url（保留参数便于调用方统一传参）
+        deadline = time.monotonic() + max(5.0, float(timeout or 40.0))
+        last_status = 0
+        last_hint = ""
+        attempt = 0
+        while time.monotonic() < deadline:
+            attempt += 1
+            try:
+                status, _headers, text = self.request(
+                    "GET", "/", is_document=True, referer_path="/"
+                )
+                last_status = int(status or 0)
+            except Exception as exc:
+                last_hint = f"{type(exc).__name__}: {exc}"
+                if attempt >= rounds:
+                    break
+                time.sleep(1.5)
+                continue
+            if "cf_clearance=" in self.cookie_header():
+                LOGGER.info(
+                    "[栖影仿真浏览器] Cloudflare 过盾成功：已获取 cf_clearance（HTTP %s）",
+                    last_status,
+                )
+                return True, "已获取 cf_clearance"
+            hint = detect_cf_challenge(last_status, {}, text)
+            if not hint and last_status in (200, 301, 302, 304):
+                # 页面正常且没触发挑战：站点当前不要求 clearance。
+                LOGGER.debug(
+                    "[栖影仿真浏览器] 访问首页正常（HTTP %s），未触发 Cloudflare 挑战", last_status
+                )
+                return True, "站点未触发 Cloudflare 挑战"
+            last_hint = hint or f"HTTP {last_status}"
+            if attempt >= rounds:
+                break
+            time.sleep(1.5)
+        return False, f"未能通过 Cloudflare 挑战{('：' + last_hint) if last_hint else ''}"
+
+    def cookie_header(self) -> str:
+        return str(self._cookie or "")
 
 
 def backend_capabilities() -> Dict[str, Any]:

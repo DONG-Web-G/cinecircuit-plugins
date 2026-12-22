@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.2.0] - 2026-12-22
+
+- **借鉴 MoviePilot「人人人守护者（AudiencesKeeper）」的过 Cloudflare 盾方案**：
+  - `browser_session.detect_cf_challenge`：统一识别挑战页（Just a moment / Attention Required / Checking your browser / Turnstile / cf-chl / 403·503 HTML 阻断页），业务 JSON（如 403 BROWSER_REQUIRED）不再误判；
+  - `SimulatedBrowser.fetch_clearance`：仿真浏览器导航首页等待 `cf_clearance` 下发（HTTP 层过盾）；
+  - `HDHavenClient`：遇到挑战页且未持有有效 clearance 时自动过盾（真实浏览器 `browser_clearance` 优先，其次仿真导航），拿到 Cookie 合并进会话后重试原请求一次；
+  - `browser_login` 新增 `browser_clearance`，并移植 AudiencesKeeper 的容错导航 `_goto_robust`、挑战状态快照 `_cf_state/_has_cf_challenge`、轮询等待 `_solve_cf_challenge` 与 Turnstile 三策略点击 `_click_turnstile_if_present`；登录流程在导航后、提交后都会处理 Cloudflare 挑战；
+  - 新增配置项「遇到 Cloudflare 盾自动过盾」（默认开）、API `POST /cf`（立即过盾并刷新 Cookie）、页面「通过 CF 盾」按钮与 CF 盾状态展示（是否持有 `cf_clearance`、最近过盾时间/结果）；
+  - 状态记录 `cf_state`（last_time / last_success / last_success_time / last_failure_time / message），成功过盾后自动把含 `cf_clearance` 的 Cookie 写回会话。
+- 修复：过盾后 401 重登会清空旧的过盾状态并重新按需过盾。
+
 ## [1.1.1] - 2026-12-22
 
 - 修复仿真浏览器在已有 Cookie 模式下未把 Cookie 注入浏览器上下文的问题（现在会 `context.add_cookies` 后再请求接口）。

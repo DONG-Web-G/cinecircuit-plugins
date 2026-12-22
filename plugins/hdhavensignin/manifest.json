@@ -1,7 +1,7 @@
 {
   "id": "hdhavensignin",
   "name": "栖影签到",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
   "icon": "mdi-movie-open-outline",
   "api_version": 2,
@@ -164,6 +164,15 @@
         "description": "模拟 Chrome 浏览器的请求头/TLS 指纹（curl_cffi 可用时）访问栖影接口，降低被 Cloudflare 拦截的概率；关闭后使用普通 HTTP 请求",
         "section": "记录与行为",
         "icon": "mdi-eye-outline"
+      },
+      {
+        "key": "cf_auto",
+        "input_type": "switch",
+        "label": "遇到 Cloudflare 盾自动过盾",
+        "default": true,
+        "description": "请求被 Cloudflare 挑战页拦截时，自动用真实浏览器（如有）或仿真浏览器导航一次获取 cf_clearance 并重试请求",
+        "section": "记录与行为",
+        "icon": "mdi-shield-check-outline"
       },
       {
         "key": "onlyonce",

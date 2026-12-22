@@ -16,7 +16,7 @@ import time
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urljoin
 
-from .browser_session import BrowserProfile, SimulatedBrowser
+from .browser_session import BrowserProfile, SimulatedBrowser, detect_cf_challenge
 from .common import (
     ALREADY_CHECKED_IN_HINTS,
     DEFAULT_BASE_URL,
@@ -42,15 +42,7 @@ def _is_cloudflare_challenge(status_code: int, headers: Dict[str, str], text: st
 
     注意：只有回到 HTML 挑战页才算质询；业务 JSON（如 403 BROWSER_REQUIRED）不算。
     """
-    lower = (text or "").lower()
-    content_type = str(headers.get("content-type", "")).lower()
-    if "just a moment" in lower or "attention required" in lower or "cf-chl" in lower:
-        return True
-    if "challenges.cloudflare.com" in lower and "<html" in lower:
-        return True
-    if status_code in (403, 503) and "text/html" in content_type and "<" in text[:200]:
-        return True
-    return False
+    return bool(detect_cf_challenge(status_code, headers, text))
 
 
 class HDHavenClient:
@@ -82,6 +74,14 @@ class HDHavenClient:
         self._session_cookie = ""
         self._http = None
         self.emulate_browser = bool(emulate_browser)
+        # 过 Cloudflare 盾（learned from 人人人守护者 AudiencesKeeper）：
+        # 遇到挑战页时用（真实）浏览器导航一次拿 cf_clearance 合并进会话再重试；
+        # 没有真实浏览器时退化为 HTTP 仿真「首页导航」尝试拿 clearance。
+        self.cf_solver: Optional[Any] = None  # callable(base_url, cookie) -> dict(cookie, has_cf_clearance, real_browser)
+        self.cf_auto_disabled = False  # 配置关闭「遇到 Cloudflare 盾自动过盾」时置 True
+        self.cf_solved = False
+        self.cf_clearance = False
+        self.cf_clearance_until: Optional[float] = None
         self._profile = browser_profile or BrowserProfile()
         self._sim: Optional[SimulatedBrowser] = (
             SimulatedBrowser(
@@ -163,6 +163,117 @@ class HDHavenClient:
         return "; ".join(f"{k}={v}" for k, v in parts.items())
 
     def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Dict[str, Any]] = None,
+        extra_headers: Optional[Dict[str, str]] = None,
+        allow_redirects: bool = False,
+        is_document: bool = False,
+        allow_cf_solve: bool = True,
+    ) -> Tuple[int, Dict[str, str], str]:
+        status, headers, text = self._request_once(
+            method,
+            path,
+            payload=payload,
+            extra_headers=extra_headers,
+            allow_redirects=allow_redirects,
+            is_document=is_document,
+        )
+        if allow_cf_solve and self._should_solve_cf(status, headers, text):
+            solved = self._solve_cf_challenge(status, text)
+            if solved:
+                # 过盾成功后用新的 clearance Cookie 重试一次原请求
+                return self._request_once(
+                    method,
+                    path,
+                    payload=payload,
+                    extra_headers=extra_headers,
+                    allow_redirects=allow_redirects,
+                    is_document=is_document,
+                )
+        return status, headers, text
+
+    def _should_solve_cf(self, status: int, headers: Dict[str, str], text: str) -> bool:
+        if self.cf_auto_disabled:
+            return False
+        if self.cf_solved:
+            return False
+        if not _is_cloudflare_challenge(status, headers, text):
+            return False
+        # 只对「没拿到有效 clearance」的挑战做兜底；已有未过期的 clearance 可能是服务端
+        # 因其它原因返回的 403/503 页面，避免无意义地反复导航。
+        return not (self.cf_clearance_until and time.time() < self.cf_clearance_until)
+
+    def _solve_cf_challenge(self, status: int = 0, text: str = "") -> bool:
+        """过 Cloudflare 盾：导航一次拿 cf_clearance 合并进会话，成功返回 True。
+
+        优先级：真实浏览器（Playwright 完成 JS 挑战 / Turnstile）→ HTTP 仿真首页导航。
+        拿到 clearance 后会把 Cookie 合并进 ``self._session_cookies``，下次请求自动携带。
+        """
+        if self.cf_solved:
+            return self.cf_clearance
+        hint = detect_cf_challenge(status, {}, text) if (status or text) else ""
+        LOGGER.info("[栖影签到] 检测到 Cloudflare 挑战%s，尝试过盾…", f"（{hint}）" if hint else "")
+        cookie_in = self._cookie_header()
+        new_cookie = ""
+        has_cf = False
+        used_real = False
+        if self.cf_solver is not None:
+            try:
+                result = self.cf_solver(self.base_url, cookie_in)
+                if isinstance(result, dict):
+                    new_cookie = str(result.get("cookie") or "")
+                    has_cf = bool(result.get("has_cf_clearance"))
+                    used_real = bool(result.get("real_browser"))
+                    if new_cookie:
+                        self._merge_cookie_string(new_cookie)
+            except Exception as exc:
+                LOGGER.warning("[栖影签到] 浏览器过盾失败：%s", exc)
+        sim_ok = False
+        if not has_cf and self._sim is not None:
+            try:
+                # 先带上当前 Cookie，再模拟浏览器导航首页（等价于 AudiencesKeeper 的
+                # 「导航一次 + 等挑战自动通过」），让站点重新下发 cf_clearance。
+                self._sim.set_cookie(self._cookie_header())
+                sim_ok, msg = self._sim.fetch_clearance(self.base_url, timeout=30)
+                got_cookie = str(self._sim.cookie_header() or "")
+                if got_cookie:
+                    self._merge_cookie_string(got_cookie)
+                merged = self._cookie_header()
+                if sim_ok:
+                    if "cf_clearance=" in merged:
+                        has_cf = True
+                        new_cookie = merged
+                    LOGGER.info("[栖影签到] HTTP 仿真过盾结果：%s", msg)
+                else:
+                    LOGGER.info("[栖影签到] HTTP 仿真过盾失败：%s", msg)
+            except Exception as exc:
+                LOGGER.debug("[栖影签到] HTTP 仿真过盾异常：%s", exc)
+        self.cf_clearance = bool("cf_clearance=" in self._cookie_header())
+        self.cf_solved = bool(has_cf or self.cf_clearance or sim_ok)
+        if self.cf_clearance:
+            self.cf_clearance_until = time.time() + 20 * 60
+        LOGGER.info(
+            "[栖影签到] 过盾%s | cf_clearance=%s | 真实浏览器=%s",
+            "成功" if self.cf_solved else "失败",
+            self.cf_clearance,
+            used_real,
+        )
+        return self.cf_solved
+
+    def _merge_cookie_string(self, cookie: str) -> None:
+        """把浏览器返回的 Cookie 字符串合并进会话（保留已有键，新键覆盖）。"""
+        for item in str(cookie or "").split(";"):
+            if "=" not in item:
+                continue
+            k, v = item.split("=", 1)
+            k = k.strip()
+            if k:
+                self._session_cookies[k] = v.strip()
+
+    def _request_once(
         self,
         method: str,
         path: str,

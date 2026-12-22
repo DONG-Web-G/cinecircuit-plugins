@@ -114,6 +114,7 @@ export function install(sdk) {
             retry: payload.retry && typeof payload.retry === "object" ? payload.retry : {},
             schedule: payload.schedule && typeof payload.schedule === "object" ? payload.schedule : {},
             browserEmulation: payload.browserEmulation && typeof payload.browserEmulation === "object" ? payload.browserEmulation : {},
+            cf: payload.cf && typeof payload.cf === "object" ? payload.cf : {},
           };
         } catch (err) {
           loadError.value = (err && err.message) || "加载栖影签到数据失败";
@@ -154,6 +155,25 @@ export function install(sdk) {
         } catch (err) {
           if (sdk.ui && typeof sdk.ui.notify === "function") {
             sdk.ui.notify({ title: "刷新失败", detail: (err && err.message) || "", tone: "error" });
+          }
+        } finally {
+          busy.value = "";
+        }
+      }
+
+      async function doCfRefresh() {
+        if (busy.value) return;
+        busy.value = "cf";
+        try {
+          const res = await sdk.request(BASE + "cf", { method: "POST" });
+          const ok = !!(res && res.success);
+          if (sdk.ui && typeof sdk.ui.notify === "function") {
+            sdk.ui.notify({ title: ok ? "已通过 Cloudflare 盾" : "过盾失败", detail: (res && res.message) || "", tone: ok ? "success" : "error" });
+          }
+          await load();
+        } catch (err) {
+          if (sdk.ui && typeof sdk.ui.notify === "function") {
+            sdk.ui.notify({ title: "过盾失败", detail: (err && err.message) || "", tone: "error" });
           }
         } finally {
           busy.value = "";
@@ -253,6 +273,9 @@ export function install(sdk) {
                   { color: "info", small: true }
                 )
               : null,
+            data.value.cf && data.value.cf.hasCfClearance
+              ? chip("cf_clearance 有效", { color: "success", small: true })
+              : chip("无 cf_clearance", { color: "default", small: true }),
           ]),
           h("div", { class: "hdh-actions" }, [
             h(sdk.ui.components.Button, {
@@ -263,10 +286,19 @@ export function install(sdk) {
               variant: "outlined", size: "small", prependIcon: "mdi-refresh",
               loading: busy.value === "refresh", disabled: !!busy.value, onClick: doRefresh,
             }, () => "刷新账号信息"),
+            h(sdk.ui.components.Button, {
+              variant: "outlined", size: "small", prependIcon: "mdi-shield-key-outline",
+              loading: busy.value === "cf", disabled: !!busy.value, onClick: doCfRefresh,
+            }, () => "通过 CF 盾"),
           ]),
           h("div", { class: "hdh-tip", style: { marginTop: "10px" } },
             "下次签到：" + (data.value.schedule && data.value.schedule.nextCheckinAt ? data.value.schedule.nextCheckinAt : "未安排") +
             (data.value.schedule && data.value.schedule.retryAt ? " · 重试：" + data.value.schedule.retryAt : "")),
+          data.value.cf && data.value.cf.lastTime
+            ? h("div", { class: "hdh-tip", style: { marginTop: "4px" } },
+                "CF 盾：" + (data.value.cf.lastSuccess ? "最近成功 " : "最近失败 ") + data.value.cf.lastTime +
+                (data.value.cf.message ? " · " + data.value.cf.message : ""))
+            : null,
         ]);
       }
 

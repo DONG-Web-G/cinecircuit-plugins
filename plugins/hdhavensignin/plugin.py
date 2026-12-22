@@ -159,6 +159,7 @@ class HdhavenSigninPlugin(PluginBase):
             "history_days": safe_int(config.get("history_days", 30), 30, 1, 3650),
             "use_proxy": safe_bool(config.get("use_proxy", False), False),
             "emulate_browser": safe_bool(config.get("emulate_browser", True), True),
+            "cf_auto": safe_bool(config.get("cf_auto", True), True),
         }
 
     def _get(self, state: Any, key: str, default: Any = None) -> Any:
@@ -204,7 +205,7 @@ class HdhavenSigninPlugin(PluginBase):
 
     def _make_client(self, cfg: Dict[str, Any]) -> HDHavenClient:
         proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-        return HDHavenClient(
+        client = HDHavenClient(
             base_url=cfg["base_url"],
             username=cfg["username"],
             password=cfg["password"],
@@ -215,6 +216,31 @@ class HdhavenSigninPlugin(PluginBase):
             emulate_browser=bool(cfg.get("emulate_browser", True)),
             browser_profile=BrowserProfile(),
         )
+        # 过 Cloudflare 盾（与人人人守护者一致的思路）：遇到挑战页时优先用
+        # 真实浏览器导航拿 cf_clearance，没有真实浏览器则退化为仿真浏览器导航。
+        if cfg.get("cf_auto", True):
+            client.cf_solver = self._cf_solver(proxy_url)
+        else:
+            client.cf_auto_disabled = True
+        return client
+
+    def _cf_solver(self, proxy_url: Optional[str]):
+        """返回 Cloudflare 过盾函数：真实浏览器优先（navigate + 等挑战通过 + 取 Cookie）。"""
+
+        def _solve(base_url: str, cookie: str = "") -> Dict[str, Any]:
+            module = self._browser_module()
+            if module is not None and self._real_browser_available():
+                try:
+                    outcome = module.browser_clearance(
+                        base_url=base_url, proxy=proxy_url, cookie=cookie, timeout=60
+                    )
+                    if isinstance(outcome, dict) and outcome:
+                        return outcome
+                except Exception as exc:  # pragma: no cover - 浏览器异常不影响 HTTP 兜底
+                    LOGGER.warning("[栖影签到] 真实浏览器过盾异常：%s", exc)
+            return {}
+
+        return _solve
 
     def _cached_cookie(self, cfg: Dict[str, Any]) -> str:
         # 由 _checkin_once 临时注入到 client 后回写；这里只返回已持久化的会话
@@ -229,6 +255,38 @@ class HdhavenSigninPlugin(PluginBase):
             "backend": backend,
             "tlsImpersonation": bool(caps.get("curl_cffi")),
             "realBrowserAvailable": self._real_browser_available(),
+        }
+
+    # ------------------------------------------------------------------ Cloudflare 盾状态
+    def _record_cf_state(self, state: Any, success: bool, message: str = "") -> None:
+        """记录过盾结果（对应人人人守护者的 CF 盾状态面板）。"""
+        try:
+            now_text = local_now().strftime("%Y-%m-%d %H:%M:%S")
+            record = dict(self._get(state, "cf_state", {}) or {})
+            record["last_time"] = now_text
+            record["last_success"] = bool(success)
+            record["message"] = str(message or "")
+            if success:
+                record["last_success_time"] = now_text
+            else:
+                record["last_failure_time"] = now_text
+            self._set(state, "cf_state", record)
+        except Exception as exc:
+            LOGGER.warning("[栖影签到] 写入过盾状态失败：%s", exc)
+
+    def _cf_info(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
+        """给页面展示 Cloudflare 盾状态。"""
+        cf_state = self._get(state, "cf_state", {}) or {}
+        cookie_now = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        has_cf_clearance = "cf_clearance=" in str(cookie_now)
+        return {
+            "enabled": True,
+            "realBrowserAvailable": self._real_browser_available(),
+            "hasCfClearance": has_cf_clearance,
+            "lastTime": str(cf_state.get("last_time") or ""),
+            "lastSuccess": bool(cf_state.get("last_success")),
+            "lastSuccessTime": str(cf_state.get("last_success_time") or ""),
+            "message": str(cf_state.get("message") or ""),
         }
 
     # ------------------------------------------------------------------ 通知
@@ -402,6 +460,12 @@ class HdhavenSigninPlugin(PluginBase):
                         LOGGER.info("[栖影签到] 账号密码登录成功，已保存会话 Cookie")
                 else:
                     LOGGER.info("[栖影签到] 使用已保存的会话 Cookie 直接签到")
+                # 过盾成功后把 cf_clearance 一并并入会话 Cookie，后续请求继续复用
+                if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
+                    merged_cookie = client._cookie_header()
+                    if merged_cookie and "cf_clearance=" in merged_cookie:
+                        self._set(state, "session_cookie", merged_cookie)
+                    self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
                 try:
                     outcome = await asyncio.to_thread(client.checkin, cfg["signin_mode"])
                 except HDHavenError as exc:
@@ -417,6 +481,8 @@ class HdhavenSigninPlugin(PluginBase):
                         LOGGER.warning("[栖影签到] 会话已失效，尝试重新登录：%s", exc)
                         client.cookie = ""
                         client._session_cookie = ""
+                        client.cf_solved = False
+                        client.cf_clearance_until = None
                         session_cookie = await asyncio.to_thread(client.login)
                         if session_cookie:
                             self._set(state, "session_cookie", session_cookie)
@@ -470,6 +536,8 @@ class HdhavenSigninPlugin(PluginBase):
             result["status"] = "签到失败"
             result["message"] = message
             result["error_code"] = getattr(exc, "code", "")
+            if result.get("error_code") == "cf_blocked":
+                self._record_cf_state(state, False, message)
             # 失败重试安排
             current = attempt_no + 1
             if current <= cfg["retry_count"]:
@@ -499,6 +567,103 @@ class HdhavenSigninPlugin(PluginBase):
             self._checking = False
         result["duration_ms"] = int((time.monotonic() - started) * 1000)
         return result
+
+    # ------------------------------------------------------------------ Cloudflare 过盾
+    async def _refresh_cf(
+        self, context: PluginContext, cfg: Dict[str, Any], state: Any
+    ) -> tuple:
+        """立即过 Cloudflare 盾并刷新 Cookie（对应人人人守护者的 /refresh_cookie）。
+
+        顺序：真实浏览器导航拿全部 Cookie（含 cf_clearance）→ 否则 HTTP 仿真首页
+        导航尝试拿 clearance。成功后把 Cookie 并入会话；失败保留原 Cookie 并记录状态。
+        """
+        del context
+        proxy_url = get_system_proxy() if cfg["use_proxy"] else None
+        current_cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        # HTTP 仿真兜底放在最前：没有 playwright 的宿主（如 CineCircuit 容器）也能
+        # 用浏览器头/TLS 指纹导航首页拿到 cf_clearance；有真实浏览器时再交给浏览器。
+        sim_message = ""
+        client = self._make_client(cfg)
+        client.cookie = current_cookie
+        sim_created = False
+        try:
+            sim = getattr(client, "_sim", None)
+            # 即使客户端没有内建仿真浏览器（如被替换的客户端），也尝试用模块级
+            # SimulatedBrowser 访问首页过盾。
+            if sim is None and cfg.get("emulate_browser", True):
+                try:
+                    from .browser_session import SimulatedBrowser as _Sim
+                    sim = _Sim(
+                        base_url=cfg["base_url"],
+                        proxy_url=proxy_url,
+                        profile=BrowserProfile(),
+                    )
+                    sim_created = True
+                except Exception:
+                    sim = None
+            if sim is not None:
+                sim.set_cookie(client._cookie_header())
+                ok, msg = await asyncio.to_thread(sim.fetch_clearance, cfg["base_url"], 30)
+                sim_message = str(msg or "")
+                sim_cookie = str(getattr(sim, "cookie_header", lambda: "")() or "")
+                if "cf_clearance=" in sim_cookie:
+                    try:
+                        client._merge_cookie_string(sim_cookie)
+                    except Exception:
+                        pass
+                merged = client._cookie_header()
+                if "cf_clearance=" in merged and merged != current_cookie:
+                    self._set(state, "session_cookie", merged)
+                    text = "已通过 Cloudflare 盾（HTTP 仿真，cf_clearance 已更新）"
+                    self._record_cf_state(state, True, text)
+                    LOGGER.info("[栖影签到] 过盾成功 | %s", text)
+                    return True, text
+                if ok:
+                    # 仿真导航拿到正常页面：站点当前未触发挑战
+                    text = sim_message or "站点未触发 Cloudflare 挑战"
+                    self._record_cf_state(state, True, text)
+                    return True, text
+        finally:
+            if sim_created and sim is not None:
+                try:
+                    sim.close()
+                except Exception:
+                    pass
+            client.close()
+        # 仿真导航失败：交给真实浏览器完成 JS 挑战
+        module = self._browser_module()
+        if module is not None and self._real_browser_available():
+            try:
+                outcome = await asyncio.to_thread(
+                    module.browser_clearance,
+                    base_url=cfg["base_url"],
+                    proxy=proxy_url,
+                    cookie=current_cookie,
+                    timeout=60,
+                )
+            except Exception as exc:
+                outcome = {"ok": False, "error": f"浏览器过盾异常：{exc}"}
+            if isinstance(outcome, dict) and outcome.get("ok"):
+                cookie_str = str(outcome.get("cookie") or "")
+                if cookie_str:
+                    self._set(state, "session_cookie", cookie_str)
+                    has_cf = bool(outcome.get("has_cf_clearance")) or "cf_clearance=" in cookie_str
+                    msg = (
+                        f"已通过 Cloudflare 盾（cf_clearance 已更新，Cookie 长度 {len(cookie_str)}）"
+                        if has_cf
+                        else f"已访问站点并刷新 Cookie（长度 {len(cookie_str)}）"
+                    )
+                    self._record_cf_state(state, True, msg)
+                    LOGGER.info("[栖影签到] 过盾成功 | %s", msg)
+                    return True, msg
+            err = (outcome or {}).get("error") if isinstance(outcome, dict) else ""
+            if err:
+                LOGGER.warning("[栖影签到] 真实浏览器过盾失败：%s", err)
+                if not sim_message:
+                    sim_message = err
+        text = "未能通过 Cloudflare 挑战" + (f"（{sim_message}）" if sim_message else "")
+        self._record_cf_state(state, False, text)
+        return False, text
 
     # ------------------------------------------------------------------ 账号信息刷新
     async def _refresh_account(
@@ -539,6 +704,8 @@ class HdhavenSigninPlugin(PluginBase):
                 module_err = (outcome or {}).get("error") if isinstance(outcome, dict) else ""
                 if module_err:
                     LOGGER.warning("[栖影签到] 仿真浏览器刷新账号失败：%s", module_err)
+                if isinstance(outcome, dict) and outcome.get("stage") == "cloudflare":
+                    self._record_cf_state(state, False, str(module_err or "仿真浏览器未能通过 Cloudflare 盾"))
         client = self._make_client(cfg)
         client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
         try:
@@ -549,8 +716,15 @@ class HdhavenSigninPlugin(PluginBase):
                 if session_cookie:
                     self._set(state, "session_cookie", session_cookie)
             try:
+                if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
+                    merged_cookie = client._cookie_header()
+                    if merged_cookie and "cf_clearance=" in merged_cookie:
+                        self._set(state, "session_cookie", merged_cookie)
+                    self._record_cf_state(state, True, "刷新账号信息遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
                 account = await asyncio.to_thread(client.get_account_info)
             except HDHavenError as exc:
+                if getattr(exc, "code", "") == "cf_blocked":
+                    self._record_cf_state(state, False, str(exc))
                 if exc.status_code == 401 and cfg["username"] and cfg["password"]:
                     if cfg["cookie"]:
                         raise HDHavenError(
@@ -560,6 +734,9 @@ class HdhavenSigninPlugin(PluginBase):
                         ) from exc
                     client.cookie = ""
                     client._session_cookie = ""
+                    # 401 重登：清掉旧的过盾状态，按需重新过盾
+                    client.cf_solved = False
+                    client.cf_clearance_until = None
                     session_cookie = await asyncio.to_thread(client.login)
                     if session_cookie:
                         self._set(state, "session_cookie", session_cookie)
@@ -821,6 +998,9 @@ class HdhavenSigninPlugin(PluginBase):
                 return {"success": True, "message": "连接成功", "data": {"account": account}}
             except Exception as exc:
                 return {"success": False, "message": str(exc), "data": None}
+        if action == "cf" and method == "POST":
+            ok, message = await self._refresh_cf(context, cfg, state)
+            return {"success": ok, "message": message, "data": self._cf_info(cfg, state)}
         if action == "status" and method == "GET":
             return {"success": True, "message": "", "data": self._status_payload(cfg, state)}
         if action == "history" and method == "GET":
@@ -841,6 +1021,7 @@ class HdhavenSigninPlugin(PluginBase):
             "retry": self._get(state, "retry", {}) or {},
             "schedule": self._schedule_payload(cfg, state),
             "browserEmulation": self._browser_emulation_info(cfg),
+            "cf": self._cf_info(cfg, state),
         }
 
     def _status_payload(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
@@ -853,6 +1034,7 @@ class HdhavenSigninPlugin(PluginBase):
             "schedule": self._schedule_payload(cfg, state),
             "signinMode": cfg["signin_mode"],
             "browserEmulation": self._browser_emulation_info(cfg),
+            "cf": self._cf_info(cfg, state),
         }
 
     def _schedule_payload(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
