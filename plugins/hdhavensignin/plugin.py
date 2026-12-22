@@ -59,6 +59,12 @@ except Exception:  # pragma: no cover
 _COMPRESS_THRESHOLD_BYTES = 180_000
 API_ACTION_TIMEOUTS = {"page": 15, "checkin": 120, "refresh": 60, "test": 60}
 
+# 失败通知里固定附加的一句「未完成原因」（网络环境变化 / 需人机验证）。
+NOTIFY_UNFINISHED_REASON_HINT = (
+    "未完成原因：站点检测到网络环境变化："
+    "请在与插件相同的代理节点下重新登录并完成人机验证，再更新 Cookie"
+)
+
 
 def _new_simulated_browser(*args: Any, **kwargs: Any) -> Any:
     """创建仿真浏览器（通过模块属性查找，便于测试替换 browser_session.SimulatedBrowser）。"""
@@ -427,6 +433,8 @@ class HdhavenSigninPlugin(PluginBase):
                     f"❌ 状态：签到失败\n"
                     f"💬 原因：{message}\n"
                     f"🔄 重试：{retry_text}\n"
+                    "━━━━━━━━━━\n"
+                    f"{NOTIFY_UNFINISHED_REASON_HINT}\n"
                     "━━━━━━━━━━"
                 ),
             )
