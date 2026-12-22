@@ -235,9 +235,35 @@ def run_browser_checkin(
                 context.add_init_script(
                     "Object.defineProperty(navigator,'webdriver',{get:()=>undefined});"
                 )
+                # 已有 Cookie：注入浏览器上下文，跳过登录流程（与手工复制 Cookie 等价）
+                if cookie:
+                    try:
+                        from urllib.parse import urlparse as _urlparse
+
+                        _parsed = _urlparse(base_url)
+                        _host = _parsed.hostname or "hdhaven.com"
+                        _domain = "." + _host if not _host.startswith(".") else _host
+                        _cookies = []
+                        for _item in str(cookie).split(";"):
+                            if "=" in _item:
+                                _k, _v = _item.split("=", 1)
+                                if _k.strip():
+                                    _cookies.append(
+                                        {
+                                            "name": _k.strip(),
+                                            "value": _v.strip(),
+                                            "domain": _domain,
+                                            "path": "/",
+                                            "secure": _parsed.scheme == "https",
+                                        }
+                                    )
+                        if _cookies:
+                            context.add_cookies(_cookies)
+                    except Exception:
+                        pass
                 page = context.new_page()
                 try:
-                    page.goto(f"{base_url}/login", timeout=45000, wait_until="domcontentloaded")
+                    page.goto(f"{base_url}/login" if not cookie else f"{base_url}/", timeout=45000, wait_until="domcontentloaded")
                 except Exception as exc:
                     return _fail("goto", f"打开登录页失败：{exc}")
                 page.wait_for_timeout(1500)

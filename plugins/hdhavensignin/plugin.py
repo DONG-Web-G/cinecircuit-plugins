@@ -260,7 +260,8 @@ class HdhavenSigninPlugin(PluginBase):
         if module is None or not self._real_browser_available():
             return None
         proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-        cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        # 用配置里的 Cookie（若有）；状态里保存的 Cookie 可能已过期，让真实浏览器重新登录刷新
+        cookie = cfg["cookie"] or ""
         try:
             outcome = await asyncio.to_thread(
                 module.run_browser_checkin,
@@ -296,6 +297,7 @@ class HdhavenSigninPlugin(PluginBase):
                 "already_checked_in": bool(checkin.get("already_checked_in")),
                 "mode": str(checkin.get("mode") or cfg["signin_mode"]),
                 "outcome": str(checkin.get("outcome") or ""),
+                "accountRefreshed": isinstance(account, dict) and bool(account),
             }
         return {
             "ok": False,
@@ -359,6 +361,7 @@ class HdhavenSigninPlugin(PluginBase):
                             "already_checked_in": bool(browser_outcome.get("already_checked_in")),
                             "mode": browser_outcome.get("mode") or cfg["signin_mode"],
                             "outcome": browser_outcome.get("outcome") or "",
+                            "account_refreshed": bool(browser_outcome.get("accountRefreshed", True)),
                         }
                     )
                     retry_info = {}
@@ -508,7 +511,7 @@ class HdhavenSigninPlugin(PluginBase):
         if not cfg["cookie"] and self._real_browser_available():
             module = self._browser_module()
             proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-            cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+            cookie = cfg["cookie"] or ""
             try:
                 outcome = await asyncio.to_thread(
                     module.run_browser_checkin,
@@ -739,8 +742,8 @@ class HdhavenSigninPlugin(PluginBase):
                 "mode": str(result.get("mode") or cfg["signin_mode"]),
             },
         )
-        # 成功后刷新一次账号信息（不阻塞结果，失败忽略）
-        if result.get("ok"):
+        # 成功后刷新一次账号信息（不阻塞结果，失败忽略）；浏览器路径已带账号信息时跳过
+        if result.get("ok") and not result.get("account_refreshed"):
             try:
                 await self._refresh_account(context, cfg, state)
             except Exception as exc:
