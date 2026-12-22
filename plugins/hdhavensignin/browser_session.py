@@ -285,6 +285,23 @@ class SimulatedBrowser:
             pass
         return status, headers, text
 
+    def _header(self, headers: Dict[str, str], name: str) -> str:
+        for key, value in (headers or {}).items():
+            if str(key).lower() == name:
+                return str(value)
+        return ""
+
+    def _is_redirect_to_login(self, status: int, headers: Dict[str, str]) -> bool:
+        """未登录访问首页时站点会 30x 跳转到 /login；导航到登录页即可。"""
+        if status not in (301, 302, 303, 307, 308):
+            return False
+        location = ""
+        for k, v in (headers or {}).items():
+            if str(k).lower() == "location":
+                location = str(v)
+                break
+        return "/login" in location.lower()
+
     def fetch_clearance(
         self, base_url: str = "", timeout: float = 40.0, rounds: int = 3
     ) -> Tuple[bool, str]:
@@ -305,10 +322,23 @@ class SimulatedBrowser:
         while time.monotonic() < deadline:
             attempt += 1
             try:
-                status, _headers, text = self.request(
+                status, headers, text = self.request(
                     "GET", "/", is_document=True, referer_path="/"
                 )
-                last_status = int(status or 0)
+                status = int(status or 0)
+                # 未登录时的 30x 跳转（Google 式）跟随到登录页；这也是一次正常的
+                # 浏览器导航，登录页同样会下发 Cloudflare cookie / 触发挑战。
+                if self._is_redirect_to_login(status, headers):
+                    follow = self._header(headers, "location") or "/login?next=/"
+                    path = follow[len(self.base_url):] if follow.startswith(self.base_url) else follow
+                    status, headers, text = self.request(
+                        "GET",
+                        path if path.startswith("/") else "/login",
+                        is_document=True,
+                        referer_path="/",
+                    )
+                    status = int(status or 0)
+                last_status = status
             except Exception as exc:
                 last_hint = f"{type(exc).__name__}: {exc}"
                 if attempt >= rounds:
@@ -321,11 +351,11 @@ class SimulatedBrowser:
                     last_status,
                 )
                 return True, "已获取 cf_clearance"
-            hint = detect_cf_challenge(last_status, {}, text)
-            if not hint and last_status in (200, 301, 302, 304):
+            hint = detect_cf_challenge(last_status, headers, text)
+            if not hint and 200 <= last_status < 400:
                 # 页面正常且没触发挑战：站点当前不要求 clearance。
                 LOGGER.debug(
-                    "[栖影仿真浏览器] 访问首页正常（HTTP %s），未触发 Cloudflare 挑战", last_status
+                    "[栖影仿真浏览器] 访问站点正常（HTTP %s），未触发 Cloudflare 挑战", last_status
                 )
                 return True, "站点未触发 Cloudflare 挑战"
             last_hint = hint or f"HTTP {last_status}"

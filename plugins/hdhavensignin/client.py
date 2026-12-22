@@ -312,16 +312,28 @@ class HDHavenClient:
         return response.status_code, dict(response.headers), response.text or ""
 
     def _absorb_cookies(self, headers: Dict[str, str]) -> None:
-        """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。"""
+        """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。
+
+        注意：``Set-Cookie: xxx=; Max-Age=0`` / ``Expires=Thu, 01 Jan 1970`` 表示
+        删除该 Cookie（栖影未登录访问首页时会下发 ``hdh_session=; Expires=1970``），
+        不能把它当成有效值写入会话。
+        """
         raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
         if isinstance(raw, (list, tuple)):
             raw = ",".join(str(x) for x in raw)
         for part in str(raw).split(","):
-            segment = part.split(";", 1)[0].strip()
+            attrs = part.split(";")
+            segment = attrs[0].strip()
             if segment and "=" in segment:
                 k, v = segment.split("=", 1)
-                if k.strip():
-                    self._session_cookies[k.strip()] = v.strip()
+                k = k.strip()
+                if not k:
+                    continue
+                lowered = part.lower()
+                if not v.strip() and ("max-age=0" in lowered or "expires=thu, 01 jan 1970" in lowered):
+                    self._session_cookies.pop(k, None)
+                    continue
+                self._session_cookies[k] = v.strip()
 
     @staticmethod
     def _parse_json(text: str) -> Optional[Dict[str, Any]]:

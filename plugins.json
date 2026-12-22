@@ -3670,8 +3670,8 @@
           ]
         }
       },
-      "package_url": "packages/hdhavensignin-1.2.0-a08bc1bf5fb3fe27.zip",
-      "sha256": "a08bc1bf5fb3fe27b94f3f84136938544414c8a9ca692c9ccb297595a07ed244",
+      "package_url": "packages/hdhavensignin-1.2.0-b0235b10c44d238c.zip",
+      "sha256": "b0235b10c44d238c79ef0d1afb0275a5747faae2b7cd0fc99f43b6628bab84fb",
       "documentation": {
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"
