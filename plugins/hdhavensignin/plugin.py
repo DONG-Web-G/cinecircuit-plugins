@@ -5,8 +5,8 @@
 - 普通签到：POST /api/account/checkin
 - 赌狗签到：POST /api/account/checkin/gamble
 
-登录：POST /api/auth/login（账号密码 + Cloudflare Turnstile token），成功后下发
-``hdh_session`` Cookie；也可在配置里直接粘贴浏览器 Cookie 跳过登录。
+鉴权：只使用「会话 Cookie」（浏览器登录后复制的 ``hdh_session`` 等），本插件不再
+使用账号密码登录（配置中已移除 username/password 字段）。
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ from .common import (
 )
 from .manifest import manifest
 
-try:  # 可选：宿主装了 playwright 才启用自动 Turnstile
+try:  # 可选：宿主装了 playwright 才启用真实浏览器过 Cloudflare 盾
     from . import browser_login as _browser_login_module
 except Exception:  # pragma: no cover
     _browser_login_module = None
@@ -149,6 +149,7 @@ class HdhavenSigninPlugin(PluginBase):
 
     @staticmethod
     def _settings(context: PluginContext) -> Dict[str, Any]:
+        """读取插件配置：本插件只使用 Cookie 鉴权（不再使用账号密码登录）。"""
         config = dict(context.config or {})
         mode = safe_str(config.get("signin_mode")) or "normal"
         if mode not in {"normal", "gambler"}:
@@ -156,8 +157,6 @@ class HdhavenSigninPlugin(PluginBase):
         return {
             "enabled": safe_bool(config.get("enabled", True), True),
             "notify": safe_bool(config.get("notification_enabled", True), True),
-            "username": safe_str(config.get("username")),
-            "password": str(config.get("password") or "").strip(),
             "base_url": resolve_base_url(config.get("base_url")),
             "cookie": str(config.get("cookie") or "").strip(),
             "signin_mode": mode,
@@ -183,22 +182,6 @@ class HdhavenSigninPlugin(PluginBase):
         state.set(key, _pack_state(value))
 
     # ------------------------------------------------------------------ 客户端
-    def _browser_solver(self):
-        """返回浏览器 Turnstile 求解函数；宿主没有可用的 playwright/浏览器内核时返回 None。"""
-        module = _browser_login_module
-        if module is None:
-            return None
-        try:
-            if not module.playwright_available():
-                return None
-        except Exception:
-            return None
-
-        def _solve(site_key: str, base_url: str) -> str:
-            return module.mint_turnstile_token(site_key, base_url, timeout=45)
-
-        return _solve
-
     def _browser_module(self):
         return _browser_login_module
 
@@ -215,12 +198,9 @@ class HdhavenSigninPlugin(PluginBase):
         proxy_url = get_system_proxy() if cfg["use_proxy"] else None
         client = HDHavenClient(
             base_url=cfg["base_url"],
-            username=cfg["username"],
-            password=cfg["password"],
             cookie=cfg["cookie"] or self._cached_cookie(cfg),
             use_proxy=cfg["use_proxy"],
             proxy_url=proxy_url,
-            browser_login=self._browser_solver(),
             emulate_browser=bool(cfg.get("emulate_browser", True)),
             browser_profile=BrowserProfile(),
         )
@@ -314,64 +294,6 @@ class HdhavenSigninPlugin(PluginBase):
             return "提交失败（详见错误日志）"
 
     # ------------------------------------------------------------------ 核心：签到
-    async def _browser_checkin(
-        self, context: PluginContext, cfg: Dict[str, Any], state: Any, trigger: str
-    ) -> Optional[Dict[str, Any]]:
-        """用真实浏览器完成登录 + 签到（Turnstile 由浏览器完成）。
-
-        返回 None 表示浏览器不可用（走 HTTP 仿真/账号密码路径）；否则返回签到结果
-        （成功或失败都会给出明确 message）。
-        """
-        module = self._browser_module()
-        if module is None or not self._real_browser_available():
-            return None
-        proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-        # 用配置里的 Cookie（若有）；状态里保存的 Cookie 可能已过期，让真实浏览器重新登录刷新
-        cookie = cfg["cookie"] or ""
-        try:
-            outcome = await asyncio.to_thread(
-                module.run_browser_checkin,
-                base_url=cfg["base_url"],
-                username=cfg["username"],
-                password=cfg["password"],
-                mode=cfg["signin_mode"],
-                timeout=90,
-                headless=True,
-                proxy=proxy_url,
-                cookie=cookie,
-                fetch_account=True,
-            )
-        except Exception as exc:
-            return {"ok": False, "status": "签到失败", "message": f"仿真浏览器执行失败：{exc}", "error_code": "browser_error"}
-        if not isinstance(outcome, dict):
-            return {"ok": False, "status": "签到失败", "message": "仿真浏览器返回结果无效", "error_code": "browser_error"}
-        if outcome.get("ok"):
-            session_cookie = str(outcome.get("cookie") or "")
-            if session_cookie:
-                self._set(state, "session_cookie", session_cookie)
-            checkin = outcome.get("checkin") or {}
-            account = outcome.get("account")
-            if isinstance(account, dict) and account:
-                self._set(state, "account", account)
-                self._set(state, "account_updated_at", local_now().strftime("%Y-%m-%d %H:%M:%S"))
-            return {
-                "ok": True,
-                "status": str(checkin.get("status") or "签到成功"),
-                "message": str(checkin.get("message") or ""),
-                "reward": safe_int(checkin.get("signin_points"), 0),
-                "points_after": checkin.get("points_after"),
-                "already_checked_in": bool(checkin.get("already_checked_in")),
-                "mode": str(checkin.get("mode") or cfg["signin_mode"]),
-                "outcome": str(checkin.get("outcome") or ""),
-                "accountRefreshed": isinstance(account, dict) and bool(account),
-            }
-        return {
-            "ok": False,
-            "status": "签到失败",
-            "message": str(outcome.get("error") or "仿真浏览器签到失败"),
-            "error_code": f"browser_{outcome.get('stage') or 'error'}",
-        }
-
     async def _checkin_once(
         self,
         context: PluginContext,
@@ -405,69 +327,16 @@ class HdhavenSigninPlugin(PluginBase):
             "duration_ms": 0,
         }
         try:
-            if not cfg["username"] or not cfg["password"]:
-                if not cfg["cookie"]:
-                    raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
-            # 有真实浏览器时优先走「真实浏览器 + 页面登录」路径（Turnstile 由浏览器完成）
-            if not cfg["cookie"] and self._real_browser_available():
-                browser_outcome = await self._browser_checkin(context, cfg, state, trigger)
-                if browser_outcome is not None:
-                    if not browser_outcome.get("ok"):
-                        raise HDHavenError(
-                            str(browser_outcome.get("message") or "仿真浏览器签到失败"),
-                            code=str(browser_outcome.get("error_code") or "browser_error"),
-                        )
-                    result.update(
-                        {
-                            "ok": True,
-                            "status": browser_outcome.get("status") or "签到成功",
-                            "message": browser_outcome.get("message") or "",
-                            "reward": safe_int(browser_outcome.get("reward"), 0),
-                            "points_after": browser_outcome.get("points_after"),
-                            "already_checked_in": bool(browser_outcome.get("already_checked_in")),
-                            "mode": browser_outcome.get("mode") or cfg["signin_mode"],
-                            "outcome": browser_outcome.get("outcome") or "",
-                            "account_refreshed": bool(browser_outcome.get("accountRefreshed", True)),
-                        }
-                    )
-                    retry_info = {}
-                    self._set(state, "retry", retry_info)
-                    self._record_history(state, cfg, result)
-                    self._update_last_account(state, cfg, client=None, result=result)
-                    self._set(state, "last_checkin_at", started_local)
-                    self._set(state, "last_success_date", started_local[:10])
-                    if not result["already_checked_in"]:
-                        icon = "🎲" if cfg["signin_mode"] == "gambler" else "✅"
-                        await self._send_notification(
-                            context,
-                            cfg,
-                            title=f"【{icon} 栖影签到成功】",
-                            text=(
-                                "📢 执行结果\n"
-                                "━━━━━━━━━━\n"
-                                f"🕐 时间：{started_local}\n"
-                                f"✨ 状态：{result['status']}\n"
-                                f"🎁 积分变化：{result['reward']}\n"
-                                f"💰 当前积分：{result['points_after'] if result['points_after'] is not None else '—'}\n"
-                                "━━━━━━━━━━"
-                            ),
-                        )
-                    LOGGER.info(
-                        "[栖影签到] 仿真浏览器签到成功 | 模式=%s | 状态=%s | 积分变化=%s | 耗时=%.1f 秒",
-                        cfg["signin_mode"], result["status"], result["reward"], time.monotonic() - started,
-                    )
-                    result["duration_ms"] = int((time.monotonic() - started) * 1000)
-                    return result
+            if not cfg["cookie"]:
+                raise HDHavenError(
+                    "未配置栖影会话 Cookie：请先在浏览器登录栖影，复制请求里的 Cookie（含 hdh_session）粘贴到插件配置",
+                    code="missing_credentials",
+                )
             client = self._make_client(cfg)
+            # 配置 Cookie 优先；未配置时用状态里保存的（过盾/上次使用的）会话 Cookie
             client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
             try:
-                if not client.cookie:
-                    session_cookie = await asyncio.to_thread(client.login)
-                    if session_cookie:
-                        self._set(state, "session_cookie", session_cookie)
-                        LOGGER.info("[栖影签到] 账号密码登录成功，已保存会话 Cookie")
-                else:
-                    LOGGER.info("[栖影签到] 使用已保存的会话 Cookie 直接签到")
+                LOGGER.info("[栖影签到] 使用会话 Cookie 直接签到")
                 # 过盾成功后把 cf_clearance 一并并入会话 Cookie，后续请求继续复用
                 if getattr(client, "cf_solved", False) or getattr(client, "cf_clearance", False):
                     if getattr(client, "cf_clearance", False):
@@ -480,26 +349,13 @@ class HdhavenSigninPlugin(PluginBase):
                 try:
                     outcome = await asyncio.to_thread(client.checkin, cfg["signin_mode"])
                 except HDHavenError as exc:
-                    # 会话过期：有账号密码时强制重新登录后重试一次
-                    if exc.status_code == 401 and cfg["username"] and cfg["password"]:
-                        if cfg["cookie"]:
-                            # 配置里的 Cookie 已失效：提示用户重新复制，不去尝试 Turnstile 登录
-                            raise HDHavenError(
-                                "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
-                                code="cookie_expired",
-                                status_code=401,
-                            ) from exc
-                        LOGGER.warning("[栖影签到] 会话已失效，尝试重新登录：%s", exc)
-                        client.cookie = ""
-                        client._session_cookie = ""
-                        client.cf_solved = False
-                        client.cf_clearance_until = None
-                        session_cookie = await asyncio.to_thread(client.login)
-                        if session_cookie:
-                            self._set(state, "session_cookie", session_cookie)
-                        outcome = await asyncio.to_thread(client.checkin, cfg["signin_mode"])
-                    else:
-                        raise
+                    if exc.status_code == 401:
+                        raise HDHavenError(
+                            "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
+                            code="cookie_expired",
+                            status_code=401,
+                        ) from exc
+                    raise
             finally:
                 client.close()
             result.update(
@@ -622,8 +478,9 @@ class HdhavenSigninPlugin(PluginBase):
                     except Exception:
                         pass
                 merged = client._cookie_header()
-                if has_cf_clearance_cookie(merged) and merged != current_cookie:
-                    self._set(state, "session_cookie", merged)
+                if ok and has_cf_clearance_cookie(merged):
+                    if merged != current_cookie:
+                        self._set(state, "session_cookie", merged)
                     text = "已通过 Cloudflare 盾（HTTP 仿真，cf_clearance 已更新）"
                     self._record_cf_state(state, True, text)
                     LOGGER.info("[栖影签到] 过盾成功 | %s", text)
@@ -679,52 +536,16 @@ class HdhavenSigninPlugin(PluginBase):
     async def _refresh_account(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any
     ) -> Dict[str, Any]:
-        # 真实浏览器可用时，先走浏览器登录拿账号信息
-        if not cfg["cookie"] and not (cfg["username"] and cfg["password"]):
-            if not self._get(state, "session_cookie", ""):
-                raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
-        if not cfg["cookie"] and self._real_browser_available():
-            module = self._browser_module()
-            proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-            cookie = cfg["cookie"] or ""
-            try:
-                outcome = await asyncio.to_thread(
-                    module.run_browser_checkin,
-                    base_url=cfg["base_url"],
-                    username=cfg["username"],
-                    password=cfg["password"],
-                    mode=cfg["signin_mode"],
-                    timeout=90,
-                    headless=True,
-                    proxy=proxy_url,
-                    cookie=cookie,
-                    fetch_account=True,
-                )
-            except Exception as exc:
-                outcome = {"ok": False, "error": f"仿真浏览器执行失败：{exc}"}
-            if isinstance(outcome, dict) and outcome.get("ok"):
-                if outcome.get("cookie"):
-                    self._set(state, "session_cookie", str(outcome["cookie"]))
-                account = outcome.get("account")
-                if isinstance(account, dict) and account:
-                    self._set(state, "account", account)
-                    self._set(state, "account_updated_at", local_now().strftime("%Y-%m-%d %H:%M:%S"))
-                    return account
-            else:
-                module_err = (outcome or {}).get("error") if isinstance(outcome, dict) else ""
-                if module_err:
-                    LOGGER.warning("[栖影签到] 仿真浏览器刷新账号失败：%s", module_err)
-                if isinstance(outcome, dict) and outcome.get("stage") == "cloudflare":
-                    self._record_cf_state(state, False, str(module_err or "仿真浏览器未能通过 Cloudflare 盾"))
+        """用会话 Cookie 获取账号信息（本插件只支持 Cookie 登录）。"""
+        cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        if not cookie:
+            raise HDHavenError(
+                "未配置栖影会话 Cookie：请先在浏览器登录栖影，复制请求里的 Cookie（含 hdh_session）粘贴到插件配置",
+                code="missing_credentials",
+            )
         client = self._make_client(cfg)
-        client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        client.cookie = cookie
         try:
-            if not client.cookie:
-                if not (cfg["username"] and cfg["password"]):
-                    raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
-                session_cookie = await asyncio.to_thread(client.login)
-                if session_cookie:
-                    self._set(state, "session_cookie", session_cookie)
             try:
                 if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
                     merged_cookie = client._cookie_header()
@@ -735,24 +556,13 @@ class HdhavenSigninPlugin(PluginBase):
             except HDHavenError as exc:
                 if getattr(exc, "code", "") == "cf_blocked":
                     self._record_cf_state(state, False, str(exc))
-                if exc.status_code == 401 and cfg["username"] and cfg["password"]:
-                    if cfg["cookie"]:
-                        raise HDHavenError(
-                            "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
-                            code="cookie_expired",
-                            status_code=401,
-                        ) from exc
-                    client.cookie = ""
-                    client._session_cookie = ""
-                    # 401 重登：清掉旧的过盾状态，按需重新过盾
-                    client.cf_solved = False
-                    client.cf_clearance_until = None
-                    session_cookie = await asyncio.to_thread(client.login)
-                    if session_cookie:
-                        self._set(state, "session_cookie", session_cookie)
-                    account = await asyncio.to_thread(client.get_account_info)
-                else:
-                    raise
+                if exc.status_code == 401:
+                    raise HDHavenError(
+                        "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
+                        code="cookie_expired",
+                        status_code=401,
+                    ) from exc
+                raise
         finally:
             client.close()
         self._set(state, "account", account)

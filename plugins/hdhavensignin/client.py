@@ -1,8 +1,7 @@
 """HTTP client for the HDHaven (栖影) web API.
 
 站点为 Next.js 前端 + JSON REST API：
-- 登录：POST /api/auth/login {username, password, turnstile_token}，成功后下发
-  ``hdh_session`` Cookie，后续请求凭 Cookie 鉴权。
+- 鉴权：使用浏览器登录后复制的会话 Cookie（``hdh_session``），本插件不再使用账号密码登录。
 - 账号信息：GET /api/auth/me
 - 普通签到：POST /api/account/checkin
 - 赌狗签到：POST /api/account/checkin/gamble（有几率暴击多倍积分，也有几率扣分）
@@ -54,25 +53,18 @@ class HDHavenClient:
         self,
         *,
         base_url: str = "",
-        username: str = "",
-        password: str = "",
         cookie: str = "",
         use_proxy: bool = False,
         proxy_url: Optional[str] = None,
         timeout: float = REQUEST_TIMEOUT_SECONDS,
-        browser_login: Optional[Any] = None,
         emulate_browser: bool = True,
         browser_profile: Optional[BrowserProfile] = None,
     ) -> None:
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
-        self.username = str(username or "").strip()
-        self.password = str(password or "").strip()
         self.cookie = str(cookie or "").strip()
         self.use_proxy = bool(use_proxy)
         self.proxy_url = proxy_url if (use_proxy and proxy_url) else None
         self.timeout = float(timeout or REQUEST_TIMEOUT_SECONDS)
-        self._browser_login = browser_login  # callable(site_key, base_url) -> str (turnstile token)
-        self._turnstile_site_key = ""
         self._session_cookie = ""
         self._http = None
         self.emulate_browser = bool(emulate_browser)
@@ -420,72 +412,7 @@ class HDHavenClient:
             raise HDHavenError(f"栖影接口 {path} 返回非 JSON 响应（HTTP {status}）：{message}", status_code=status)
         return data
 
-    # ------------------------------------------------------------------ 登录 / Cookie
-    def _fetch_turnstile_site_key(self) -> str:
-        if self._turnstile_site_key:
-            return self._turnstile_site_key
-        status, headers, text = self._request("GET", "/api/auth/registration-config")
-        data = self._check_response("/api/auth/registration-config", status, headers, text)
-        site_key = str((data.get("data") or {}).get("turnstile_site_key") or "").strip()
-        if not site_key:
-            raise HDHavenError(
-                "无法获取栖影 Cloudflare site key（registration-config 未返回 turnstile_site_key）",
-                code="site_key_not_found",
-            )
-        self._turnstile_site_key = site_key
-        return site_key
-
-    def _solve_turnstile(self, site_key: str) -> str:
-        """获取一次性 Turnstile token：优先使用宿主配置的浏览器求解器。"""
-        if not self._browser_login:
-            raise HDHavenError(
-                "栖影登录需要 Cloudflare Turnstile 人机验证，当前宿主环境无法自动完成；"
-                "请在浏览器登录栖影后，复制请求里的 Cookie（含 hdh_session）填入插件配置的「会话 Cookie」。",
-                code="turnstile_unavailable",
-            )
-        try:
-            token = self._browser_login(site_key, self.base_url)
-        except HDHavenError:
-            raise
-        except Exception as exc:
-            raise HDHavenError(f"Turnstile 人机验证失败：{exc}", code="turnstile_failed") from exc
-        token = str(token or "").strip()
-        if not token:
-            raise HDHavenError("Turnstile 人机验证返回空 token", code="turnstile_failed")
-        return token
-
-    def login(self) -> str:
-        """账号密码 + Turnstile 登录，成功后把会话 Cookie 保存在 self._session_cookie。"""
-        if not self.username or not self.password:
-            raise HDHavenError("未配置栖影账号或密码", code="missing_credentials")
-        site_key = self._fetch_turnstile_site_key()
-        token = self._solve_turnstile(site_key)
-        status, headers, text = self._request(
-            "POST",
-            "/api/auth/login",
-            payload={
-                "username": self.username,
-                "password": self.password,
-                "turnstile_token": token,
-            },
-        )
-        if _is_cloudflare_challenge(status, headers, text):
-            raise HDHavenError("栖影登录触发 Cloudflare 安全验证", code="cf_blocked", status_code=status)
-        data = self._parse_json(text)
-        if data is None:
-            message = text.strip()[:200]
-            raise HDHavenError(f"栖影登录返回非 JSON 响应（HTTP {status}）：{message}", code="login_failed", status_code=status)
-        if status not in (200, 201) or not data.get("success"):
-            message = str(data.get("message") or data.get("error") or "用户名或密码错误")
-            raise HDHavenError(f"栖影登录失败：{message}", code="login_failed", status_code=status, payload=data)
-        cookie = self._extract_session_cookie(headers, self._cookie_header())
-        if cookie:
-            self._session_cookie = cookie
-        else:
-            # 未从 Set-Cookie 解析到 hdh_session 时继续用账号密码尝试（部分环境 Cookie 由服务端写入）
-            LOGGER.debug("栖影登录成功但未在响应头里找到 hdh_session Cookie")
-        return self._session_cookie
-
+    # ------------------------------------------------------------------ Cookie
     @classmethod
     def _extract_session_cookie(cls, headers: Dict[str, str], session_cookie: str = "") -> str:
         """从 Set-Cookie 里取出会话 Cookie（与 _absorb_cookies 同一套解析，兼容 Expires 逗号）。"""

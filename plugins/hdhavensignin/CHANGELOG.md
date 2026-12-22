@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.3.0] - 2026-12-22
+
+- **改为纯 Cookie 登录**：删除账号密码登录（配置项 `username` / `password` 已移除），只保留「会话 Cookie」配置（必填，含 `hdh_session`）。
+  - 移除 `client.login()` / Turnstile token 获取（`mint_turnstile_token`）；`browser_login.run_browser_checkin` 账号密码登录流程一并移除；`browser_login.browser_clearance` 保留（真实浏览器过 Cloudflare 盾并回传含 `cf_clearance` 的 Cookie）。
+  - 签到与账号刷新只用 Cookie：Cookie 失效（401）时提示重新复制 Cookie，不再尝试自动重新登录。
+  - 配置更新后仍兼容旧数据：历史配置里的账号密码字段会被忽略。
+  - 配置校验要求填写「会话 Cookie」。
+
 ## [1.2.2] - 2026-12-22
 
 - 代码审查修复（Cloudflare 过盾相关）：
