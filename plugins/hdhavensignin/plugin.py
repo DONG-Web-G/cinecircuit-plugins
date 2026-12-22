@@ -25,14 +25,12 @@ from app.modules.plugins.contracts import (
     PluginContext,
 )
 
+from .browser_session import BrowserProfile, backend_capabilities
 from .client import HDHavenClient, HDHavenError
 from .common import (
-    DEFAULT_BASE_URL,
     DEFAULT_CRON,
     HISTORY_LIMIT,
     LOGGER,
-    PLUGIN_ID,
-    PLUGIN_VERSION,
     RUN_RECORDS_LIMIT,
     RUN_RECORDS_MAX_AGE_DAYS,
     STATE_NAMESPACE,
@@ -40,6 +38,7 @@ from .common import (
     format_local_time,
     get_system_proxy,
     local_now,
+    resolve_base_url,
     local_timezone,
     next_cron_time,
     safe_bool,
@@ -57,7 +56,7 @@ except Exception:  # pragma: no cover
     _browser_login_module = None
 
 _COMPRESS_THRESHOLD_BYTES = 180_000
-API_ACTION_TIMEOUTS = {"page": 15, "checkin": 90, "refresh": 60, "test": 60}
+API_ACTION_TIMEOUTS = {"page": 15, "checkin": 120, "refresh": 60, "test": 60}
 
 
 def _pack_state(value: Any) -> Any:
@@ -151,7 +150,7 @@ class HdhavenSigninPlugin(PluginBase):
             "notify": safe_bool(config.get("notification_enabled", True), True),
             "username": safe_str(config.get("username")),
             "password": str(config.get("password") or "").strip(),
-            "base_url": safe_str(config.get("base_url")) or DEFAULT_BASE_URL,
+            "base_url": resolve_base_url(config.get("base_url")),
             "cookie": str(config.get("cookie") or "").strip(),
             "signin_mode": mode,
             "cron": safe_cron(config.get("cron", DEFAULT_CRON), DEFAULT_CRON),
@@ -159,6 +158,7 @@ class HdhavenSigninPlugin(PluginBase):
             "retry_interval": safe_int(config.get("retry_interval", 2), 2, 1, 24),
             "history_days": safe_int(config.get("history_days", 30), 30, 1, 3650),
             "use_proxy": safe_bool(config.get("use_proxy", False), False),
+            "emulate_browser": safe_bool(config.get("emulate_browser", True), True),
         }
 
     def _get(self, state: Any, key: str, default: Any = None) -> Any:
@@ -190,6 +190,18 @@ class HdhavenSigninPlugin(PluginBase):
 
         return _solve
 
+    def _browser_module(self):
+        return _browser_login_module
+
+    def _real_browser_available(self) -> bool:
+        module = self._browser_module()
+        if module is None:
+            return False
+        try:
+            return bool(module.playwright_available())
+        except Exception:
+            return False
+
     def _make_client(self, cfg: Dict[str, Any]) -> HDHavenClient:
         proxy_url = get_system_proxy() if cfg["use_proxy"] else None
         return HDHavenClient(
@@ -200,11 +212,24 @@ class HdhavenSigninPlugin(PluginBase):
             use_proxy=cfg["use_proxy"],
             proxy_url=proxy_url,
             browser_login=self._browser_solver(),
+            emulate_browser=bool(cfg.get("emulate_browser", True)),
+            browser_profile=BrowserProfile(),
         )
 
     def _cached_cookie(self, cfg: Dict[str, Any]) -> str:
         # 由 _checkin_once 临时注入到 client 后回写；这里只返回已持久化的会话
         return ""
+
+    def _browser_emulation_info(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        """给页面展示当前仿真浏览器的状态。"""
+        caps = backend_capabilities()
+        backend = "curl_cffi" if caps.get("curl_cffi") else ("httpx" if caps.get("httpx") else "none")
+        return {
+            "enabled": bool(cfg.get("emulate_browser", True)),
+            "backend": backend,
+            "tlsImpersonation": bool(caps.get("curl_cffi")),
+            "realBrowserAvailable": self._real_browser_available(),
+        }
 
     # ------------------------------------------------------------------ 通知
     async def _send_notification(
@@ -223,6 +248,62 @@ class HdhavenSigninPlugin(PluginBase):
             return "提交失败（详见错误日志）"
 
     # ------------------------------------------------------------------ 核心：签到
+    async def _browser_checkin(
+        self, context: PluginContext, cfg: Dict[str, Any], state: Any, trigger: str
+    ) -> Optional[Dict[str, Any]]:
+        """用真实浏览器完成登录 + 签到（Turnstile 由浏览器完成）。
+
+        返回 None 表示浏览器不可用（走 HTTP 仿真/账号密码路径）；否则返回签到结果
+        （成功或失败都会给出明确 message）。
+        """
+        module = self._browser_module()
+        if module is None or not self._real_browser_available():
+            return None
+        proxy_url = get_system_proxy() if cfg["use_proxy"] else None
+        cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        try:
+            outcome = await asyncio.to_thread(
+                module.run_browser_checkin,
+                base_url=cfg["base_url"],
+                username=cfg["username"],
+                password=cfg["password"],
+                mode=cfg["signin_mode"],
+                timeout=90,
+                headless=True,
+                proxy=proxy_url,
+                cookie=cookie,
+                fetch_account=True,
+            )
+        except Exception as exc:
+            return {"ok": False, "status": "签到失败", "message": f"仿真浏览器执行失败：{exc}", "error_code": "browser_error"}
+        if not isinstance(outcome, dict):
+            return {"ok": False, "status": "签到失败", "message": "仿真浏览器返回结果无效", "error_code": "browser_error"}
+        if outcome.get("ok"):
+            session_cookie = str(outcome.get("cookie") or "")
+            if session_cookie:
+                self._set(state, "session_cookie", session_cookie)
+            checkin = outcome.get("checkin") or {}
+            account = outcome.get("account")
+            if isinstance(account, dict) and account:
+                self._set(state, "account", account)
+                self._set(state, "account_updated_at", local_now().strftime("%Y-%m-%d %H:%M:%S"))
+            return {
+                "ok": True,
+                "status": str(checkin.get("status") or "签到成功"),
+                "message": str(checkin.get("message") or ""),
+                "reward": safe_int(checkin.get("signin_points"), 0),
+                "points_after": checkin.get("points_after"),
+                "already_checked_in": bool(checkin.get("already_checked_in")),
+                "mode": str(checkin.get("mode") or cfg["signin_mode"]),
+                "outcome": str(checkin.get("outcome") or ""),
+            }
+        return {
+            "ok": False,
+            "status": "签到失败",
+            "message": str(outcome.get("error") or "仿真浏览器签到失败"),
+            "error_code": f"browser_{outcome.get('stage') or 'error'}",
+        }
+
     async def _checkin_once(
         self,
         context: PluginContext,
@@ -259,6 +340,55 @@ class HdhavenSigninPlugin(PluginBase):
             if not cfg["username"] or not cfg["password"]:
                 if not cfg["cookie"]:
                     raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
+            # 有真实浏览器时优先走「真实浏览器 + 页面登录」路径（Turnstile 由浏览器完成）
+            if not cfg["cookie"] and self._real_browser_available():
+                browser_outcome = await self._browser_checkin(context, cfg, state, trigger)
+                if browser_outcome is not None:
+                    if not browser_outcome.get("ok"):
+                        raise HDHavenError(
+                            str(browser_outcome.get("message") or "仿真浏览器签到失败"),
+                            code=str(browser_outcome.get("error_code") or "browser_error"),
+                        )
+                    result.update(
+                        {
+                            "ok": True,
+                            "status": browser_outcome.get("status") or "签到成功",
+                            "message": browser_outcome.get("message") or "",
+                            "reward": safe_int(browser_outcome.get("reward"), 0),
+                            "points_after": browser_outcome.get("points_after"),
+                            "already_checked_in": bool(browser_outcome.get("already_checked_in")),
+                            "mode": browser_outcome.get("mode") or cfg["signin_mode"],
+                            "outcome": browser_outcome.get("outcome") or "",
+                        }
+                    )
+                    retry_info = {}
+                    self._set(state, "retry", retry_info)
+                    self._record_history(state, cfg, result)
+                    self._update_last_account(state, cfg, client=None, result=result)
+                    self._set(state, "last_checkin_at", started_local)
+                    self._set(state, "last_success_date", started_local[:10])
+                    if not result["already_checked_in"]:
+                        icon = "🎲" if cfg["signin_mode"] == "gambler" else "✅"
+                        await self._send_notification(
+                            context,
+                            cfg,
+                            title=f"【{icon} 栖影签到成功】",
+                            text=(
+                                "📢 执行结果\n"
+                                "━━━━━━━━━━\n"
+                                f"🕐 时间：{started_local}\n"
+                                f"✨ 状态：{result['status']}\n"
+                                f"🎁 积分变化：{result['reward']}\n"
+                                f"💰 当前积分：{result['points_after'] if result['points_after'] is not None else '—'}\n"
+                                "━━━━━━━━━━"
+                            ),
+                        )
+                    LOGGER.info(
+                        "[栖影签到] 仿真浏览器签到成功 | 模式=%s | 状态=%s | 积分变化=%s | 耗时=%.1f 秒",
+                        cfg["signin_mode"], result["status"], result["reward"], time.monotonic() - started,
+                    )
+                    result["duration_ms"] = int((time.monotonic() - started) * 1000)
+                    return result
             client = self._make_client(cfg)
             client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
             try:
@@ -371,10 +501,47 @@ class HdhavenSigninPlugin(PluginBase):
     async def _refresh_account(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any
     ) -> Dict[str, Any]:
+        # 真实浏览器可用时，先走浏览器登录拿账号信息
+        if not cfg["cookie"] and not (cfg["username"] and cfg["password"]):
+            if not self._get(state, "session_cookie", ""):
+                raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
+        if not cfg["cookie"] and self._real_browser_available():
+            module = self._browser_module()
+            proxy_url = get_system_proxy() if cfg["use_proxy"] else None
+            cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+            try:
+                outcome = await asyncio.to_thread(
+                    module.run_browser_checkin,
+                    base_url=cfg["base_url"],
+                    username=cfg["username"],
+                    password=cfg["password"],
+                    mode=cfg["signin_mode"],
+                    timeout=90,
+                    headless=True,
+                    proxy=proxy_url,
+                    cookie=cookie,
+                    fetch_account=True,
+                )
+            except Exception as exc:
+                outcome = {"ok": False, "error": f"仿真浏览器执行失败：{exc}"}
+            if isinstance(outcome, dict) and outcome.get("ok"):
+                if outcome.get("cookie"):
+                    self._set(state, "session_cookie", str(outcome["cookie"]))
+                account = outcome.get("account")
+                if isinstance(account, dict) and account:
+                    self._set(state, "account", account)
+                    self._set(state, "account_updated_at", local_now().strftime("%Y-%m-%d %H:%M:%S"))
+                    return account
+            else:
+                module_err = (outcome or {}).get("error") if isinstance(outcome, dict) else ""
+                if module_err:
+                    LOGGER.warning("[栖影签到] 仿真浏览器刷新账号失败：%s", module_err)
         client = self._make_client(cfg)
         client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
         try:
             if not client.cookie:
+                if not (cfg["username"] and cfg["password"]):
+                    raise HDHavenError("未配置栖影账号、密码或 Cookie", code="missing_credentials")
                 session_cookie = await asyncio.to_thread(client.login)
                 if session_cookie:
                     self._set(state, "session_cookie", session_cookie)
@@ -670,6 +837,7 @@ class HdhavenSigninPlugin(PluginBase):
             "signinMode": cfg["signin_mode"],
             "retry": self._get(state, "retry", {}) or {},
             "schedule": self._schedule_payload(cfg, state),
+            "browserEmulation": self._browser_emulation_info(cfg),
         }
 
     def _status_payload(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
@@ -681,6 +849,7 @@ class HdhavenSigninPlugin(PluginBase):
             "retry": self._get(state, "retry", {}) or {},
             "schedule": self._schedule_payload(cfg, state),
             "signinMode": cfg["signin_mode"],
+            "browserEmulation": self._browser_emulation_info(cfg),
         }
 
     def _schedule_payload(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:

@@ -83,6 +83,7 @@ export function install(sdk) {
         signinMode: "normal",
         retry: {},
         schedule: {},
+        browserEmulation: {},
       });
 
       function icon(name, size, style) {
@@ -112,6 +113,7 @@ export function install(sdk) {
             signinMode: payload.signinMode || "normal",
             retry: payload.retry && typeof payload.retry === "object" ? payload.retry : {},
             schedule: payload.schedule && typeof payload.schedule === "object" ? payload.schedule : {},
+            browserEmulation: payload.browserEmulation && typeof payload.browserEmulation === "object" ? payload.browserEmulation : {},
           };
         } catch (err) {
           loadError.value = (err && err.message) || "加载栖影签到数据失败";
@@ -240,6 +242,17 @@ export function install(sdk) {
             h("span", { class: "hdh-title" }, "快捷操作"),
             h("div", { class: "hdh-spacer" }),
             chip("当前模式：" + modeLabel(data.value.signinMode), { color: data.value.signinMode === "gambler" ? "warning" : "primary", small: true }),
+            chip(
+              data.value.browserEmulation && data.value.browserEmulation.enabled ? "仿真浏览器：开" : "仿真浏览器：关",
+              { color: data.value.browserEmulation && data.value.browserEmulation.enabled ? "success" : "default", small: true }
+            ),
+            data.value.browserEmulation && data.value.browserEmulation.enabled
+              ? chip(
+                  (data.value.browserEmulation.backend === "curl_cffi" ? "TLS 指纹" : "HTTP 头仿真") +
+                  (data.value.browserEmulation.realBrowserAvailable ? " · 可用真实浏览器" : ""),
+                  { color: "info", small: true }
+                )
+              : null,
           ]),
           h("div", { class: "hdh-actions" }, [
             h(sdk.ui.components.Button, {

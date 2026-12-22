@@ -3494,7 +3494,7 @@
       "manifest": {
         "id": "hdhavensignin",
         "name": "栖影签到",
-        "version": "1.0.2",
+        "version": "1.1.0",
         "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
         "icon": "mdi-movie-open-outline",
         "api_version": 2,
@@ -3650,6 +3650,15 @@
               "icon": "mdi-server-network-outline"
             },
             {
+              "key": "emulate_browser",
+              "input_type": "switch",
+              "label": "启用浏览器仿真",
+              "default": true,
+              "description": "模拟 Chrome 浏览器的请求头/TLS 指纹（curl_cffi 可用时）访问栖影接口，降低被 Cloudflare 拦截的概率；关闭后使用普通 HTTP 请求",
+              "section": "记录与行为",
+              "icon": "mdi-eye-outline"
+            },
+            {
               "key": "onlyonce",
               "input_type": "switch",
               "label": "立即签到一次",
@@ -3661,8 +3670,8 @@
           ]
         }
       },
-      "package_url": "packages/hdhavensignin-1.0.2-73ee8f47ba52893d.zip",
-      "sha256": "73ee8f47ba52893d61d705bf4f65190f9a22b3849aac06cfe1d1b11743b35661",
+      "package_url": "packages/hdhavensignin-1.1.0-c2cbc68a62dbb360.zip",
+      "sha256": "c2cbc68a62dbb360626382936138216e780342dc527c7784e7726e31334fa1fe",
       "documentation": {
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"

@@ -16,6 +16,7 @@ import time
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urljoin
 
+from .browser_session import BrowserProfile, SimulatedBrowser
 from .common import (
     ALREADY_CHECKED_IN_HINTS,
     DEFAULT_BASE_URL,
@@ -37,13 +38,17 @@ class HDHavenError(RuntimeError):
 
 
 def _is_cloudflare_challenge(status_code: int, headers: Dict[str, str], text: str) -> bool:
-    """粗略识别 Cloudflare 质询/阻断页面（非 JSON 业务响应）。"""
+    """识别 Cloudflare 质询/阻断页面（非 JSON 业务响应）。
+
+    注意：只有回到 HTML 挑战页才算质询；业务 JSON（如 403 BROWSER_REQUIRED）不算。
+    """
     lower = (text or "").lower()
+    content_type = str(headers.get("content-type", "")).lower()
     if "just a moment" in lower or "attention required" in lower or "cf-chl" in lower:
         return True
     if "challenges.cloudflare.com" in lower and "<html" in lower:
         return True
-    if status_code in (403, 503) and "text/html" in str(headers.get("content-type", "")).lower():
+    if status_code in (403, 503) and "text/html" in content_type and "<" in text[:200]:
         return True
     return False
 
@@ -62,6 +67,8 @@ class HDHavenClient:
         proxy_url: Optional[str] = None,
         timeout: float = REQUEST_TIMEOUT_SECONDS,
         browser_login: Optional[Any] = None,
+        emulate_browser: bool = True,
+        browser_profile: Optional[BrowserProfile] = None,
     ) -> None:
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self.username = str(username or "").strip()
@@ -74,9 +81,24 @@ class HDHavenClient:
         self._turnstile_site_key = ""
         self._session_cookie = ""
         self._http = None
+        self.emulate_browser = bool(emulate_browser)
+        self._profile = browser_profile or BrowserProfile()
+        self._sim: Optional[SimulatedBrowser] = (
+            SimulatedBrowser(
+                base_url=self.base_url,
+                proxy_url=self.proxy_url,
+                timeout=self.timeout,
+                profile=self._profile,
+            )
+            if self.emulate_browser
+            else None
+        )
+        self._session_cookies: Dict[str, str] = {}
 
     # ------------------------------------------------------------------ HTTP 客户端
     def _headers(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        if self._sim is not None:
+            return dict(extra or {})
         headers = dict(DEFAULT_HEADERS)
         headers["User-Agent"] = f"{DEFAULT_HEADERS['User-Agent']} CineCircuit/{PLUGIN_VERSION}"
         headers["Referer"] = f"{self.base_url}/"
@@ -100,6 +122,16 @@ class HDHavenClient:
             self._http = httpx.Client(**kwargs)
         return self._http
 
+    def warmup(self) -> None:
+        """仿真浏览器先访问一次登录页（拿到基础 Cookie，模拟真实浏览器导航）。"""
+        if self._sim is None:
+            return
+        try:
+            self._sim.set_cookie(self._cookie_header())
+            self._sim.warmup("/login")
+        except Exception as exc:
+            LOGGER.debug("栖影仿真浏览器预热失败（忽略）：%s", exc)
+
     def close(self) -> None:
         if self._http is not None:
             try:
@@ -107,6 +139,28 @@ class HDHavenClient:
             except Exception:
                 pass
             self._http = None
+        if self._sim is not None:
+            self._sim.close()
+
+    @property
+    def browser_backend(self) -> str:
+        """返回当前 HTTP 请求后端：curl_cffi（浏览器 TLS 指纹）或 httpx。"""
+        if self._sim is not None:
+            return self._sim.backend
+        return "httpx"
+
+    def _cookie_header(self) -> str:
+        parts: Dict[str, str] = {}
+        raw = self.cookie or self._session_cookie
+        if raw:
+            for item in str(raw).split(";"):
+                if "=" in item:
+                    k, v = item.split("=", 1)
+                    if k.strip():
+                        parts[k.strip()] = v.strip()
+        for k, v in self._session_cookies.items():
+            parts[k] = v
+        return "; ".join(f"{k}={v}" for k, v in parts.items())
 
     def _request(
         self,
@@ -116,7 +170,22 @@ class HDHavenClient:
         payload: Optional[Dict[str, Any]] = None,
         extra_headers: Optional[Dict[str, str]] = None,
         allow_redirects: bool = False,
+        is_document: bool = False,
     ) -> Tuple[int, Dict[str, str], str]:
+        if self._sim is not None:
+            self._sim.set_cookie(self._cookie_header())
+            try:
+                status, headers, text = self._sim.request(
+                    method,
+                    path,
+                    payload=payload,
+                    headers=extra_headers,
+                    is_document=is_document,
+                )
+            except Exception as exc:
+                raise HDHavenError(f"请求栖影失败：{exc}", code="network_error") from exc
+            self._absorb_cookies(headers)
+            return status, headers, text
         url = urljoin(self.base_url + "/", path.lstrip("/"))
         try:
             response = self._client().request(
@@ -128,7 +197,20 @@ class HDHavenClient:
             )
         except Exception as exc:
             raise HDHavenError(f"请求栖影失败：{exc}", code="network_error") from exc
+        self._absorb_cookies({str(k).lower(): str(v) for k, v in response.headers.items()})
         return response.status_code, dict(response.headers), response.text or ""
+
+    def _absorb_cookies(self, headers: Dict[str, str]) -> None:
+        """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。"""
+        raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
+        if isinstance(raw, (list, tuple)):
+            raw = ",".join(str(x) for x in raw)
+        for part in str(raw).split(","):
+            segment = part.split(";", 1)[0].strip()
+            if segment and "=" in segment:
+                k, v = segment.split("=", 1)
+                if k.strip():
+                    self._session_cookies[k.strip()] = v.strip()
 
     @staticmethod
     def _parse_json(text: str) -> Optional[Dict[str, Any]]:
@@ -213,7 +295,7 @@ class HDHavenClient:
         if status not in (200, 201) or not data.get("success"):
             message = str(data.get("message") or data.get("error") or "用户名或密码错误")
             raise HDHavenError(f"栖影登录失败：{message}", code="login_failed", status_code=status, payload=data)
-        cookie = self._extract_session_cookie(headers)
+        cookie = self._extract_session_cookie(headers, self._cookie_header())
         if cookie:
             self._session_cookie = cookie
         else:
@@ -222,8 +304,7 @@ class HDHavenClient:
         return self._session_cookie
 
     @staticmethod
-    def _extract_session_cookie(headers: Dict[str, str]) -> str:
-        # httpx 会把多次 Set-Cookie 合并为逗号分隔字符串或保留列表
+    def _extract_session_cookie(headers: Dict[str, str], session_cookie: str = "") -> str:
         raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
         if isinstance(raw, (list, tuple)):
             raw = ",".join(str(x) for x in raw)
@@ -234,7 +315,7 @@ class HDHavenClient:
                 pairs.append(segment)
         if pairs:
             return "; ".join(pairs)
-        return ""
+        return session_cookie
 
     @property
     def has_auth(self) -> bool:

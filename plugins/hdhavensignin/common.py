@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import logging
 import math
-import struct
-import zlib
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
@@ -12,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOGGER = logging.getLogger("cinecircuit.plugins.hdhavensignin")
 
-PLUGIN_VERSION = "1.0.2"
+PLUGIN_VERSION = "1.1.0"
 PLUGIN_ID = "hdhavensignin"
 DEFAULT_BASE_URL = "https://hdhaven.com"
 DEFAULT_CRON = "30 8 * * *"
@@ -139,20 +137,6 @@ def format_local_time(value: Any) -> str:
     return value.astimezone(local_timezone()).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def parse_iso_datetime(value: Any) -> Optional[datetime]:
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-    try:
-        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed
-    except Exception:
-        return None
-
-
 # ------------------------------------------------------------------ Cron 解析（5 字段）
 def _cron_values(field: str, minimum: int, maximum: int) -> set:
     values = set()
@@ -277,73 +261,6 @@ def cc_version() -> str:
 
 
 # ------------------------------------------------------------------ 轻量 PNG 解析（网页验证需要）
-def _png_chunk(kind: bytes, data: bytes) -> bytes:
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-
-
-def png_pixel(data: bytes, x: int, y: int) -> Optional[bytes]:
-    """从 PNG 字节中读取指定像素的 RGB/A（用于校验页面返回的登录背景图是否为合法 PNG）。"""
-    if not data or data[:8] != b"\x89PNG\r\n\x1a\n":
-        return None
-    try:
-        pos = 8
-        width = height = 0
-        bit_depth = color_type = 0
-        idat = bytearray()
-        while pos + 8 <= len(data):
-            length = struct.unpack(">I", data[pos:pos + 4])[0]
-            kind = data[pos + 4:pos + 8]
-            chunk_data = data[pos + 8:pos + 8 + length]
-            pos += 12 + length
-            if kind == b"IHDR":
-                width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk_data[:10])
-            elif kind == b"IDAT":
-                idat.extend(chunk_data)
-            elif kind == b"IEND":
-                break
-        if not width or not height or bit_depth != 8:
-            return None
-        channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(color_type)
-        if not channels:
-            return None
-        raw = zlib.decompress(bytes(idat))
-        stride = width * channels
-        rows = []
-        prev = bytearray(stride)
-        pos = 0
-        for _ in range(height):
-            filter_type = raw[pos]
-            pos += 1
-            line = bytearray(raw[pos:pos + stride])
-            pos += stride
-            if filter_type == 1:
-                for i in range(channels, stride):
-                    line[i] = (line[i] + line[i - channels]) & 0xFF
-            elif filter_type == 2:
-                for i in range(stride):
-                    line[i] = (line[i] + prev[i]) & 0xFF
-            elif filter_type == 3:
-                for i in range(stride):
-                    left = line[i - channels] if i >= channels else 0
-                    line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
-            elif filter_type == 4:
-                for i in range(stride):
-                    a = line[i - channels] if i >= channels else 0
-                    b = prev[i]
-                    c = prev[i - channels] if i >= channels else 0
-                    p = a + b - c
-                    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                    pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                    line[i] = (line[i] + pred) & 0xFF
-            rows.append(line)
-            prev = line
-        if y < 0 or y >= len(rows) or x < 0 or x * channels >= len(rows[y]):
-            return None
-        return bytes(rows[y][x * channels:x * channels + channels])
-    except Exception:
-        return None
-
-
 def resolve_base_url(value: Any) -> str:
     candidate = safe_str(value) or DEFAULT_BASE_URL
     parsed = urlparse(candidate)

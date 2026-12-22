@@ -1,0 +1,264 @@
+"""仿真浏览器（HTTP 层）：浏览器 TLS/IP 指纹 + 真实浏览器请求头 + 请求节流。
+
+用途：栖影的接口会校验 Chromium 专有请求头（sec-ch-ua / sec-fetch-* / UA），并可能对
+非浏览器 TLS 指纹（如 python-httpx 默认指纹）直接返回 Cloudflare 403。本模块：
+
+1. 优先使用 ``curl_cffi`` 的浏览器 TLS 指纹（impersonate 浏览器），没有该依赖时退回
+   ``httpx`` 并尽量补齐浏览器头；
+2. 统一产出与真实 Chrome 一致的请求头（视口/平台/UA 版本可配），并带 Referer/Origin；
+3. 提供简单的请求节流（最小请求间隔），避免触发 429 / Cloudflare 风控。
+"""
+from __future__ import annotations
+
+import random
+import time
+from typing import Any, Dict, Optional, Tuple
+
+# 常见 Chrome 版本（与 sec-ch-ua 版本号保持一致）
+_CHROME_VERSIONS = ("128", "129", "130", "131")
+_CHROME_PLATFORMS = {
+    "windows": ("Windows", '"Windows"', "Win32"),
+    "macos": ("macOS", '"macOS"', "MacIntel"),
+    "linux": ("Linux", '"Linux"', "Linux x86_64"),
+}
+
+# 最小请求间隔（秒），避免短时间连发触发风控
+DEFAULT_MIN_INTERVAL = 1.0
+
+
+class BrowserProfile:
+    """一个浏览器的可配置指纹画像（UA、sec-ch-ua、平台、语言、时区）。"""
+
+    def __init__(
+        self,
+        *,
+        chrome_version: str = "128",
+        platform: str = "windows",
+        language: str = "zh-CN",
+        timezone: str = "Asia/Shanghai",
+        viewport_width: int = 1280,
+        viewport_height: int = 900,
+    ) -> None:
+        self.chrome_version = str(chrome_version or "128")
+        self.platform = str(platform or "windows").lower()
+        if self.platform not in _CHROME_PLATFORMS:
+            self.platform = "windows"
+        self.language = str(language or "zh-CN")
+        self.timezone = str(timezone or "Asia/Shanghai")
+        self.viewport_width = int(viewport_width or 1280)
+        self.viewport_height = int(viewport_height or 900)
+
+    @property
+    def _platform_info(self) -> Tuple[str, str, str]:
+        return _CHROME_PLATFORMS.get(self.platform, _CHROME_PLATFORMS["windows"])
+
+    @property
+    def user_agent(self) -> str:
+        os_name, _ch_platform, _navigator = self._platform_info
+        if os_name == "Windows":
+            system = "Windows NT 10.0; Win64; x64"
+        elif os_name == "macOS":
+            system = "Macintosh; Intel Mac OS X 10_15_7"
+        else:
+            system = "X11; Linux x86_64"
+        return (
+            f"Mozilla/5.0 ({system}) AppleWebKit/537.36 (KHTML, like Gecko) "
+            f"Chrome/{self.chrome_version}.0.0.0 Safari/537.36"
+        )
+
+    @property
+    def sec_ch_ua(self) -> str:
+        return (
+            f'"Chromium";v="{self.chrome_version}", '
+            f'"Not(A:Brand";v="24", '
+            f'"Google Chrome";v="{self.chrome_version}"'
+        )
+
+    def headers(
+        self,
+        base_url: str,
+        *,
+        referer_path: str = "/",
+        accept: str = "*/*",
+        is_document: bool = False,
+        extra: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, str]:
+        """生成与浏览器一致的请求头。"""
+        origin = base_url.rstrip("/")
+        referer = origin + (referer_path or "/")
+        headers: Dict[str, str] = {
+            "User-Agent": self.user_agent,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+            if is_document
+            else accept,
+            "Accept-Language": f"{self.language},zh;q=0.9,en;q=0.8" if self.language == "zh-CN" else f"{self.language},en;q=0.8",
+            "Referer": referer,
+            "Origin": origin,
+            "sec-ch-ua": self.sec_ch_ua,
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": self._platform_info[1],
+            "sec-fetch-dest": "document" if is_document else "empty",
+            "sec-fetch-mode": "navigate" if is_document else "cors",
+            "sec-fetch-site": "none" if is_document else "same-origin",
+            "sec-fetch-user": "?1" if is_document else "",
+            "upgrade-insecure-requests": "1" if is_document else "",
+            "cache-control": "no-cache",
+            "pragma": "no-cache",
+        }
+        # 去掉空值头
+        headers = {k: v for k, v in headers.items() if v}
+        if extra:
+            headers.update({str(k): str(v) for k, v in extra.items()})
+        return headers
+
+
+class SimulatedBrowser:
+    """仿真浏览器：带浏览器指纹/头的 HTTP 会话（可选用 curl_cffi）。
+
+    - ``backend``: ``"curl_cffi"`` 表示使用浏览器 TLS 指纹；``"httpx"`` 表示普通 HTTP；
+      ``None`` 表示自动探测（优先 curl_cffi）。
+    - 失败时会自动把真实错误原样向上抛出（由调用方包装为业务错误）。
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        proxy_url: Optional[str] = None,
+        timeout: float = 20.0,
+        profile: Optional[BrowserProfile] = None,
+        backend: Optional[str] = None,
+        min_interval: float = DEFAULT_MIN_INTERVAL,
+    ) -> None:
+        self.base_url = str(base_url or "https://hdhaven.com").rstrip("/")
+        self.proxy_url = proxy_url
+        self.timeout = float(timeout or 20.0)
+        self.profile = profile or BrowserProfile()
+        self.min_interval = max(0.0, float(min_interval or 0.0))
+        self._last_request_at = 0.0
+        self._session: Any = None
+        self._backend = backend or self._detect_backend()
+        self._cookie: str = ""
+
+    @staticmethod
+    def _detect_backend() -> str:
+        try:
+            import curl_cffi  # noqa: F401  # type: ignore
+
+            return "curl_cffi"
+        except Exception:
+            return "httpx"
+
+    @property
+    def backend(self) -> str:
+        return self._backend
+
+    @property
+    def using_tls_impersonation(self) -> bool:
+        return self._backend == "curl_cffi"
+
+    def set_cookie(self, cookie: str) -> None:
+        self._cookie = str(cookie or "").strip()
+
+    def _throttle(self) -> None:
+        if self.min_interval <= 0:
+            return
+        wait = self.min_interval - (time.monotonic() - self._last_request_at)
+        if wait > 0:
+            time.sleep(wait + random.uniform(0.0, 0.3))
+
+    def _make_session(self):
+        if self._session is not None:
+            return self._session
+        if self._backend == "curl_cffi":
+            from curl_cffi import requests as cffi_requests  # type: ignore
+
+            session = cffi_requests.Session(impersonate="chrome")
+            self._session = session
+            return session
+        try:
+            import httpx  # type: ignore
+        except Exception as exc:  # pragma: no cover
+            raise RuntimeError(f"缺少 httpx 依赖：{exc}") from exc
+        kwargs: Dict[str, Any] = {"timeout": self.timeout, "follow_redirects": False, "trust_env": False}
+        if self.proxy_url:
+            kwargs["proxy"] = self.proxy_url
+        self._session = httpx.Client(**kwargs)
+        return self._session
+
+    def close(self) -> None:
+        if self._session is not None:
+            try:
+                self._session.close()
+            except Exception:
+                pass
+            self._session = None
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+        is_document: bool = False,
+        referer_path: str = "/",
+    ) -> Tuple[int, Dict[str, str], str]:
+        """发起一次请求，返回 (status, headers, text)。"""
+        url = self.base_url + ("/" + str(path).lstrip("/") if path else "/")
+        req_headers = self.profile.headers(
+            self.base_url,
+            referer_path=referer_path,
+            is_document=is_document,
+            extra=dict(headers or {}),
+        )
+        if self._cookie:
+            req_headers["Cookie"] = self._cookie
+        self._throttle()
+        session = self._make_session()
+        try:
+            if self._backend == "curl_cffi":
+                kwargs: Dict[str, Any] = {
+                    "headers": req_headers,
+                    "timeout": self.timeout,
+                    "allow_redirects": False,
+                }
+                if self.proxy_url:
+                    kwargs["proxies"] = {"http": self.proxy_url, "https": self.proxy_url}
+                if payload is not None:
+                    kwargs["json"] = payload
+                response = session.request(method.upper(), url, **kwargs)
+                status = int(getattr(response, "status_code", 0) or 0)
+                resp_headers = {str(k).lower(): str(v) for k, v in dict(getattr(response, "headers", {}) or {}).items()}
+                text = str(getattr(response, "text", "") or "")
+                return status, resp_headers, text
+            # httpx
+            response = session.request(
+                method.upper(),
+                url,
+                headers=req_headers,
+                json=payload if payload is not None else None,
+                follow_redirects=False,
+            )
+            return int(response.status_code), {str(k).lower(): str(v) for k, v in response.headers.items()}, response.text or ""
+        finally:
+            self._last_request_at = time.monotonic()
+
+    def warmup(self, path: str = "/login") -> Tuple[int, Dict[str, str], str]:
+        """先访问一次登录页（文档请求），让站点下发基础 Cookie 并模拟浏览器导航。"""
+        return self.request("GET", path, is_document=True, referer_path="/")
+
+
+def backend_capabilities() -> Dict[str, Any]:
+    """返回仿真浏览器可用能力，用于页面/接口展示。"""
+    try:
+        import curl_cffi  # noqa: F401  # type: ignore
+
+        return {"curl_cffi": True, "httpx": True}
+    except Exception:
+        try:
+            import httpx  # noqa: F401  # type: ignore
+
+            return {"curl_cffi": False, "httpx": True}
+        except Exception:
+            return {"curl_cffi": False, "httpx": False}
