@@ -48,15 +48,21 @@ from .manifest import manifest
 
 NAMESPACE = "seed-upload-after-seed"
 PLUGIN_ID = NAMESPACE
-PLUGIN_VERSION = "1.6.8"
+PLUGIN_VERSION = str(getattr(manifest, "version", "1.6.12"))
 LAST_RUN_KEY = "last_run"
 # 最近一次真正执行的计划巡检时间（epoch）；宿主每 60 秒唤醒一次，插件按「检查间隔」自行节流
 LAST_SCHEDULED_KEY = "last_scheduled_run"
 SCHEDULE_TOLERANCE_SECONDS = 10.0
 HISTORY_LIMIT = 100
+MOVED_STATE_KEEP_LIMIT = 200
 INVENTORY_PAGE = 200
 MAX_SCAN_PER_DOWNLOADER = 5000
 TASK_KEY_PREFIX = "task:"
+
+DEFAULT_DIR_PAIRS = (
+    "电视剧 | tv | /media1/downloads/seed => /media1/downloads/115\n"
+    "电影 | movie | /media2/downloads/seed => /media2/downloads/115"
+)
 
 STAGE_WAITING = "waiting"
 STAGE_MOVED = "moved"
@@ -252,7 +258,7 @@ def _default_config() -> Dict[str, Any]:
         "dry_run": True,
         "notification_enabled": False,
         "downloaders": [],
-        "dir_pairs": "电视剧 | tv | /media1/downloads/seed => /media1/downloads/115\n电影 | movie | /media2/downloads/seed => /media2/downloads/115",
+        "dir_pairs": DEFAULT_DIR_PAIRS,
         "min_seed_hours": 72,
         "check_interval_minutes": 30,
         "required_tags": "",
@@ -345,17 +351,20 @@ def _cfg_meaningful(cfg: Dict[str, Any]) -> bool:
     """配置里是否有用户数据（避免把空配置/默认配置覆盖备份）。"""
     if not isinstance(cfg, dict):
         return False
+    dir_pairs = str(cfg.get("dir_pairs") or "").strip()
+    default_pairs = DEFAULT_DIR_PAIRS.strip()
+    scope = str(cfg.get("cleanup_delete_scope") or "").strip()
     return bool(
         _to_bool(cfg.get("enabled"), False)
         or _split_values(cfg.get("downloaders"))
-        or str(cfg.get("dir_pairs") or "").strip()
+        or (dir_pairs and dir_pairs != default_pairs)
         or str(cfg.get("required_tags") or "").strip()
         or str(cfg.get("exclude_tags") or "").strip()
         or _to_bool(cfg.get("notification_enabled"), False)
         or _to_bool(cfg.get("cleanup_history_enabled"), False)
-        or str(cfg.get("cleanup_delete_scope") or "").strip()
+        or (scope and scope != DEFAULT_DELETE_SCOPE)
         or _to_bool(cfg.get("delete_task_after_move"), False)
-        or _to_bool(cfg.get("dry_run"), True) is False
+        or ("dry_run" in cfg and _to_bool(cfg.get("dry_run"), True) is False)
     )
 
 
@@ -531,36 +540,36 @@ def _cleanup_and_mark(
     *,
     dry_run: bool = False,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """执行联动删除，并把「其整理记录已删除」的 moved 任务标记 cleanup=done。
+    """执行联动删除，并把「其全部匹配到的整理记录均已删除」的 moved 任务标记 cleanup=done。
 
-    返回 (结果摘要, 更新后的 processed)。只标记本次确实匹配到的任务，
-    不会因为别的任务被删就把无关任务标成 done。
+    返回 (结果摘要, 更新后的 processed)。只有当该任务匹配到的全部 history ID 都已成功删除时
+    才标为 done；部分失败或超出批量上限尚未删除的任务保留 pending，待下次继续清理。
     """
-    # 本次（不排除历史记录）能匹配到的记录
+    previously_handled = _handled_history_ids(context)
     all_matched, _ = _find_moved_histories(states, cfg, set())
     result = _delete_history_records(context, cfg, states, dry_run=dry_run)
     if dry_run or int(result.get("deleted") or 0) <= 0:
         return result, processed
-    # 只把「本次确实删除成功」的记录对应任务标成 done：
-    # 匹配到但删除失败、或超出批量上限尚未删除的记录，不能标 done，否则以后不会再清理。
     deleted_ids = set(int(i) for i in (result.get("deleted_history_ids") or []))
     if not deleted_ids:
         return result, processed
+    all_deleted_ids = deleted_ids | previously_handled
     seed_roots = [_norm_path(x) for x in _seed_roots(cfg) if _norm_path(x)]
-    deleted_items = [item for item in all_matched
-                     if item.get("id") is not None and int(item.get("id")) in deleted_ids]
     for key, st in processed.items():
         if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
             continue
         if str(st.get("cleanup") or "") == "done":
             continue
         keys = _state_history_keys(st)
-        hit = False
-        for item in deleted_items:
-            if _history_source_matches(item, keys, seed_roots, kind="local"):
-                hit = True
-                break
-        if hit:
+        if not keys:
+            continue
+        task_ids = {
+            int(item["id"])
+            for item in all_matched
+            if item.get("id") is not None
+            and _history_source_matches(item, keys, seed_roots, kind="local")
+        }
+        if task_ids and task_ids.issubset(all_deleted_ids) and bool(task_ids & deleted_ids):
             processed[key] = dict(st, cleanup="done")
             _save_task_state(context, key, processed[key])
     return result, processed
@@ -600,38 +609,20 @@ def _host_history_items(kind: str = "", *, page_size: int = 500, max_pages: int 
 
 
 def _state_history_keys(state: Dict[str, Any]) -> List[str]:
-    """任务在 CC 整理记录 source 里的匹配关键字（任务名 / save_path 目录名）。
+    """任务在 CC 整理记录 source 里的精确匹配键。
 
-    CC 上传整理会对种子名做重命名（如把「仙逆.2023.S01.Complete」改成
-    「仙逆.2023.S01E01」），所以除原始片段外还要补充：
-    - 种子名去掉 .XX.Complete 后缀后的前缀；
-    - 「名称.四位数年份」前缀（"仙逆" + ".2023"）。
+    - 存在具体 content_path（且不等于 save_path）时，只按精确 content_path 匹配，
+      避免宽泛前缀（如 <Title>.<Year>）把同剧其他季的媒体库文件误删；
+    - 缺失 content_path 时仅回退到完整任务名（不再截取 <Title>.<Year> 或使用 save_path 末级目录名）。
     """
-    name = str(state.get("name") or "").strip()
+    content_path = _norm_path(str(state.get("content_path") or "").rstrip("/"))
     save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
-    base = os.path.basename(save_path) if save_path else ""
-    raw: List[str] = []
+    if content_path and content_path != save_path:
+        return [content_path]
+    name = str(state.get("name") or "").strip()
     if name:
-        raw.append(name)
-    # save_path 的末级目录通常是分类目录（如「国漫」「电影」「国产剧」）或任务包目录：
-    # - 分类目录名太短、是公共前缀，作为 key 会误匹配同分类下其他任务（例如「国漫」匹配所有国漫）；
-    # - 只有明显像具体任务/作品名的目录名（长度足够、不是两三个字的通用分类）才加入 key。
-    if base and base not in raw and _looks_like_task_dir(base):
-        raw.append(base)
-    keys: List[str] = list(raw)
-    for k in raw:
-        low = k.lower()
-        idx = low.find(".complete")
-        if idx > 0:
-            trimmed = k[:idx]
-            if trimmed and trimmed not in keys:
-                keys.append(trimmed)
-        m = re.match(r"^(.+?)\.((?:19|20)\d{2})(?:\.|$)", k)
-        if m:
-            prefix = m.group(1) + "." + m.group(2)
-            if prefix not in keys:
-                keys.append(prefix)
-    return keys
+        return [name]
+    return []
 
 
 GENERIC_DIR_NAMES = {
@@ -686,22 +677,18 @@ def _history_source_matches(item: Dict[str, Any], keys: List[str], roots: List[s
         k = str(k or "").strip()
         if not k:
             continue
-        if source == k or source.startswith(k.rstrip("/") + "/"):
-            return True
-        if _strict_prefix_match(src_base, k):
+        if k.startswith("/"):
+            cp = _norm_path(k.rstrip("/"))
+            if source == cp or source.startswith(cp + "/"):
+                return True
+            continue
+        if src_base == k or _strict_prefix_match(src_base, k):
             return True
         kk = k.casefold()
         for seg in segments:
             low = seg.casefold()
-            if _strict_prefix_match(low, kk):
+            if seg == k or _strict_prefix_match(low, kk):
                 return True
-            if seg.startswith("[" + k + "]") or seg.startswith("【" + k + "】"):
-                return True
-            pos = low.find("." + kk)
-            if pos >= 0:
-                end = pos + 1 + len(kk)
-                if end >= len(low) or not (low[end].isalnum() or low[end].isalpha()):
-                    return True
     return False
 
 
@@ -718,8 +705,8 @@ def _find_moved_histories(
     整理记录结构（CC /organizer/history?kind=local）：
       source      = /media1/downloads/seed/电视剧/国漫/<任务>/<文件>  （保种目录内）
       destination = /media1/links/电视剧/国漫/<剧名>/Season 1/<文件>   （硬链接媒体库）
-    因此用 moved 状态的任务名/save_path 与 source 匹配，且 source 必须位于
-    本地保种目录（dir_pairs 左侧）内；上传整理（115）记录不参与。
+    因此用 moved 状态的精确 content_path（缺失时回退完整任务名）与 source 匹配，
+    且 source 必须位于本地保种目录（dir_pairs 左侧）内；上传整理（115）记录不参与。
     already_handled 里的 history id 不再重复删除。
     """
     seed_roots = [_norm_path(x) for x in _seed_roots(cfg) if _norm_path(x)]
@@ -736,28 +723,14 @@ def _find_moved_histories(
         if not isinstance(state, dict):
             continue
         keys = _state_history_keys(state)
-        save_path = _norm_path(str(state.get("save_path") or "").rstrip("/"))
-        base = os.path.basename(save_path) if save_path else ""
-        if not keys and not base:
+        if not keys:
             continue
         state_matched = False
         for item in items:
             hid = item.get("id")
             if hid is None or hid in seen_ids or hid in handled:
                 continue
-            source = _norm_path(str(item.get("source") or ""))
-            if not source or not any(source == r or source.startswith(r.rstrip("/") + "/") for r in seed_roots):
-                continue
-            src_base = os.path.basename(source.rstrip("/"))
-            hit = _history_source_matches(item, keys, seed_roots, kind="local")
-            if not hit and base and keys:
-                for k in keys:
-                    if src_base.startswith(k + ".") or src_base.startswith(k + " "):
-                        hit = True
-                        break
-                if not hit and src_base.startswith(base + "."):
-                    hit = True
-            if hit:
+            if _history_source_matches(item, keys, seed_roots, kind="local"):
                 seen_ids.add(hid)
                 matched.append(item)
                 state_matched = True
@@ -1064,15 +1037,69 @@ def _task_key(downloader_id: str, task_hash: str) -> str:
 
 def _load_processed(context: PluginContext) -> Dict[str, Dict[str, Any]]:
     result: Dict[str, Dict[str, Any]] = {}
-    try:
-        rows = _state(context).list(prefix=TASK_KEY_PREFIX, limit=500)
-    except Exception:  # noqa: BLE001
-        return result
-    for row in rows or []:
-        key = str(row.get("key") or "")
-        value = row.get("value")
-        if key.startswith(TASK_KEY_PREFIX) and isinstance(value, dict):
-            result[key[len(TASK_KEY_PREFIX):]] = value
+    store = _state(context)
+    cursor: Any = None
+    page_size = 500
+    for _ in range(20):
+        try:
+            if cursor is not None:
+                raw = store.list(prefix=TASK_KEY_PREFIX, limit=page_size, cursor=cursor)
+            else:
+                raw = store.list(prefix=TASK_KEY_PREFIX, limit=page_size)
+        except TypeError:
+            if cursor is not None:
+                break
+            try:
+                raw = store.list(prefix=TASK_KEY_PREFIX, limit=5000)
+            except Exception:  # noqa: BLE001
+                return result
+            rows = raw.get("items") if isinstance(raw, dict) else raw
+            for row in rows or []:
+                if not isinstance(row, dict):
+                    continue
+                key = str(row.get("key") or "")
+                value = row.get("value")
+                if key.startswith(TASK_KEY_PREFIX) and isinstance(value, dict):
+                    result[key[len(TASK_KEY_PREFIX):]] = value
+            return result
+        except Exception:  # noqa: BLE001
+            return result
+
+        next_cursor = None
+        if isinstance(raw, dict):
+            rows = raw.get("items") or []
+            next_cursor = raw.get("next_cursor") or raw.get("cursor")
+        else:
+            rows = raw or []
+        if not rows:
+            break
+        before_count = len(result)
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            key = str(row.get("key") or "")
+            value = row.get("value")
+            if key.startswith(TASK_KEY_PREFIX) and isinstance(value, dict):
+                result[key[len(TASK_KEY_PREFIX):]] = value
+        if next_cursor and next_cursor != cursor:
+            cursor = next_cursor
+            continue
+        if len(rows) < page_size or len(result) == before_count:
+            break
+        if cursor is None:
+            try:
+                larger = store.list(prefix=TASK_KEY_PREFIX, limit=5000)
+                larger_rows = larger.get("items") if isinstance(larger, dict) else larger
+                for row in larger_rows or []:
+                    if not isinstance(row, dict):
+                        continue
+                    key = str(row.get("key") or "")
+                    value = row.get("value")
+                    if key.startswith(TASK_KEY_PREFIX) and isinstance(value, dict):
+                        result[key[len(TASK_KEY_PREFIX):]] = value
+            except Exception:  # noqa: BLE001
+                pass
+        break
     return result
 
 
@@ -1373,16 +1400,43 @@ def _relative_for_source(source: str, seed_root: str) -> str:
 
 
 
-def _move_source(source: str, dest: str) -> Tuple[bool, str]:
-    """移动文件/目录。同文件系统 rename，失败回退 shutil.move（复制后删除源）。
+def _remove_path(path: str) -> None:
+    if not path or not os.path.lexists(path):
+        return
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    else:
+        os.unlink(path)
 
-    返回 (是否成功, 错误信息)。
+
+def _paths_same(a: str, b: str) -> bool:
+    a_norm = _norm_path(a)
+    b_norm = _norm_path(b)
+    if not a_norm or not b_norm:
+        return False
+    if a_norm == b_norm:
+        return True
+    try:
+        if os.path.exists(a_norm) and os.path.exists(b_norm):
+            return os.path.samefile(a_norm, b_norm)
+    except OSError:
+        pass
+    return False
+
+
+def _move_source(source: str, dest: str) -> Tuple[bool, str]:
+    """移动文件/目录。
+
+    同文件系统优先 os.rename；跨文件系统时先复制到目标所在目录的隐藏临时路径
+    （*.cc_moving_tmp），再原子 os.rename 到目标路径，最后删除源文件，
+    避免上传监控目录提前扫到半写入文件。
     """
     if not source or not dest:
         return False, "路径为空"
     if not os.path.exists(source):
         return False, "本地源文件不存在"
     parent = os.path.dirname(dest)
+    tmp_dest = ""
     try:
         if parent and not os.path.isdir(parent):
             os.makedirs(parent, exist_ok=True)
@@ -1391,9 +1445,27 @@ def _move_source(source: str, dest: str) -> Tuple[bool, str]:
             return True, ""
         except OSError:
             pass
-        shutil.move(source, dest)
+        base_name = os.path.basename(dest.rstrip("/"))
+        tmp_dest = _norm_path(
+            (parent.rstrip("/") if parent else "")
+            + f"/.{base_name}.cc_moving_tmp.{os.getpid()}.{time.time_ns()}"
+        )
+        if os.path.islink(source):
+            os.symlink(os.readlink(source), tmp_dest)
+        elif os.path.isdir(source):
+            shutil.copytree(source, tmp_dest, symlinks=True)
+        else:
+            shutil.copy2(source, tmp_dest)
+        os.rename(tmp_dest, dest)
+        tmp_dest = ""
+        _remove_path(source)
         return True, ""
     except Exception as error:  # noqa: BLE001
+        if tmp_dest:
+            try:
+                _remove_path(tmp_dest)
+            except Exception:  # noqa: BLE001
+                pass
         return False, f"{type(error).__name__}: {error}"
 
 
@@ -1415,14 +1487,14 @@ def _remove_empty_dir(path: str) -> bool:
         return False
     try:
         # 先清理其下所有空的子目录（自底向上），再判断自身是否为空
-        for current, dirnames, filenames in os.walk(target, topdown=False):
+        for current, _dirnames, _filenames in os.walk(target, topdown=False):
             if _norm_path(current) == target:
                 continue
-            if not filenames and not dirnames:
-                try:
+            try:
+                if not os.listdir(current):
                     os.rmdir(current)
-                except OSError:
-                    pass
+            except OSError:
+                pass
         if not os.listdir(target):
             os.rmdir(target)
             return True
@@ -1445,16 +1517,25 @@ def _move_task_files(
     文件夹里还有其它未转移的源文件时保留它，等最后一个源文件转移完变空后再删。
     """
     source = _norm_path(source)
+    seed_root_norm = _norm_path(seed_root)
+    upload_root_norm = _norm_path(upload_root)
+    save_path_norm = _norm_path(save_path or "")
     if not source or not os.path.exists(source):
         return False, "", "本地源文件不存在"
+    if (seed_root_norm and _paths_same(source, seed_root_norm)) or (
+        save_path_norm and _paths_same(source, save_path_norm)
+    ):
+        return False, "", "拒绝移动保种根目录或保存目录本身"
 
-    rel = _relative_for_source(source, seed_root)
+    rel = _relative_for_source(source, seed_root_norm)
     if rel:
-        dest = _norm_path(upload_root.rstrip("/") + "/" + rel)
+        dest = _norm_path(upload_root_norm.rstrip("/") + "/" + rel)
     else:
-        dest = _norm_path(upload_root.rstrip("/") + "/" + os.path.basename(source))
-    if _norm_path(dest) == source:
+        dest = _norm_path(upload_root_norm.rstrip("/") + "/" + os.path.basename(source))
+    if _paths_same(dest, source):
         return False, dest, "目标与源路径相同"
+    if _is_under(dest, source) or _is_under(source, dest):
+        return False, dest, "目标与源路径存在包含关系，拒绝移动"
     if os.path.exists(dest):
         return False, dest, "目标已存在，跳过"
 
@@ -1467,8 +1548,6 @@ def _move_task_files(
         if is_dir_source:
             _remove_empty_dir(source)
         elif src_parent:
-            seed_root_norm = _norm_path(seed_root)
-            save_path_norm = _norm_path(save_path or "")
             # 只清理任务专属文件夹，绝不删除保种根目录或分类目录（save_path 本身）
             if src_parent not in (seed_root_norm, save_path_norm) and _is_under(src_parent, seed_root_norm):
                 _remove_empty_dir(src_parent)
@@ -1516,20 +1595,31 @@ class SeedUploadAfterSeedPlugin(PluginBase):
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
         del previous_version
         if event == "enable":
-            errors = _enable_config_errors(context)
+            errors = await asyncio.to_thread(_enable_config_errors, context)
             if errors:
                 raise ValueError("请先完善插件配置：" + "；".join(errors))
         elif event in {"install", "upgrade"}:
             # 升级/重装后若 config 被清空，尝试用插件状态备份恢复（不启用、不改开关）
             try:
-                _restore_config_if_empty(context, dict(context.config or {}))
+                await asyncio.to_thread(_restore_config_if_empty, context, dict(context.config or {}))
             except Exception:  # noqa: BLE001
                 pass
 
     async def run(self, context: PluginContext) -> Dict[str, Any]:
-        cfg = _restore_config_if_empty(context, dict(context.config or {}))
+        cfg = await asyncio.to_thread(_restore_config_if_empty, context, dict(context.config or {}))
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
-        if trigger == "scheduled":
+        # 一次性「立即扫描一次」开关优先消费，避免被未启用或检查间隔节流拦截。
+        run_once = False
+        try:
+            sdk = getattr(context, "sdk", None)
+            configuration = sdk.require("configuration") if sdk is not None else None
+            if configuration is not None and hasattr(configuration, "consume_switch"):
+                run_once = bool(configuration.consume_switch("run_once"))
+        except Exception:  # noqa: BLE001
+            run_once = False
+        if run_once:
+            cfg = {**cfg, "dry_run": True}
+        elif trigger == "scheduled":
             if not cfg["enabled"]:
                 return {"status": "skipped", "reason": "disabled"}
             # 宿主按 manifest.schedule_seconds 固定唤醒；「检查间隔」由这里节流。
@@ -1540,49 +1630,91 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             _mark_scheduled_run(context)
         elif not cfg["enabled"]:
             return {"status": "skipped", "reason": "disabled"}
-        # 一次性「立即扫描一次」开关：仅预演扫描，不改变配置。
-        try:
-            configuration = context.sdk.require("configuration")
-            if configuration.consume_switch("run_once"):
-                cfg = {**cfg, "dry_run": True}
-        except Exception:  # noqa: BLE001
-            pass
         return await self._scan_and_move(context, cfg, trigger=trigger)
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> Dict[str, Any]:
         # 该插件不再声明事件；保留兜底处理。
         return {"status": "skipped", "reason": "noop"}
 
-    def _active_downloaders(self, cfg: Dict[str, Any], main: Dict[str, Any]) -> List[Dict[str, Any]]:
-        items = _host_downloaders(main)
+    @staticmethod
+    def _filter_downloaders(cfg: Dict[str, Any], items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         selected = {item.casefold() for item in cfg.get("downloaders") or []}
         result: List[Dict[str, Any]] = []
-        for item in items:
+        seen: set = set()
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
             if item.get("enabled") is False:
                 continue
-            dtype = str(item.get("type") or "").strip().lower()
-            if dtype not in {"qbittorrent", "transmission"}:
+            meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+            dtype = str(
+                item.get("type")
+                or item.get("provider")
+                or item.get("client_type")
+                or meta.get("type")
+                or meta.get("provider")
+                or ""
+            ).strip().lower()
+            if dtype == "qb":
+                dtype = "qbittorrent"
+            elif dtype == "tr":
+                dtype = "transmission"
+            if dtype and dtype not in {"qbittorrent", "transmission"}:
                 continue
-            uid = str(item.get("uid") or "").strip()
-            name = str(item.get("name") or uid).strip()
-            if not uid:
+            uid = str(item.get("uid") or item.get("id") or "").strip()
+            name = str(item.get("name") or item.get("label") or uid).strip()
+            if not uid or uid.casefold() in seen:
                 continue
             if selected and name.casefold() not in selected and uid.casefold() not in selected:
                 continue
+            seen.add(uid.casefold())
             result.append({"uid": uid, "name": name or uid, "type": dtype, "item": item})
         return result
+
+    def _active_downloaders(self, cfg: Dict[str, Any], main: Dict[str, Any]) -> List[Dict[str, Any]]:
+        return self._filter_downloaders(cfg, _host_downloaders(main))
+
+    async def _discover_downloaders(self, context: PluginContext, cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """优先通过官方插件网关发现下载器，不可用时回退读取宿主主配置。"""
+        items: List[Dict[str, Any]] = []
+        downloads_api = getattr(context, "downloads", None)
+        if downloads_api is not None and hasattr(downloads_api, "configurations"):
+            try:
+                res = downloads_api.configurations()
+                if asyncio.iscoroutine(res):
+                    res = await res
+                raw_items = res.get("items") if isinstance(res, dict) else res
+                if isinstance(raw_items, list):
+                    items = [x for x in raw_items if isinstance(x, dict)]
+            except Exception:  # noqa: BLE001
+                items = []
+        if not items:
+            resources_api = getattr(context, "resources", None)
+            if resources_api is not None and hasattr(resources_api, "list"):
+                try:
+                    res = resources_api.list("downloader")
+                    if asyncio.iscoroutine(res):
+                        res = await res
+                    raw_items = res.get("items") if isinstance(res, dict) else res
+                    if isinstance(raw_items, list):
+                        items = [x for x in raw_items if isinstance(x, dict)]
+                except Exception:  # noqa: BLE001
+                    items = []
+        if items:
+            return self._filter_downloaders(cfg, items)
+        main = await asyncio.to_thread(_host_main_config)
+        return self._active_downloaders(cfg, main)
 
     async def _scan_and_move(self, context: PluginContext, cfg: Dict[str, Any], *, trigger: str) -> Dict[str, Any]:
         if _cfg_meaningful(dict(context.config or {})):
             _save_config_backup(context, _normalize_config(dict(context.config or {})))
-        main = _host_main_config()
-        downloaders = self._active_downloaders(cfg, main)
+        downloaders = await self._discover_downloaders(context, cfg)
         now = time.time()
         required_tags, excluded_tags = _tag_sets(cfg)
         min_seconds = max(1, _to_int(cfg.get("min_seed_hours"), 72)) * 3600.0
         dry_run = bool(cfg.get("dry_run", True))
         processed = _load_processed(context)
-        host_media_types = _host_task_media_types()
+        host_media_types = await asyncio.to_thread(_host_task_media_types)
 
         records: List[Dict[str, Any]] = []
         moved = 0
@@ -1673,19 +1805,25 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                         "downloader_name": downloader["name"],
                         "hash": task_hash,
                         "name": str(task.get("name") or ""),
-                        "save_path": save_path,
-                        "content_path": content_path,
                         "first_seen": now,
                         "completed_on": completed_ts,
-                        "pair_name": pair_name,
-                        "pair_media_type": pair_media_type,
-                        "media_type": task_media_type,
                     }
+                state["downloader_id"] = downloader["uid"]
+                state["downloader_name"] = downloader["name"]
+                state["hash"] = task_hash
+                if task.get("name"):
+                    state["name"] = str(task.get("name") or "")
+                state["save_path"] = save_path
+                state["content_path"] = content_path
+                state["pair_name"] = pair_name
+                state["pair_media_type"] = pair_media_type
+                state["media_type"] = task_media_type
+                state.setdefault("first_seen", now)
                 if seed_seconds is None:
                     if completed_ts:
                         seed_seconds = max(0.0, now - completed_ts)
                     else:
-                        seed_seconds = max(0.0, now - float(state.get("first_seen") or now or now))
+                        seed_seconds = max(0.0, now - float(state.get("first_seen") or now))
                 if completed_ts and not state.get("completed_on"):
                     state["completed_on"] = completed_ts
                 state["seed_seconds"] = round(seed_seconds, 1)
@@ -1732,7 +1870,9 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, detail))
                     continue
 
-                ok, dest_path, error = _move_task_files(source, seed_root, upload_root, save_path=save_path)
+                ok, dest_path, error = await asyncio.to_thread(
+                    _move_task_files, source, seed_root, upload_root, save_path=save_path
+                )
                 if ok:
                     moved += 1
                     state.update({
@@ -1808,15 +1948,18 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         empty_dirs_removed = 0
         if not dry_run:
             try:
-                empty_dirs_removed = _cleanup_empty_parents_for_moved(_load_processed(context))
+                empty_dirs_removed = await asyncio.to_thread(
+                    _cleanup_empty_parents_for_moved, _load_processed(context)
+                )
             except Exception:  # noqa: BLE001
                 empty_dirs_removed = 0
 
         # 清理已从下载器消失的任务状态，确保「保种等待中」等跟踪列表与下载器一致。
         # 规则：
         # - 本次成功读取且当前存在的任务（live_task_keys）保留；
-        # - 本次某下载器读取失败时，该下载器名下的旧状态保留（避免误删），
-        #   其它已消失/未在任何活动下载器中的状态（包括未选中下载器遗留的）一律清理。
+        # - 本次某下载器读取失败时，该下载器名下的旧状态保留（避免误删）；
+        # - STAGE_MOVED 状态在 cleanup != "done" 时始终保留，已完成清理的 moved 状态按最近更新保留
+        #   MOVED_STATE_KEEP_LIMIT 条，避免移动后删种导致统计归零或联动清理丢失。
         stale_tasks_removed = 0
         if not dry_run and readable_downloader_ids:
             failed_downloader_ids = {
@@ -1826,13 +1969,24 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             }
             try:
                 before = _load_processed(context)
+                moved_done_disappeared: List[Tuple[str, str]] = []
                 for key, state in before.items():
                     dl_id = str(state.get("downloader_id") or key.split(":", 1)[0] or "").lower()
                     # 读取失败的下载器：其名下状态暂不清理，等下次读取成功后判断
                     if dl_id in failed_downloader_ids:
                         continue
-                    if key.lower() not in live_task_keys:
-                        if _delete_task_state(context, key):
+                    if key.lower() in live_task_keys:
+                        continue
+                    if state.get("stage") == STAGE_MOVED:
+                        if str(state.get("cleanup") or "") == "done":
+                            moved_done_disappeared.append((str(state.get("updated_at") or ""), key))
+                        continue
+                    if _delete_task_state(context, key):
+                        stale_tasks_removed += 1
+                if len(moved_done_disappeared) > MOVED_STATE_KEEP_LIMIT:
+                    moved_done_disappeared.sort(key=lambda item: item[0], reverse=True)
+                    for _updated_at, stale_key in moved_done_disappeared[MOVED_STATE_KEEP_LIMIT:]:
+                        if _delete_task_state(context, stale_key):
                             stale_tasks_removed += 1
             except Exception as error:  # noqa: BLE001
                 context.logger.warning("清理已消失任务状态异常：%s", error)
@@ -1904,7 +2058,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             ctx_query = getattr(request, "query", None)
             if isinstance(ctx_query, dict):
                 query = {str(k): str(v) for k, v in ctx_query.items()}
-        cfg = _restore_config_if_empty(context, dict(context.config or {}))
+        cfg = await asyncio.to_thread(_restore_config_if_empty, context, dict(context.config or {}))
         if action == "restore_config" and method == "POST":
             # 手动：用插件状态备份恢复配置（重装后被清空时前端可直接调用）
             backup = _load_config_backup(context)
@@ -1914,20 +2068,27 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             restored = _normalize_config(saved)
             return {"success": True, "data": {"restored": True, "config": restored}}
         if action in {"page", "status"} and method == "GET":
-            return {"success": True, "data": self._page_snapshot(context, cfg)}
+            return {"success": True, "data": await self._page_snapshot(context, cfg)}
         if action in {"local-folders", "local_folders"} and method == "GET":
             from urllib.parse import unquote
             requested = unquote(str(query.get("path") or "/"))
-            return {"success": True, "data": _local_folder_listing(requested)}
+            try:
+                return {"success": True, "data": await asyncio.to_thread(_local_folder_listing, requested)}
+            except ValueError as err:
+                return {"success": False, "message": str(err)}
         if action == "scan" and method == "POST":
             summary = await self._scan_and_move(context, {**cfg, "dry_run": True}, trigger="manual")
             return {"success": True, "data": summary}
         if action == "clear_history" and method == "POST":
+            cleared = 0
             try:
+                existing = _state(context).get("history") or []
+                if isinstance(existing, list):
+                    cleared = len(existing)
                 _state(context).set("history", [])
             except Exception:  # noqa: BLE001
-                pass
-            return {"success": True, "data": {"cleared": True, "time": _now_text()}}
+                cleared = 0
+            return {"success": True, "data": {"cleared": cleared, "time": _now_text()}}
         if action == "cleanup_history" and method == "POST":
             # 手动触发一次联动删除（按当前配置的删除范围；预演模式下只预览不删除）
             payload = getattr(request, "payload", None) or {}
@@ -1942,7 +2103,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             return {"success": True, "data": result}
         raise KeyError(f"未知操作：{action}")
 
-    def _page_snapshot(self, context: PluginContext, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    async def _page_snapshot(self, context: PluginContext, cfg: Dict[str, Any]) -> Dict[str, Any]:
         last_run = _get_last_run(context)
         try:
             history = _state(context).get("history") or []
@@ -1953,8 +2114,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         processed = _load_processed(context)
         waiting = [v for v in processed.values() if v.get("stage") == STAGE_WAITING]
         moved = [v for v in processed.values() if v.get("stage") == STAGE_MOVED]
-        main = _host_main_config()
-        downloaders = self._active_downloaders(cfg, main)
+        downloaders = await self._discover_downloaders(context, cfg)
         return {
             "enabled": bool(cfg.get("enabled", False)),
             "dry_run": bool(cfg.get("dry_run", True)),

@@ -41,6 +41,7 @@ from .rules import (
     RequirementResult,
     RuleRepository,
     SiteLevelResult,
+    _parse_datetime,
     evaluate_requirement,
     parse_size,
 )
@@ -163,6 +164,10 @@ class PtDepilerPlugin(PluginBase):
             ("downloaded", "downloaded"),
             ("ratio", "ratio"),
             ("bonus", "bonus"),
+            ("bonus_per_hour", "bonus_per_hour"),
+            ("published_count", "published_count"),
+            ("uploads", "uploads"),
+            ("seeding_bonus", "seeding_bonus"),
             ("seeding_count", "seeding_count"),
             ("seeding_size", "seeding_size"),
             ("joined_at", "joined_at"),
@@ -323,6 +328,9 @@ class PtDepilerPlugin(PluginBase):
         downloaded = parse_size(_pick("downloaded", "download"))
         ratio = _to_number(_pick("ratio", "shareRatio"))
         bonus = _to_number(_pick("bonus"))
+        bonus_per_hour = _to_number(_pick("bonus_per_hour", "bonusPerHour"))
+        uploads = _to_number(_pick("uploads", "published_count", "publishedCount"))
+        seeding_bonus = _to_number(_pick("seeding_bonus", "seedingBonus"))
         user_level = _pick("user_level", "userLevel", "user_class", "level")
         join_at = _pick("join_at", "joined_at", "joinAt", "registered")
         seeding = _to_number(_pick("seeding", "seedingCount", "seeding_count", "seeders"))
@@ -335,6 +343,9 @@ class PtDepilerPlugin(PluginBase):
             "download": downloaded,
             "ratio": ratio,
             "bonus": bonus,
+            "bonus_per_hour": bonus_per_hour,
+            "uploads": uploads,
+            "seeding_bonus": seeding_bonus,
             "seeding": seeding,
             "leeching": leeching,
             "seeding_size": seeding_size,
@@ -500,6 +511,7 @@ class PtDepilerPlugin(PluginBase):
             user = self._snapshot_user(site.get("config") or {})
             user["is_donor"] = site_key in donor_keys
             rule_id, rule = self._repository.match(site_name)
+            rule = self._repository.resolve_rule(user, rule)
             result = self._repository.evaluate_site(user, rule_id, rule)
             rows.append(
                 {
@@ -551,11 +563,9 @@ class PtDepilerPlugin(PluginBase):
         if not value:
             return "数据不足"
         try:
-            joined = (
-                value
-                if isinstance(value, datetime)
-                else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-            )
+            joined = value if isinstance(value, datetime) else _parse_datetime(value)
+            if joined is None:
+                return "数据不足"
             now = datetime.now(tz=LOCAL_TZ)
             if joined.tzinfo is None:
                 joined = joined.replace(tzinfo=LOCAL_TZ)
@@ -768,6 +778,14 @@ class PtDepilerPlugin(PluginBase):
                     "requirement": self._requirement_text(level),
                 }
             )
+        if retained_level and "ratio" in retained_level:
+            ratio_req = retained_level.get("ratio")
+            if isinstance(ratio_req, list):
+                retained_ratio_text = "～".join(self._number(item) for item in ratio_req)
+            else:
+                retained_ratio_text = self._number(ratio_req)
+        else:
+            retained_ratio_text = "无要求"
         return {
             "site_name": row["site_name"],
             "site_url": row.get("site_url"),
@@ -782,9 +800,7 @@ class PtDepilerPlugin(PluginBase):
                 [
                     self._requirement_size(retained_level or {}, "uploaded"),
                     self._requirement_size(retained_level or {}, "downloaded"),
-                    self._number(retained_level.get("ratio"))
-                    if retained_level and "ratio" in retained_level
-                    else "无要求",
+                    retained_ratio_text,
                 ]
             ),
             "summary": self._retention_summary(result, retained_level, retained_requirement),
@@ -875,18 +891,37 @@ class PtDepilerPlugin(PluginBase):
     async def handle_api(
         self, request: PluginApiRequest, context: PluginContext
     ) -> Dict[str, Any]:
-        action = str(request.action or "").strip().lower()
+        action = str(getattr(request, "action", "") or "").strip().lower()
+        method = str(getattr(request, "method", "GET") or "GET").upper()
         config = dict(context.config or {})
-        if action == "page":
+        if action == "page" and method == "GET":
             payload = self._load_snapshot(context)
             if payload is None:
-                # 首次安装/首次打开（还没有快照）：实时采集一次并保存快照；
-                # 之后页面只展示已保存的快照，等定时任务或手动刷新更新。
-                payload = await self._page_payload(context, config, refresh=True)
-                if payload.get("rows"):
-                    self._save_snapshot(context, payload)
+                plugin_enabled = bool(getattr(context, "enabled", True)) and (
+                    config.get("enabled") is not False
+                )
+                if plugin_enabled:
+                    # 首次安装/首次打开（还没有快照）：实时采集一次并保存快照；
+                    # 之后页面只展示已保存的快照，等定时任务或手动刷新更新。
+                    payload = await self._page_payload(context, config, refresh=True)
+                    if payload.get("rows"):
+                        self._save_snapshot(context, payload)
+                else:
+                    payload = {
+                        "rows": [],
+                        "summary": {
+                            "all": 0,
+                            "retained": 0,
+                            "unretained": 0,
+                            "unknown": 0,
+                            "stale": 0,
+                        },
+                        "generated_at": "",
+                        "rule_count": len(self._repository.sites),
+                        "rule_errors": self._repository.load_errors,
+                    }
             return {"success": True, "message": "", "data": payload}
-        if action == "refresh":
+        if action == "refresh" and method == "POST":
             payload = await self._page_payload(context, config, refresh=True)
             self._save_snapshot(context, payload)
             return {"success": True, "message": "已重新计算", "data": payload}

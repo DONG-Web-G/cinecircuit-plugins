@@ -319,6 +319,12 @@ export function install(sdk) {
         scheduleMessageClose(message.type);
       }
 
+      let initializedType = false;
+      function safeHttpUrl(value) {
+        const text = String(value || "").trim();
+        return /^https?:\/\//i.test(text) ? text : "";
+      }
+
       function applySnapshot(data, showSuccess) {
         data = data || {};
         Object.assign(summary, {
@@ -330,9 +336,12 @@ export function install(sdk) {
         yearGroups.value = data.year_groups || [];
         fetchedAt.value = data.fetched_at || "";
         warning.value = data.warning || "";
-        if (data.default_internal_only) filters.type = "内站";
+        if (!initializedType) {
+          initializedType = true;
+          if (data.default_internal_only) filters.type = "内站";
+        }
         if (showSuccess) pushMessage("数据已刷新", "success");
-        syncCelebrationConfetti();
+        scheduleSyncCelebrationConfetti();
       }
 
       async function loadData(showSuccess) {
@@ -376,7 +385,7 @@ export function install(sdk) {
           const keywords = buildSiteKeywords(site);
           if (!keywords.includes(filters.keyword.trim().toLowerCase())) return false;
         }
-        if (filters.year !== "全部" && site.year !== filters.year) return false;
+        if (filters.year !== "全部" && (site.year || "0000") !== filters.year) return false;
         if (filters.mpStatus !== "全部") {
           const status = site.mp_status || "unsupported";
           if (status !== filters.mpStatus) return false;
@@ -392,8 +401,9 @@ export function install(sdk) {
       const groupedSites = computed(() => {
         const groups = new Map();
         for (const site of filteredSites.value) {
-          if (!groups.has(site.year)) groups.set(site.year, []);
-          groups.get(site.year).push(site);
+          const year = site.year || "0000";
+          if (!groups.has(year)) groups.set(year, []);
+          groups.get(year).push(site);
         }
         return Array.from(groups.entries()).map(([year, items]) => ({ year, items }));
       });
@@ -404,7 +414,7 @@ export function install(sdk) {
       }
       function toggleYearGroup(year) {
         collapsedYears[year] = !collapsedYears[year];
-        syncCelebrationConfetti();
+        scheduleSyncCelebrationConfetti();
       }
 
       const yearMenuOpen = ref(false);
@@ -514,9 +524,18 @@ export function install(sdk) {
       function celebrationLoopDelay() {
         return isCompactViewport() ? 3600 : 2800;
       }
+      function scheduleSyncCelebrationConfetti() {
+        if (typeof window === "undefined") return;
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(() => syncCelebrationConfetti());
+        } else {
+          syncCelebrationConfetti();
+        }
+      }
       function setCelebrationCanvasRef(cardKey, element) {
         if (element) {
           celebrationCanvasRefs.set(cardKey, element);
+          scheduleSyncCelebrationConfetti();
           return;
         }
         celebrationCanvasRefs.delete(cardKey);
@@ -915,18 +934,25 @@ export function install(sdk) {
             ])
           : null;
 
-        return h("a", {
+        const safeUrl = safeHttpUrl(site.url);
+        const safeIcon = safeHttpUrl(site.icon);
+        const cardProps = {
           key: group.year + "-" + site.name,
-          href: site.url,
-          target: "_blank",
-          rel: "noreferrer noopener",
           class: "spt-card spt-card--" + (site.status || "unknown") + (today ? " spt-card--anniversary-today" : ""),
-        }, [
+        };
+        if (safeUrl) {
+          cardProps.href = safeUrl;
+          cardProps.target = "_blank";
+          cardProps.rel = "noreferrer noopener";
+        }
+        return h(safeUrl ? "a" : "div", cardProps, [
           celebration,
           h("div", { class: "spt-card__body" }, [
             h("div", { class: "spt-card__badges" }, [h("div", { class: "spt-card__badges-left" }, badgesLeft)]),
             h("div", { class: "spt-card__main" }, [
-              h("img", { class: "spt-card__icon", src: site.icon, alt: site.name, loading: "lazy" }),
+              safeIcon
+                ? h("img", { class: "spt-card__icon", src: safeIcon, alt: site.name, loading: "lazy" })
+                : null,
               h("div", { class: "spt-card__info" }, [
                 h("div", { class: "spt-card__name-row" }, [
                   h("span", { class: "spt-card__name-dot", style: { backgroundColor: meta.color } }),

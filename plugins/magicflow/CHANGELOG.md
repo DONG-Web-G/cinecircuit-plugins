@@ -1,5 +1,11 @@
 # 更新日志
 
+## [1.1.13] - 2026-12-22
+
+- 修复 `set_torrents_tag` 覆盖语义误删原有标签（改为追加语义）、Transmission `get_torrents` 忽略 `ids`/`tags` 筛选、`add_torrent` 忽略 `is_paused`/丢失 `labels`/返回值不兼容及限速 1024 倍单位错位问题。
+- 修复在 CC 配置页修改基础开关时清空魔流全部高级配置的严重 Bug；在 `manifest.json` 补齐 `events` 与 `event_consumer` 使入库事件生效。
+- 修复 `/api/bootstrap` 明文泄露密钥及 `/debug/file` 可读取 `cc.db`/`cc_full_config.json` 的安全隐患；修复 M-Team 域名归一化、Cron 周日 `7`、`FileCache` TTL 过期、`run_async` 超时取消、与 SAE 的 `sys.modules` 兼容及前端资源获取/观察器泄漏问题。
+
 ## [1.1.12] - 2026-12-20
 
 - 优化插件加载速度：复用已解析清单，缓存规则与常用模块，减少重复导入和文件读取。

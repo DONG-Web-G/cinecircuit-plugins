@@ -76,7 +76,10 @@ class HHClubHandler(_ISiteHandler):
             user_id = self._get_user_id(session, site_url)
             if not user_id:
                 logger.error(f"站点 {site_name} 无法获取用户ID")
-                result["invite_status"]["reason"] = "无法获取用户ID，请检查站点Cookie是否有效"
+                msg = "无法获取用户ID，请检查站点Cookie是否有效"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
             
             # --- 获取邀请数量和权限 ---
@@ -198,7 +201,10 @@ class HHClubHandler(_ISiteHandler):
 
         except Exception as e:
             logger.error(f"解析站点 {site_name} 邀请页面时发生严重错误: {str(e)}")
-            result["invite_status"]["reason"] = f"解析邀请页面失败: {str(e)}"
+            msg = f"解析邀请页面失败: {str(e)}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
     
     def _parse_hhclub_userdetails_page(self, site_name: str, site_url: str, html_content: str) -> Dict[str, Any]:

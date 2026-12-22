@@ -29,6 +29,11 @@ def _mk(name: str, attrs: Optional[Dict[str, Any]] = None, pkg: bool = False) ->
         sys.modules[name] = mod
     elif pkg and not hasattr(mod, "__path__"):
         mod.__path__ = []  # type: ignore[attr-defined]
+    owners = getattr(mod, "_cc_compat_owners", None)
+    if not isinstance(owners, set):
+        owners = set()
+        setattr(mod, "_cc_compat_owners", owners)
+    owners.add("magicflow")
     if attrs:
         for k, v in attrs.items():
             setattr(mod, k, v)

@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
 import httpx
@@ -113,6 +114,12 @@ def _rating(value: Any) -> float:
 
 
 def _remember(context: PluginContext, key: str, value: Any, ttl: int) -> None:
+    def _set_with_ttl() -> None:
+        try:
+            context.state.set(key, value, ttl_seconds=ttl)
+        except TypeError:
+            context.state.set(key, value)
+
     try:
         write = getattr(context.state, "set_cache", None)
         if callable(write):
@@ -125,10 +132,10 @@ def _remember(context: PluginContext, key: str, value: Any, ttl: int) -> None:
                 ttl_seconds=ttl,
             )
         else:
-            context.state.set(key, value)
+            _set_with_ttl()
     except Exception:  # noqa: BLE001
         try:
-            context.state.set(key, value)
+            _set_with_ttl()
         except Exception:  # noqa: BLE001
             pass
 
@@ -314,13 +321,34 @@ class BilibiliExplorePlugin(PluginBase):
                 continue
             title = re.sub(r"<[^>]+>", "", str(item.get("title") or "")).strip()
             cover = _https(item.get("cover") or "")
+            org_title = re.sub(r"<[^>]+>", "", str(item.get("org_title") or "")).strip()
+            desc = re.sub(r"<[^>]+>", "", str(item.get("desc") or "")).strip()
+            pub_year = ""
+            pub_display = ""
+            raw_pubtime = item.get("pubtime")
+            if raw_pubtime not in (None, ""):
+                pub_text = str(raw_pubtime).strip()
+                if re.fullmatch(r"(?:19|20)\d{2}(?:-\d{1,2}(?:-\d{1,2})?)?", pub_text):
+                    pub_year = pub_text[:4]
+                    pub_display = pub_text
+                else:
+                    try:
+                        ts = int(raw_pubtime)
+                        if ts > 0:
+                            dt = datetime.fromtimestamp(ts, tz=timezone(timedelta(hours=8)))
+                            pub_year = dt.strftime("%Y")
+                            pub_display = dt.strftime("%Y-%m-%d")
+                    except (TypeError, ValueError, OSError, OverflowError):
+                        if re.match(r"^(?:19|20)\d{2}", pub_text):
+                            pub_year = pub_text[:4]
+                            pub_display = pub_text
             desc_parts = []
-            if item.get("org_title"):
-                desc_parts.append(str(item["org_title"]))
-            if item.get("desc"):
-                desc_parts.append(str(item["desc"]))
-            if item.get("pubtime"):
-                desc_parts.append(f"发行：{item['pubtime']}")
+            if org_title:
+                desc_parts.append(org_title)
+            if desc:
+                desc_parts.append(desc)
+            if pub_display:
+                desc_parts.append(f"发行：{pub_display}")
             if item.get("areas"):
                 desc_parts.append(f"地区：{item['areas']}")
             rows.append(
@@ -328,7 +356,7 @@ class BilibiliExplorePlugin(PluginBase):
                     "platform_id": str(pid),
                     "title": title,
                     "poster": cover,
-                    "year": str(item.get("pubtime") or "")[:4],
+                    "year": pub_year,
                     "overview": "；".join(desc_parts),
                     "platform_url": str(item.get("url") or item.get("goto_url") or ""),
                     "rating": _rating(

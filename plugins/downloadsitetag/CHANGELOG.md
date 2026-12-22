@@ -3,6 +3,11 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.1.2] - 2026-12-22
+
+- 修复 `_process_qb`/`_process_tr` 缺少 `context` 参数导致开启媒体识别时触发 `NameError` 并中断当前种子标签与分类处理的问题。
+- 在 `manifest.json` 补充 `media:discover` 权限声明（修复 TMDB 媒体识别被网关拒绝），并规范 `event_delay_seconds` 校验键为 `minimum`/`maximum`。
+
 ## [1.1.1] - 2026-12-22
 
 - 审计修复（1.1.0 无历史种子识别剧名）：

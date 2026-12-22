@@ -43,6 +43,8 @@ class MediaType(_StrEnum):
             return cls.DOCUMENTARY
         return cls.UNKNOWN
 
+    from_agent = from_any
+
 
 class MediaSource(_StrEnum):
     UNKNOWN = "未知"
@@ -69,11 +71,16 @@ class MediaSource(_StrEnum):
             return cls.TVDB
         return cls.UNKNOWN
 
+    from_agent = from_any
+
 
 class EventType(_StrEnum):
     TransferComplete = "TransferComplete"
     PluginAction = "PluginAction"
     PluginReload = "PluginReload"
+    SiteUpdated = "SiteUpdated"
+    SiteDeleted = "SiteDeleted"
+    SiteRefreshed = "SiteRefreshed"
     DownloadAdded = "DownloadAdded"
     DownloadComplete = "DownloadComplete"
     DownloadFileDeleted = "DownloadFileDeleted"
@@ -82,6 +89,10 @@ class EventType(_StrEnum):
     SubscribeModified = "SubscribeModified"
     SubscribeComplete = "SubscribeComplete"
     PluginDataReset = "PluginDataReset"
+    StorageAurora = "StorageAurora"
+    OrganizerCompleted = "OrganizerCompleted"
+    MetadataScraped = "MetadataScraped"
+    SyncCompleted = "SyncCompleted"
 
 
 class ChainEventType(_StrEnum):

@@ -37,27 +37,44 @@ class Unit3dHandler(_ISiteHandler):
         try:
             home = get(session, url, "/")
         except requests.RequestException as err:
-            result["invite_status"]["reason"] = f"访问首页失败：{err}"
+            msg = f"访问首页失败：{err}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
         reason = classify(home)
         if reason:
             result["invite_status"]["reason"] = reason
+            result["fetch_failed"] = True
+            result["error"] = reason
             return result
         username = self._username(home.text)
         if not username:
-            result["invite_status"]["reason"] = "页面里找不到当前登录用户，Cookie 可能已失效"
+            msg = "页面里找不到当前登录用户，Cookie 可能已失效"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
         invite_page = None
+        last_error = ""
         for path in (f"/users/{username}/invites", f"/users/{username}/hub/invites", "/invites"):
             try:
                 candidate = get(session, url, path)
-            except requests.RequestException:
+            except requests.RequestException as err:
+                last_error = f"访问邀请页面失败：{err}"
                 continue
-            if candidate.status_code == 200 and classify(candidate) is None:
+            cand_reason = classify(candidate)
+            if candidate.status_code == 200 and cand_reason is None:
                 invite_page = candidate
                 break
+            if cand_reason and candidate.status_code != 404:
+                last_error = cand_reason
         if invite_page is None:
-            result["invite_status"]["reason"] = "该 UNIT3D 站点未开放邀请页面"
+            msg = last_error or "该 UNIT3D 站点未开放邀请页面"
+            result["invite_status"]["reason"] = msg
+            if last_error:
+                result["fetch_failed"] = True
+                result["error"] = last_error
             return result
         soup = BeautifulSoup(invite_page.text, "html.parser")
         text = re.sub(r"\s+", " ", soup.get_text(" "))

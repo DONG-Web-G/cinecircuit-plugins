@@ -195,12 +195,14 @@ try {
     } catch (e) {}
   }
   applyTheme(__saeTheme);
+  let _themeObserver = null;
   try {
     const pde = window.parent.document.documentElement;
-    new MutationObserver(() => {
+    _themeObserver = new MutationObserver(() => {
       const t = window.__saeDetectTheme();
       if (t !== __saeTheme) applyTheme(t);
-    }).observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+    });
+    _themeObserver.observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
   } catch (e) {}
   app.mount("#app");
   // 隐藏 MoviePilot 配置页侧栏底部的「关于插件」信息块（CineCircuit 配置页自带插件说明）
@@ -221,10 +223,23 @@ try {
   hideAboutBlock();
   const _hideObserver = new MutationObserver(hideAboutBlock);
   _hideObserver.observe(document.body, { childList: true, subtree: true });
+  const _cleanupObservers = () => {
+    try { if (_themeObserver) { _themeObserver.disconnect(); _themeObserver = null; } } catch (e) {}
+    try { _hideObserver.disconnect(); } catch (e) {}
+  };
+  window.__saeCleanup = _cleanupObservers;
+  window.addEventListener("unload", _cleanupObservers);
+  window.addEventListener("pagehide", _cleanupObservers);
   // 注：仅隐藏 About 信息块，不隐藏其子元素（避免影响按钮布局）
 } catch (err) {
   const box = document.getElementById("app");
-  if (box) box.innerHTML = '<pre style="white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;">订阅助手配置页加载失败：\\n' + ((err && (err.stack || err.message)) || err) + '</pre>';
+  if (box) {
+    box.textContent = "";
+    const pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;";
+    pre.textContent = "订阅助手配置页加载失败：\\n" + ((err && (err.stack || err.message)) || err);
+    box.appendChild(pre);
+  }
 }
 `;
   const esc = (s) => String(s).replace(/<\/script/gi, "<\\/script");
@@ -251,7 +266,9 @@ const __SAE_HOST_STYLE__ = [
 ].join("\n");
 
 export function install(sdk) {
-  const { defineComponent, h, ref, nextTick, onMounted, onUnmounted } = sdk.vue;
+  const { defineComponent, h, ref, onMounted } = sdk.vue;
+  const nextTick = typeof sdk.vue.nextTick === "function" ? sdk.vue.nextTick : () => Promise.resolve();
+  const onUnmounted = typeof sdk.vue.onUnmounted === "function" ? sdk.vue.onUnmounted : () => {};
   const PLUGIN_ID = __SAE_PLUGIN_ID__;
   const srcdocCache = {};
   let assetsPromise = null;
@@ -283,10 +300,8 @@ export function install(sdk) {
   }
 
   async function fetchAsset(name) {
-    const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/asset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name }),
+    const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/asset?name=" + encodeURIComponent(name), {
+      method: "GET",
     });
     if (!res || res.success === false || !res.data) {
       throw new Error((res && res.message) || ("加载资源失败: " + name));
@@ -413,21 +428,36 @@ export function install(sdk) {
           }
           return;
         }
+        const isLoadingBtn = () => btn.classList.contains("v-btn--loading") || btn.disabled || Boolean(btn.querySelector(".v-btn__loader"));
+        let seenLoading = isLoadingBtn();
+        let saveObserver = null;
+        try {
+          saveObserver = new MutationObserver(() => {
+            if (isLoadingBtn()) seenLoading = true;
+          });
+          saveObserver.observe(btn, { attributes: true, childList: true, subtree: true });
+        } catch (e) {}
         btn.click();
+        if (!seenLoading && isLoadingBtn()) seenLoading = true;
         let waited = 0;
-        let seenLoading = false;
         await new Promise((resolve) => {
           const timer = setInterval(() => {
-            waited += 60;
-            const loadingNow = btn.classList.contains("v-btn--loading") || btn.disabled || Boolean(btn.querySelector(".v-btn__loader"));
+            waited += 30;
+            if (!btn.isConnected || (dlg && !dlg.isConnected)) {
+              clearInterval(timer);
+              resolve();
+              return;
+            }
+            const loadingNow = isLoadingBtn();
             if (loadingNow) seenLoading = true;
-            if ((seenLoading && !loadingNow) || waited > 5000) {
+            if ((seenLoading && !loadingNow) || (!seenLoading && waited >= 360) || waited >= 5000) {
               clearInterval(timer);
               resolve();
             }
-          }, 60);
+          }, 30);
         });
-        if (seenLoading) closeDialog();
+        try { if (saveObserver) saveObserver.disconnect(); } catch (e) {}
+        if (btn.isConnected && (!dlg || dlg.isConnected)) closeDialog();
       };
 
       onMounted(async () => {
@@ -469,6 +499,11 @@ export function install(sdk) {
       onUnmounted(() => {
         disposed = true;
         if (active && active.pluginId === PLUGIN_ID) active = null;
+        try {
+          if (frame && frame.contentWindow && typeof frame.contentWindow.__saeCleanup === "function") {
+            frame.contentWindow.__saeCleanup();
+          }
+        } catch (e) {}
         try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch (e) {}
         frame = null;
         try { if (dialogEl) dialogEl.classList.remove("sae-mp-host"); } catch (e) {}

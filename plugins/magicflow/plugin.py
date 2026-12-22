@@ -362,16 +362,32 @@ def _sync_cc_schema_settings(context: PluginContext, st: Any) -> None:
     applied = True
     if changed:
         try:
-            from .models import MagicFlowSettingsPayload
-
-            payload = MagicFlowSettingsPayload(**changed)
-            result = mf.update_settings(payload)  # update_settings 内部会 _save_config -> 写本地完整配置 + CC schema 字段
-            if hasattr(result, "success") and result.success is False:
-                applied = False
-                try:
-                    LOGGER.warning(f"同步 CC 插件配置未生效: {getattr(result, 'message', '')}")
-                except Exception:
-                    pass
+            # 直接按变更键更新已运行的魔流实例属性，避免经全量默认值覆盖其余高级配置段
+            for key, value in changed.items():
+                if key in ("debug_log", "compact_mode", "notify_enabled", "notify_task_fail", "notify_daily"):
+                    setattr(mf, "_" + key, bool(value))
+                elif key == "notify_daily_hour":
+                    try:
+                        mf._notify_daily_hour = max(0, min(23, int(value if value is not None else 9)))
+                    except (TypeError, ValueError):
+                        mf._notify_daily_hour = 9
+                elif key == "request_interval":
+                    try:
+                        mf._request_interval = max(0.0, float(value or 0.0))
+                    except (TypeError, ValueError):
+                        mf._request_interval = 0.0
+                elif key in ("notify_hr_hours", "notify_capacity_pct", "notify_drop_pct"):
+                    try:
+                        setattr(mf, "_" + key, max(0.0, float(value if value is not None else 0.0)))
+                    except (TypeError, ValueError):
+                        setattr(mf, "_" + key, 0.0)
+                else:
+                    setattr(mf, "_" + key, value)
+            mf._save_config()
+            if hasattr(mf, "_apply_runtime_settings"):
+                mf._apply_runtime_settings()
+            if hasattr(mf, "_refresh_scheduler"):
+                mf._refresh_scheduler()
         except Exception as err:  # noqa: BLE001
             applied = False
             try:
@@ -1005,6 +1021,7 @@ _CC_EVENT_MAP = {
 # =====================================================================
 class MagicFlowPlugin(PluginBase):
     manifest = manifest
+    disabled_read_actions = ("asset", "bootstrap")
 
     # ------------------------------------------------------------ 生命周期
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
@@ -1103,6 +1120,13 @@ class MagicFlowPlugin(PluginBase):
                 return _error_response(f"初始化失败: {err}")
             st = host_state()
             sched = getattr(st, "scheduler", None)
+            raw_cfg = getattr(mf, "_current_config", lambda: {})() if st.mf_ready else {}
+            try:
+                from .common import redact_secrets
+
+                safe_cfg = redact_secrets(raw_cfg) if isinstance(raw_cfg, dict) else {}
+            except Exception:
+                safe_cfg = {}
             return {
                 "success": True,
                 "message": "",
@@ -1111,8 +1135,7 @@ class MagicFlowPlugin(PluginBase):
                     "version": str(getattr(manifest, "version", "")),
                     "ready": bool(st.mf_ready),
                     "init_error": st.init_error or "",
-                    "config": _to_jsonable(getattr(mf, "_current_config", lambda: {})(),
-                                           ) if st.mf_ready else {},
+                    "config": _to_jsonable(safe_cfg),
                     "services": sched.snapshot() if sched is not None else [],
                 },
             }

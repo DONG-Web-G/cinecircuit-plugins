@@ -72,7 +72,10 @@ class ButterflyHandler(_ISiteHandler):
             user_id = self._get_user_id(session, site_url)
             if not user_id:
                 logger.error(f"站点 {site_name} 无法获取用户ID")
-                result["invite_status"]["reason"] = "无法获取用户ID，请检查站点Cookie是否有效"
+                msg = "无法获取用户ID，请检查站点Cookie是否有效"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
             
             # 获取邀请页面 - 从首页开始
@@ -154,6 +157,11 @@ class ButterflyHandler(_ISiteHandler):
                 # 尝试获取更多页面的后宫成员
                 current_page = 0  # 已获取了第一页，从第二页开始查找
                 max_pages = 100  # 防止无限循环
+                previous_page_invitee_ids = {
+                    invitee.get("profile_url") or invitee.get("username")
+                    for invitee in invite_result["invitees"]
+                }
+                visited_urls = {invite_url}
                 
                 # 从首页中查找下一页链接
                 soup = BeautifulSoup(response.text, 'html.parser')
@@ -175,9 +183,16 @@ class ButterflyHandler(_ISiteHandler):
                         logger.info(f"站点 {site_name} 没有找到下一页链接，停止获取")
                         break
                     
-                    # 构建下一页URL并请求
-                    # 使用正确的URL模板
-                    next_page_url = urljoin(site_url, f"invite.php?id={user_id}&menu=invitee&page={current_page+1}")
+                    # 优先跟随实际的下一页链接，避免站点分页参数不一致导致循环
+                    next_page_url = (
+                        urljoin(site_url, next_page_link)
+                        if next_page_link and not str(next_page_link).strip().startswith(("#", "javascript:"))
+                        else urljoin(site_url, f"invite.php?id={user_id}&menu=invitee&page={current_page+1}")
+                    )
+                    if next_page_url in visited_urls:
+                        logger.warning(f"站点 {site_name} 检测到重复分页链接 {next_page_url}，停止翻页")
+                        break
+                    visited_urls.add(next_page_url)
                     logger.info(f"站点 {site_name} 正在获取第 {current_page+2} 页后宫成员数据: {next_page_url}")
                     
                     try:
@@ -194,6 +209,15 @@ class ButterflyHandler(_ISiteHandler):
                         if not next_page_result["invitees"]:
                             logger.info(f"站点 {site_name} 第 {current_page+2} 页没有后宫成员数据，停止获取")
                             break
+                        
+                        current_page_invitee_ids = {
+                            invitee.get("profile_url") or invitee.get("username")
+                            for invitee in next_page_result["invitees"]
+                        }
+                        if previous_page_invitee_ids and current_page_invitee_ids == previous_page_invitee_ids:
+                            logger.warning(f"站点 {site_name} 检测到第 {current_page+2} 页内容与上一页重复，停止翻页")
+                            break
+                        previous_page_invitee_ids = current_page_invitee_ids
                         
                         # 如果当前页面后宫成员少于50人，默认认为没有下一页，避免错误进入下一页
                         if len(next_page_result["invitees"]) < 50:
@@ -248,7 +272,10 @@ class ButterflyHandler(_ISiteHandler):
             
         except Exception as e:
             logger.error(f"解析站点 {site_name} 邀请页面失败: {str(e)}")
-            result["invite_status"]["reason"] = f"解析邀请页面失败: {str(e)}"
+            msg = f"解析邀请页面失败: {str(e)}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
     
     def _parse_butterfly_invite_page(self, site_name: str, site_url: str, html_content: str, is_next_page: bool = False, is_send_page: bool = False) -> Dict[str, Any]:

@@ -2,16 +2,25 @@
 
 
 def can_remove(plugin, context, state, media, person, profile, cast):
+    effective_cast = cast or state.casts.get(plugin._media_key(media), [])
+    media_key = (
+        plugin._media_retry_key(media)
+        if hasattr(plugin, "_media_retry_key")
+        else str(media.get("id"))
+    )
     return (
         bool(context.config.get("remove_unresolved", False))
         and plugin._eligible(context, person)
         and bool(profile.get("_lookup_complete"))
         and set(profile.get("_checked_sources") or []) == {"tmdb", "douban"}
         and not profile.get("_source_matched")
-        and bool(cast)
-        and str(media.get("id")) not in state.retry_media
-        and not plugin._identity_cast(person, cast)
-        and not any(plugin._person_matches(str(person.get("Name") or ""), row) for row in cast)
+        and bool(effective_cast)
+        and media_key not in state.retry_media
+        and not plugin._identity_cast(person, effective_cast)
+        and not any(
+            plugin._person_matches(str(person.get("Name") or ""), row)
+            for row in effective_cast
+        )
         and not plugin._has_han(person.get("Name"))
         and not plugin._has_han(person.get("Role"))
     )

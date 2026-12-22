@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-import uuid
 from typing import Any
 
 from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
@@ -85,7 +84,7 @@ class MediaServerRefreshPlugin(PluginBase):
             if last is not None and now - last < interval_hours * 3600 - SCHEDULE_TOLERANCE_SECONDS:
                 return {"status": "idle", "reason": "interval_not_reached"}
             result = await self._refresh(context, paths=[], source="scheduled_full_refresh")
-            if (result.get("status") or "") != "failed":
+            if (result.get("status") or "") in {"completed", "partial"}:
                 try:
                     context.state.scoped("media-server-refresh").set(FULL_REFRESH_KEY, now)
                 except Exception:  # noqa: BLE001
@@ -95,31 +94,28 @@ class MediaServerRefreshPlugin(PluginBase):
         return await self._refresh(context, paths=[], source=trigger)
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> dict[str, Any]:
+        if not bool(context.config.get("enabled", False)):
+            return {"status": "skipped", "reason": "disabled"}
         if event.type == FULL_REFRESH_EVENT:
             return await self._refresh(context, paths=[], source="delete_full_refresh")
         if event.type == REFRESH_EVENT:
             return await self._drain(context)
-        if not bool(context.config.get("enabled", False)):
-            return {"status": "skipped", "reason": "disabled"}
         if not await self._selected_servers(context):
             return {"status": "skipped", "reason": "no_media_servers"}
 
         # 删除事件不带路径，无法精准刷新；排程一次整库刷新，
         # 让媒体服务器扫描并移除已不存在文件的空壳条目。
         if event.type in DELETE_EVENTS:
-            try:
-                delay = max(0, int(context.config.get("delay") or 0))
-            except (TypeError, ValueError):
-                delay = 0
+            delay = self._delay_seconds(context)
             scheduled = context.jobs.schedule_event(
                 FULL_REFRESH_EVENT,
                 {},
-                key=f"deleted:{uuid.uuid4().hex}",
+                key="deleted-full-refresh",
                 delay_seconds=delay,
                 survive_restart=True,
             )
             if not scheduled:
-                return {"status": "pending", "reason": "queue_full", "delay_seconds": delay}
+                return {"status": "pending", "reason": "already_scheduled", "delay_seconds": delay}
             return {"status": "pending", "reason": "delete_full_refresh", "delay_seconds": delay}
 
         if event.type not in SOURCE_EVENTS:
@@ -128,10 +124,7 @@ class MediaServerRefreshPlugin(PluginBase):
         paths = self._event_paths(event.data)
         if not paths:
             return {"status": "skipped", "reason": "missing_paths"}
-        try:
-            delay = max(0, int(context.config.get("delay") or 0))
-        except (TypeError, ValueError):
-            delay = 0
+        delay = self._delay_seconds(context)
 
         store = context.state.scoped("media-server-refresh")
         pending = self._pending_paths(store)
@@ -143,17 +136,15 @@ class MediaServerRefreshPlugin(PluginBase):
         if delay <= 0:
             return await self._drain(context)
 
-        # 每次事件使用独立 key：避免上一轮延迟事件仍在队列/执行中时，
-        # 新入库路径因 dedupe 冲突无法再排程而滞留在 pending 里。
         scheduled = context.jobs.schedule_event(
             REFRESH_EVENT,
             {},
-            key=f"pending:{uuid.uuid4().hex}",
+            key="pending-refresh",
             delay_seconds=delay,
             survive_restart=True,
         )
         if not scheduled:
-            return {"status": "pending", "reason": "queue_full", "delay_seconds": delay}
+            return {"status": "pending", "reason": "already_scheduled", "delay_seconds": delay}
         return {"status": "pending", "delay_seconds": delay}
 
     async def _drain(self, context: PluginContext) -> dict[str, Any]:
@@ -161,6 +152,9 @@ class MediaServerRefreshPlugin(PluginBase):
         paths = self._pending_paths(store)
         if not paths:
             return {"status": "skipped", "reason": "no_pending_paths"}
+        # 先原子清空 pending_paths，避免并发/重复触发的 drain 重复刷新同一批路径；
+        # _refresh 期间新到达的路径会被写入新的 pending_paths 并在下方合并处理。
+        store.set(PENDING_KEY, [])
         summary = await self._refresh(context, paths=paths, source=REFRESH_EVENT)
 
         # 只把「所有服务器都刷新失败」的路径留在 pending 中重试；
@@ -185,11 +179,39 @@ class MediaServerRefreshPlugin(PluginBase):
                 continue
             remaining.append(path)
             next_retries[path] = count
-        # 保留本轮仍失败且在重试上限内的路径；合并期间新进来的路径一并保留
-        existing = [p for p in self._pending_paths(store) if p not in paths]
-        store.set(PENDING_KEY, remaining + existing)
+
+        # 保留本轮仍失败且在重试上限内的路径，合并刷新期间新到达的路径
+        arrived = [p for p in self._pending_paths(store) if p not in remaining]
+        store.set(PENDING_KEY, remaining + arrived)
         store.set(RETRY_KEY, next_retries)
         summary["retried_paths"] = len(remaining)
+
+        delay = self._delay_seconds(context)
+        jobs = getattr(context, "jobs", None)
+        if jobs is not None and hasattr(jobs, "schedule_event"):
+            if remaining:
+                jobs.schedule_event(
+                    REFRESH_EVENT,
+                    {},
+                    key="retry-pending",
+                    delay_seconds=max(30, delay),
+                    survive_restart=True,
+                )
+            elif arrived:
+                if not jobs.schedule_event(
+                    REFRESH_EVENT,
+                    {},
+                    key="pending-followup",
+                    delay_seconds=delay,
+                    survive_restart=True,
+                ):
+                    jobs.schedule_event(
+                        REFRESH_EVENT,
+                        {},
+                        key="pending-refresh",
+                        delay_seconds=delay,
+                        survive_restart=True,
+                    )
         return summary
 
     async def _refresh(
@@ -350,6 +372,13 @@ class MediaServerRefreshPlugin(PluginBase):
                     paths.append(path)
                     break
         return paths
+
+    @staticmethod
+    def _delay_seconds(context: PluginContext) -> int:
+        try:
+            return max(0, int(context.config.get("delay") or 0))
+        except (TypeError, ValueError):
+            return 0
 
     @staticmethod
     def _full_refresh_interval_hours(context: PluginContext) -> float:

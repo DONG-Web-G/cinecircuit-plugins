@@ -3143,7 +3143,10 @@ const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-a0
         return Promise.resolve([]);
       }
       const opts = { method };
-      if (body !== undefined) opts.body = JSON.stringify(body);
+      if (body !== undefined) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(body);
+      }
       return sdk.request(build(path, config), opts);
     };
     return {

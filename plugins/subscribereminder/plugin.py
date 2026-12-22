@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -43,7 +44,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.10"
+PLUGIN_VERSION = "1.0.11"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -86,17 +87,19 @@ def _to_bool(value: Any, default: bool = False) -> bool:
 
 
 def _normalize_subtype(raw: Any) -> List[str]:
+    if raw is None:
+        return ["movie", "tv"]
     if isinstance(raw, str):
         values = [item.strip().casefold() for item in raw.replace("，", ",").split(",")]
     elif isinstance(raw, (list, tuple, set)):
         values = [str(item).strip().casefold() for item in raw]
     else:
-        values = []
+        return ["movie", "tv"]
     result: List[str] = []
     for value in values:
         if value in SUBTYPE_VALUES and value not in result:
             result.append(value)
-    return result or ["movie", "tv"]
+    return result
 
 
 def _normalize_config(raw: Any) -> Dict[str, Any]:
@@ -126,9 +129,36 @@ def _config_service() -> Any:
     return ConfigService()
 
 
-def _load_subscriptions() -> List[Dict[str, Any]]:
-    """读取全部订阅（跨用户），失败时返回空列表。"""
-    service = _config_service()
+async def _load_subscriptions(context: Optional[PluginContext] = None) -> List[Dict[str, Any]]:
+    """读取全部订阅（优先通过插件 SDK subscription_catalog，回退 ConfigService），失败时返回空列表。"""
+    catalog = None
+    if context is not None:
+        sdk = getattr(context, "sdk", None)
+        if sdk is not None and hasattr(sdk, "optional"):
+            try:
+                catalog = sdk.optional("subscription_catalog")
+            except Exception:  # noqa: BLE001
+                catalog = None
+        if catalog is None:
+            catalog = getattr(context, "subscription_catalog", None)
+    if catalog is not None:
+        for method_name in ("list", "list_subscriptions", "get_subscriptions", "all"):
+            getter = getattr(catalog, method_name, None)
+            if not callable(getter):
+                continue
+            try:
+                result = getter()
+                if inspect.isawaitable(result):
+                    result = await result
+            except Exception:  # noqa: BLE001
+                continue
+            items = result.get("items") if isinstance(result, dict) else result
+            if isinstance(items, list):
+                return [item for item in items if isinstance(item, dict)]
+    try:
+        service = _config_service()
+    except Exception:  # noqa: BLE001
+        return []
     for getter in (
         lambda: service.get_subscriptions(),
         lambda: service.get_subscriptions(None),
@@ -159,8 +189,18 @@ def _display_name(item: Dict[str, Any]) -> str:
     return title
 
 
+_DATE_PART_RE = re.compile(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})")
+
+
 def _date_part(value: Any) -> str:
-    return str(value or "").strip().split("T", 1)[0]
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    match = _DATE_PART_RE.match(text)
+    if match:
+        year, month, day = match.groups()
+        return f"{int(year):04d}-{int(month):02d}-{int(day):02d}"
+    return text.split("T", 1)[0].split(" ", 1)[0]
 
 
 def _parse_season(value: Any) -> Optional[int]:
@@ -197,11 +237,10 @@ def _extract_episodes(detail: Any, season: int) -> List[Dict[str, Any]]:
         for item in seasons:
             if not isinstance(item, dict):
                 continue
-            try:
-                number = int(item.get("season_number", item.get("season", -1)))
-            except (TypeError, ValueError):
-                continue
-            if number != season:
+            raw_number = item.get("season_number")
+            if raw_number is None:
+                raw_number = item.get("season")
+            if _parse_season(raw_number) != season:
                 continue
             episodes = item.get("episodes")
             if isinstance(episodes, list) and episodes:
@@ -213,7 +252,7 @@ def _extract_episodes(detail: Any, season: int) -> List[Dict[str, Any]]:
             if not isinstance(ep, dict):
                 continue
             sn = ep.get("season_number")
-            if sn is None or str(sn) == str(season):
+            if sn is None or _parse_season(sn) == season:
                 matched.append(ep)
         if matched:
             return matched
@@ -266,12 +305,20 @@ class SubscribeReminderPlugin(PluginBase):
             payload["year"] = str(year)
         detail = await context.media.detail(source_key, payload)
         episodes = _extract_episodes(detail, season)
-        numbers = sorted({
-            int(ep.get("episode_number"))
-            for ep in episodes
-            if ep.get("episode_number") is not None
-            and _date_part(ep.get("air_date")) == today
-        })
+        number_set = set()
+        for ep in episodes:
+            if _date_part(ep.get("air_date")) != today:
+                continue
+            raw_num = ep.get("episode_number")
+            if raw_num is None or isinstance(raw_num, bool):
+                continue
+            try:
+                num = int(str(raw_num).strip())
+            except (TypeError, ValueError):
+                continue
+            if num >= 0:
+                number_set.add(num)
+        numbers = sorted(number_set)
         if not numbers:
             return None
         episode_text = (
@@ -338,7 +385,10 @@ class SubscribeReminderPlugin(PluginBase):
             try:
                 gateway = getattr(context, "notifications", None)
                 if gateway is not None and hasattr(gateway, "enabled"):
-                    gateway.enabled = True
+                    try:
+                        gateway.enabled = True
+                    except (AttributeError, TypeError):
+                        pass
                 result = await context.notifications.send(title, text)
                 if isinstance(result, dict) and result.get("skipped"):
                     skipped += 1
@@ -363,7 +413,7 @@ class SubscribeReminderPlugin(PluginBase):
         if not selected:
             return {"status": "skipped", "reason": "empty_subtype"}
 
-        subscriptions = _load_subscriptions()
+        subscriptions = await _load_subscriptions(context)
         tv_items: List[Dict[str, Any]] = []
         movie_items: List[Dict[str, Any]] = []
         failures = 0
@@ -435,8 +485,9 @@ class SubscribeReminderPlugin(PluginBase):
 
     # ------------------------------------------------------------ API
     async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
-        action = str(request.action or "").strip().lower()
-        if action == "status":
+        action = str(getattr(request, "action", "") or "").strip().lower()
+        method = str(getattr(request, "method", "GET") or "GET").upper()
+        if action == "status" and method == "GET":
             cfg = _normalize_config(dict(context.config or {}))
             last_run = None
             try:
@@ -444,7 +495,7 @@ class SubscribeReminderPlugin(PluginBase):
             except Exception:  # noqa: BLE001
                 last_run = None
             try:
-                count = len(_load_subscriptions())
+                count = len(await _load_subscriptions(context))
             except Exception:  # noqa: BLE001
                 count = 0
             today = datetime.now().date().isoformat()

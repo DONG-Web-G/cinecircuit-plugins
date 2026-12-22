@@ -1,15 +1,13 @@
 {
   "id": "media-library-scraper",
   "name": "媒体库刮削",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
   "icon": "mdi-movie-search-outline",
   "api_version": 1,
   "entrypoint": "plugin:MediaLibraryScraperPlugin",
   "permissions": [
-    "scrape:submit",
-    "scrape:read",
-    "scrape:history"
+    "scrape:submit"
   ],
   "capabilities": [
     "scheduled_task",
@@ -105,7 +103,6 @@
         "label": "本地存储绑定",
         "default": "/media1/links=local-cc-series-seed\n/media2/links=local-cc-seed",
         "rows": 3,
-        "visible": false,
         "description": "每行一条「本地存储根目录=本地存储 UID」。CineCircuit 刮削工作流会校验媒体路径必须位于所选本地存储的 root_path 内，按最长前缀匹配。"
       }
     ]

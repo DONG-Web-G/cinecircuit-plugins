@@ -34,7 +34,7 @@ function urlOf(name) {
   if (urls[name]) return urls[name];
   if (visiting[name]) return urls[name] || "";
   visiting[name] = true;
-  let src = texts[name];
+  let src = texts[name] || "";
   src = src.replace(/(\\bfrom\\s*|\\bimport\\s*\\(\\s*)(["'])\\.\\/([^"']+)\\2/g, (m, pre, q, dep) => {
     const target = byBase[dep] || dep;
     return pre + JSON.stringify(urls[target] || urlOf(target));
@@ -169,13 +169,21 @@ try {
     } catch (e) {}
   };
   __mfApplyTheme(__mfTheme);
+  let _themeObserver = null;
   try {
     const pde = window.parent.document.documentElement;
-    new MutationObserver(() => {
+    _themeObserver = new MutationObserver(() => {
       const t = __mfDetectTheme();
       if (t !== __mfTheme) __mfApplyTheme(t);
-    }).observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+    });
+    _themeObserver.observe(pde, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
   } catch (e) {}
+  const _cleanupObservers = () => {
+    try { if (_themeObserver) { _themeObserver.disconnect(); _themeObserver = null; } } catch (e) {}
+  };
+  window.__mfCleanup = _cleanupObservers;
+  window.addEventListener("unload", _cleanupObservers);
+  window.addEventListener("pagehide", _cleanupObservers);
   const comps = window.Vuetify.components || {};
   for (const k of Object.keys(comps)) { try { if (!app.component(k)) app.component(k, comps[k]); } catch (e) {} }
   const dirs = window.Vuetify.directives || {};
@@ -183,7 +191,13 @@ try {
   app.mount("#app");
 } catch (err) {
   const box = document.getElementById("app");
-  if (box) box.innerHTML = '<pre style="white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;">魔流前端加载失败：\\n' + ((err && (err.stack || err.message)) || err) + '</pre>';
+  if (box) {
+    box.textContent = "";
+    const pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;padding:16px;color:#c62828;font-size:12px;";
+    pre.textContent = "魔流前端加载失败：\\n" + ((err && (err.stack || err.message)) || err);
+    box.appendChild(pre);
+  }
 }
 `;
   const esc = (s) => String(s).replace(/<\/script/gi, "<\\/script");
@@ -199,7 +213,8 @@ try {
 }
 
 export function install(sdk) {
-  const { defineComponent, h, ref, onMounted, onUnmounted, resolveComponent } = sdk.vue;
+  const { defineComponent, h, ref, onMounted, resolveComponent } = sdk.vue;
+  const onUnmounted = typeof sdk.vue.onUnmounted === "function" ? sdk.vue.onUnmounted : () => {};
   const PLUGIN_ID = "magicflow";
   const srcdocCache = {};
   let assetsPromise = null;
@@ -234,10 +249,8 @@ export function install(sdk) {
   }
 
   async function fetchAsset(name) {
-    const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/asset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name }),
+    const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/asset?name=" + encodeURIComponent(name), {
+      method: "GET",
     });
     if (!res || res.success === false || !res.data) {
       throw new Error((res && res.message) || ("加载资源失败: " + name));
@@ -300,6 +313,11 @@ export function install(sdk) {
       });
       onUnmounted(() => {
         disposed = true;
+        try {
+          if (frame && frame.contentWindow && typeof frame.contentWindow.__mfCleanup === "function") {
+            frame.contentWindow.__mfCleanup();
+          }
+        } catch (e) {}
         try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch (e) {}
         frame = null;
       });

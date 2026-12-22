@@ -71,7 +71,10 @@ class XiangdaoHandler(_ISiteHandler):
             user_id = self._get_user_id(session, site_url)
             if not user_id:
                 logger.error(f"站点 {site_name} 无法获取用户ID")
-                result["invite_status"]["reason"] = "无法获取用户ID，请检查站点Cookie是否有效"
+                msg = "无法获取用户ID，请检查站点Cookie是否有效"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
             
             # 获取用户详情页 - 从用户详情页获取邀请数量
@@ -131,6 +134,10 @@ class XiangdaoHandler(_ISiteHandler):
                 # 尝试获取更多页面的后宫成员
                 next_page = 1  # 从第二页开始，因为第一页已经解析过了
                 max_pages = 100  # 防止无限循环
+                previous_page_invitee_ids = {
+                    invitee.get("profile_url") or invitee.get("username")
+                    for invitee in result["invitees"]
+                }
                 
                 # 继续获取后续页面，直到没有更多数据或达到最大页数
                 while next_page < max_pages:
@@ -148,6 +155,15 @@ class XiangdaoHandler(_ISiteHandler):
                         if not next_page_result["invitees"]:
                             logger.info(f"站点 {site_name} 第 {next_page+1} 页没有后宫成员数据，停止获取")
                             break
+                        
+                        current_page_invitee_ids = {
+                            invitee.get("profile_url") or invitee.get("username")
+                            for invitee in next_page_result["invitees"]
+                        }
+                        if previous_page_invitee_ids and current_page_invitee_ids == previous_page_invitee_ids:
+                            logger.warning(f"站点 {site_name} 检测到第 {next_page+1} 页内容与上一页重复，停止翻页")
+                            break
+                        previous_page_invitee_ids = current_page_invitee_ids
                         
                         # 如果当前页面后宫成员少于50人，默认认为没有下一页，避免错误进入下一页
                         if len(next_page_result["invitees"]) < 50:
@@ -228,7 +244,10 @@ class XiangdaoHandler(_ISiteHandler):
             
         except Exception as e:
             logger.error(f"解析站点 {site_name} 邀请页面失败: {str(e)}")
-            result["invite_status"]["reason"] = f"解析邀请页面失败: {str(e)}"
+            msg = f"解析邀请页面失败: {str(e)}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
     
     def _parse_xiangdao_userdetails_page(self, site_name: str, site_url: str, html_content: str) -> Dict[str, Any]:
@@ -590,8 +609,9 @@ class XiangdaoHandler(_ISiteHandler):
             
             # 提取永久邀请价格
             if permanent_invite_row:
-                price_cell = permanent_invite_row.select('td.rowfollow[align="center"]')[0]
-                if price_cell:
+                cells = permanent_invite_row.select('td.rowfollow[align="center"]')
+                if cells:
+                    price_cell = cells[0]
                     price_text = price_cell.get_text().strip().replace(',', '')
                     try:
                         result["permanent_invite_price"] = float(price_text)
@@ -601,8 +621,9 @@ class XiangdaoHandler(_ISiteHandler):
             
             # 提取临时邀请价格
             if temporary_invite_row:
-                price_cell = temporary_invite_row.select('td.rowfollow[align="center"]')[0]
-                if price_cell:
+                cells = temporary_invite_row.select('td.rowfollow[align="center"]')
+                if cells:
+                    price_cell = cells[0]
                     price_text = price_cell.get_text().strip().replace(',', '')
                     try:
                         result["temporary_invite_price"] = float(price_text)

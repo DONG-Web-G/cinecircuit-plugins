@@ -81,6 +81,7 @@ class _EventManager:
                 bucket.append((int(priority or 0), fn))
                 bucket.sort(key=lambda item: item[0])
             setattr(fn, "_mp_event_key", key)
+            setattr(fn, "_mp_event_priority", int(priority or 0))
             return fn
 
         return _decorator

@@ -61,7 +61,8 @@ class TaskDataManager:
 
         def _clear_torrents(data: dict) -> dict:
             for torrent_hash in list(data.keys()):
-                if str(data[torrent_hash].get("subscribe_id")) == sid:
+                entry = data[torrent_hash]
+                if isinstance(entry, dict) and str(entry.get("subscribe_id")) == sid:
                     del data[torrent_hash]
             return data
 
@@ -90,7 +91,8 @@ class TaskDataManager:
 
         def _clear_torrents(data: dict) -> dict:
             for torrent_hash in list(data.keys()):
-                if str(data[torrent_hash].get("subscribe_id")) == sid:
+                entry = data[torrent_hash]
+                if isinstance(entry, dict) and str(entry.get("subscribe_id")) == sid:
                     del data[torrent_hash]
             return data
 

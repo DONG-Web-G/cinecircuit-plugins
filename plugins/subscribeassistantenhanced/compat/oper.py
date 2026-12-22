@@ -146,18 +146,20 @@ def resolve_subscription_for_task(task: Any, oper: Optional["SubscribeOper"] = N
     source_id = str(media.get("source_id") or meta.get("source_id") or "").strip()
     title = str(media.get("title") or "").strip()
     season_raw = str(media.get("season_episode") or media.get("season") or "").strip()
+    season_val: Optional[int] = None
+    try:
+        sm = re.search(r"S(\d{1,2})", season_raw, re.I)
+        if sm:
+            season_val = int(sm.group(1))
+        elif season_raw.isdigit():
+            season_val = int(season_raw)
+    except Exception:
+        season_val = None
     if source_key and source_id:
         try:
             rows = current_runtime().config_service.get_subscriptions() or []
         except Exception:
             rows = []
-        season_val: Optional[int] = None
-        try:
-            sm = re.search(r"S(\d{1,2})", season_raw, re.I)
-            if sm:
-                season_val = int(sm.group(1))
-        except Exception:
-            season_val = None
         for row in rows:
             if not isinstance(row, dict):
                 continue
@@ -591,7 +593,6 @@ class SubscribeOper:
             "episode_group",
             "manual_total_episode",
             "filter",
-            "sites",
             "filter_string",
         ):
             _move_extra(key)
@@ -625,6 +626,7 @@ class SubscribeOper:
         # MoviePilot 规则别名：sites→sources、quality_style 等；CC 只接收合法来源 uid
         if "sites" in payload:
             sites_value = payload.pop("sites")
+            extra_updates["sites"] = list(sites_value) if isinstance(sites_value, (list, tuple)) else sites_value
             if isinstance(sites_value, (list, tuple)):
                 try:
                     from app.modules.config.source_instance_config import source_instances
@@ -661,10 +663,10 @@ class SubscribeOper:
                     cc_payload["enabled"] = _bool(enabled)
             if desired_state is not None:
                 desired = str(desired_state).upper()
-                if desired == "S":
+                if desired in {"S", "P"}:
                     if current.enabled:
                         cc_payload["enabled"] = False
-                elif desired in {"R", "N", "P"}:
+                elif desired in {"R", "N"}:
                     if not current.enabled:
                         cc_payload["enabled"] = True
                 elif desired == "C":
@@ -688,13 +690,13 @@ class SubscribeOper:
                 desired = str(desired_state).upper()
                 if desired == "P":
                     extra_updates["_pending_cc_lifecycle"] = _int(updated.get("lifecycle_version"), 1)
-                    # 确保底层处于停用，避免 CC 调度器自动完成待定订阅
+                    # 兜底：若底层仍为启用状态，再强制停用一次避免 CC 调度器提前完成待定订阅
                     if updated.get("enabled", True):
                         updated = self._config_service.upsert_subscription({"id": sid, "enabled": False}) or updated
                         extra_updates["_pending_cc_lifecycle"] = _int(updated.get("lifecycle_version"), 1)
-                elif desired in {"R", "N", "P"}:
+                elif desired in {"R", "N"}:
                     extra_updates["_pending_cc_lifecycle"] = None
-                    if desired in {"R", "N"} and updated.get("state") != desired:
+                    if updated.get("state") != desired:
                         try:
                             from app.modules.config.subscription_runtime import SubscriptionRuntimeUpdate
 

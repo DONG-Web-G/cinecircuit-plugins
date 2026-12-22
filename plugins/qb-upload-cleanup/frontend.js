@@ -155,13 +155,21 @@ export function install(sdk) {
             actionError.value = res.message || "清理失败";
           } else {
             const data = (res && res.data) || {};
-            const removed = Number(data.removed || 0);
-            const failed = Number(data.failed || 0);
-            notify(
-              "qB 上传联动清理",
-              "清理完成：移除 " + removed + " 个任务" + (failed ? "，失败 " + failed + " 个" : ""),
-              failed ? "warning" : "success"
-            );
+            if (data.dry_run) {
+              notify(
+                "qB 上传联动清理",
+                "预演完成：匹配 " + Number(data.dry_run_count || 0) + " 个任务（未实际删除）",
+                "info"
+              );
+            } else {
+              const removed = Number(data.removed || 0);
+              const failed = Number(data.failed || 0);
+              notify(
+                "qB 上传联动清理",
+                "清理完成：移除 " + removed + " 个任务" + (failed ? "，失败 " + failed + " 个" : ""),
+                failed ? "warning" : "success"
+              );
+            }
             scanResult.value = null;
             await state.load();
           }

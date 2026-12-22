@@ -11,10 +11,107 @@
 from __future__ import annotations
 
 import random
+import re
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .common import LOGGER, has_cf_clearance_cookie
+
+
+def extract_set_cookie_list(raw_headers: Any) -> List[str]:
+    """从响应头对象中提取全部 Set-Cookie 头，避免 dict 转换导致多条 Set-Cookie 互相覆盖。"""
+    if raw_headers is None:
+        return []
+    if hasattr(raw_headers, "get_list"):
+        try:
+            items = list(raw_headers.get_list("set-cookie") or [])
+            if items:
+                return [str(x) for x in items if x]
+        except Exception:
+            pass
+    if hasattr(raw_headers, "multi_items"):
+        try:
+            items = [
+                str(v)
+                for k, v in raw_headers.multi_items()
+                if str(k).lower() == "set-cookie" and v
+            ]
+            if items:
+                return items
+        except Exception:
+            pass
+    if hasattr(raw_headers, "getlist"):
+        try:
+            items = list(raw_headers.getlist("set-cookie") or [])
+            if items:
+                return [str(x) for x in items if x]
+        except Exception:
+            pass
+    if isinstance(raw_headers, dict):
+        val = raw_headers.get("set-cookie") or raw_headers.get("Set-Cookie")
+        if isinstance(val, (list, tuple)):
+            return [str(x) for x in val if x]
+        if val:
+            return [str(val)]
+    elif hasattr(raw_headers, "get"):
+        val = raw_headers.get("set-cookie") or raw_headers.get("Set-Cookie")
+        if isinstance(val, (list, tuple)):
+            return [str(x) for x in val if x]
+        if val:
+            return [str(val)]
+    return []
+
+
+def parse_set_cookie(raw: Any) -> List[Tuple[str, str, str]]:
+    """解析响应头 Set-Cookie，返回 [(name, value, 属性小写)]，兼容列表与含 Expires 逗号的字符串。"""
+    if not raw:
+        return []
+    if isinstance(raw, (list, tuple)):
+        parts = [str(x) for x in raw]
+    else:
+        text = str(raw)
+        parts = []
+        current = ""
+        for chunk in text.split(","):
+            stripped = chunk.strip()
+            if current and re.match(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]+=", stripped):
+                parts.append(current)
+                current = chunk
+            elif current:
+                current += "," + chunk
+            else:
+                current = chunk
+        if current:
+            parts.append(current)
+    parsed: List[Tuple[str, str, str]] = []
+    for part in parts:
+        attrs = part.split(";")
+        segment = attrs[0].strip()
+        if not segment or "=" not in segment:
+            continue
+        k, v = segment.split("=", 1)
+        k = k.strip()
+        if not k:
+            continue
+        attrs_lower = ";".join(attrs[1:]).lower()
+        parsed.append((k, v.strip(), attrs_lower))
+    return parsed
+
+
+def is_cookie_deletion(name: str, value: str, attrs_lower: str) -> bool:
+    """判断 Set-Cookie 是否在删除该 Cookie（空值 + Max-Age=0 / 1970 Expires）。"""
+    del name
+    if value:
+        return False
+    if "max-age=0" in attrs_lower:
+        return True
+    expires = ""
+    for piece in attrs_lower.split(";"):
+        piece = piece.strip()
+        if piece.startswith("expires="):
+            expires = piece[len("expires="):].strip()
+            break
+    return expires in {"thu, 01 jan 1970 00:00:00 gmt", "thu, 01 jan 1970 00:00:00 +0000"}
 
 
 def detect_cf_challenge(status_code: int, headers: Optional[Dict[str, str]] = None, text: str = "") -> str:
@@ -222,6 +319,38 @@ class SimulatedBrowser:
                 pass
             self._session = None
 
+    def _absorb_response_cookies(self, set_cookies: List[str], session_cookies: Any = None) -> None:
+        """把响应的 Set-Cookie 与底层 session.cookies 合并回 self._cookie，确保 cookie_header() 暴露最新 cf_clearance。"""
+        jar: Dict[str, str] = {}
+        if self._cookie:
+            for item in str(self._cookie).split(";"):
+                if "=" not in item:
+                    continue
+                k, v = item.split("=", 1)
+                k = k.strip()
+                if k:
+                    jar[k] = v.strip()
+        if session_cookies is not None:
+            try:
+                if hasattr(session_cookies, "get_dict"):
+                    for k, v in (session_cookies.get_dict() or {}).items():
+                        ks = str(k or "").strip()
+                        if ks:
+                            jar[ks] = str(v or "").strip()
+                elif hasattr(session_cookies, "items"):
+                    for k, v in session_cookies.items():
+                        ks = str(k or "").strip()
+                        if ks:
+                            jar[ks] = str(v or "").strip()
+            except Exception:
+                pass
+        for k, v, attrs_lower in parse_set_cookie(set_cookies):
+            if is_cookie_deletion(k, v, attrs_lower):
+                jar.pop(k, None)
+            else:
+                jar[k] = v
+        self._cookie = "; ".join(f"{k}={v}" for k, v in jar.items())
+
     def request(
         self,
         method: str,
@@ -231,7 +360,7 @@ class SimulatedBrowser:
         headers: Optional[Dict[str, str]] = None,
         is_document: bool = False,
         referer_path: str = "/",
-    ) -> Tuple[int, Dict[str, str], str]:
+    ) -> Tuple[int, Dict[str, Any], str]:
         """发起一次请求，返回 (status, headers, text)。"""
         url = self.base_url + ("/" + str(path).lstrip("/") if path else "/")
         req_headers = self.profile.headers(
@@ -257,7 +386,14 @@ class SimulatedBrowser:
                     kwargs["json"] = payload
                 response = session.request(method.upper(), url, **kwargs)
                 status = int(getattr(response, "status_code", 0) or 0)
-                resp_headers = {str(k).lower(): str(v) for k, v in dict(getattr(response, "headers", {}) or {}).items()}
+                raw_resp_headers = getattr(response, "headers", None)
+                resp_headers: Dict[str, Any] = {
+                    str(k).lower(): str(v) for k, v in dict(raw_resp_headers or {}).items()
+                }
+                set_cookies = extract_set_cookie_list(raw_resp_headers)
+                if set_cookies:
+                    resp_headers["set-cookie"] = set_cookies if len(set_cookies) > 1 else set_cookies[0]
+                self._absorb_response_cookies(set_cookies, getattr(session, "cookies", None))
                 text = str(getattr(response, "text", "") or "")
                 return status, resp_headers, text
             # httpx
@@ -268,7 +404,12 @@ class SimulatedBrowser:
                 json=payload if payload is not None else None,
                 follow_redirects=False,
             )
-            return int(response.status_code), {str(k).lower(): str(v) for k, v in response.headers.items()}, response.text or ""
+            resp_headers = {str(k).lower(): str(v) for k, v in response.headers.items()}
+            set_cookies = extract_set_cookie_list(response.headers)
+            if set_cookies:
+                resp_headers["set-cookie"] = set_cookies if len(set_cookies) > 1 else set_cookies[0]
+            self._absorb_response_cookies(set_cookies, getattr(session, "cookies", None))
+            return int(response.status_code), resp_headers, response.text or ""
         finally:
             self._last_request_at = time.monotonic()
 

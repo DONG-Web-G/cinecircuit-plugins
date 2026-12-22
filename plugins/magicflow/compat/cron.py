@@ -11,6 +11,7 @@ def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
     expr = str(expr or "*").strip()
     if not expr:
         return out
+    max_hi = 7 if is_dow else hi
     for part in expr.split(","):
         part = part.strip()
         if not part:
@@ -35,7 +36,7 @@ def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
                 start, end = int(a), int(b)
             except (TypeError, ValueError):
                 return set()
-            if start > end or start < lo or end > hi:
+            if start > end or start < lo or end > max_hi:
                 return set()
             for v in range(start, end + 1):
                 if (v - start) % step == 0:
@@ -45,10 +46,10 @@ def _parse_field(expr: str, lo: int, hi: int, is_dow: bool = False) -> Set[int]:
             v = int(part)
         except (TypeError, ValueError):
             return set()
-        if v < lo or v > hi:
+        if v < lo or v > max_hi:
             return set()
         if step > 1:
-            out.update(range(v, hi + 1, step))
+            out.update(range(v, max_hi + 1, step))
         else:
             out.add(v)
     if is_dow:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -117,6 +118,11 @@ def _parse_paths(raw: Any) -> list[tuple[str, str]]:
     return result
 
 
+def _lexical_path(value: str | Path) -> Path:
+    """按词法规范化路径，不解引用叶节点软链接（兼容软链接媒体库）。"""
+    return Path(os.path.abspath(str(value)))
+
+
 def _parse_bindings(raw: Any) -> list[tuple[Path, str]]:
     """解析「存储根目录=本地存储UID」映射，按根目录长度降序返回。"""
 
@@ -135,7 +141,7 @@ def _parse_bindings(raw: Any) -> list[tuple[Path, str]]:
         if not root_text or not uid:
             continue
         try:
-            root = Path(root_text).resolve()
+            root = _lexical_path(root_text)
         except OSError:
             continue
         if all(existing != root for existing, _ in bindings):
@@ -214,15 +220,34 @@ def _normalize_media_dir_text(value: str) -> str:
     return text
 
 
-_SEASON_DIR_PATTERNS = (
+_EXPLICIT_SEASON_DIR_PATTERNS = (
     re.compile(r"(?i)^season[ ._-]*(\d{1,3})$"),
     re.compile(r"^第\s*(\d{1,3})\s*季$"),
-    re.compile(r"^\d{1,3}$"),
 )
+_SEASON_DIR_PATTERNS = (
+    *_EXPLICIT_SEASON_DIR_PATTERNS,
+    re.compile(r"(?i)^S(\d{1,2})$"),
+)
+_DELIMITED_EPISODE_RE = re.compile(r"(?i)(?<![A-Za-z0-9])S(\d{1,2})E\d{1,3}(?![A-Za-z0-9])")
+_DELIMITED_SEASON_RE = re.compile(r"(?i)(?<![A-Za-z0-9])S(\d{1,2})(?:E\d{1,3})?(?![A-Za-z0-9])")
+_TV_EPISODE_MARKER_RE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])E\d{1,3}(?![A-Za-z0-9])|第\s*\d{1,4}\s*[集话話])")
+
+
+def _explicit_season_dir_number(part: str) -> int | None:
+    """目录名是否为显式 Season 目录（Season N / 第N季），返回季号。"""
+    text = str(part or "").strip()
+    for pattern in _EXPLICIT_SEASON_DIR_PATTERNS:
+        matched = pattern.match(text)
+        if matched:
+            try:
+                return int(matched.group(1))
+            except (TypeError, ValueError):
+                continue
+    return None
 
 
 def _season_dir_number(part: str) -> int | None:
-    """目录名是否 Season 目录（Season 1 / S1 / 第1季 / 1），返回季号。"""
+    """目录名是否 Season 目录（Season 1 / 第1季 / S1），返回季号。"""
     text = str(part or "").strip()
     for pattern in _SEASON_DIR_PATTERNS:
         matched = pattern.match(text)
@@ -245,36 +270,55 @@ def _season_dir_key(path_str: str) -> str:
     parts = [part for part in raw.split("/") if part]
     if not parts:
         return ""
-    # 取文件名（路径最后一段）
+    dirs = list(parts[:-1])
     last = parts[-1]
-    season = None
-    m = _EPISODE_TOKEN_RE.search(last)
-    if m:
-        season = int(m.group(1))
-    else:
-        m2 = re.search(r"(?i)S(\d{1,2})(?:E\d{1,3})?", last)
-        if m2:
-            season = int(m2.group(1))
+    stem = Path(last).stem if "." in last else last
+
+    # 1. 优先识别显式季目录（Season N / 第N季），避免文件名里的 DTS5.1 / PS4 干扰
+    season: int | None = None
+    season_dir_idx: int | None = None
+    for idx in range(len(dirs) - 1, -1, -1):
+        num = _explicit_season_dir_number(dirs[idx])
+        if num is not None:
+            season = num
+            season_dir_idx = idx
+            break
+
+    # 2. 其次按带分隔符边界的 SxxExx / Sxx 从文件名识别（拒绝 DTS5.1 / PS4 等误匹配）
     if season is None:
-        for part in reversed(parts[:-1]):
-            m3 = re.search(r"(?i)^season[ ._-]*(\d{1,3})$", part.strip())
-            if m3:
-                season = int(m3.group(1))
+        m = _DELIMITED_EPISODE_RE.search(stem) or _DELIMITED_SEASON_RE.search(stem)
+        if m:
+            season = int(m.group(1))
+
+    # 3. 兜底：若存在 Sxx 季目录，或文件名明显带剧集标记且上级为短数字季目录（如 /Show/1/E01.mkv），
+    #    避免把纯数字电影目录（如 /movies/300/300.mkv）误判为季目录。
+    if season is None and dirs:
+        for idx in range(len(dirs) - 1, -1, -1):
+            part_text = dirs[idx].strip()
+            s_dir = re.match(r"(?i)^S(\d{1,2})$", part_text)
+            if s_dir:
+                season = int(s_dir.group(1))
+                season_dir_idx = idx
                 break
-            m4 = re.search(r"^第\s*(\d{1,3})\s*季$", part.strip())
-            if m4:
-                season = int(m4.group(1))
-                break
-            if re.fullmatch(r"\d{1,3}", part.strip()):
-                season = int(part.strip())
-                break
+        if season is None and _TV_EPISODE_MARKER_RE.search(stem):
+            tail_dir = dirs[-1].strip()
+            if re.fullmatch(r"\d{1,2}", tail_dir) and len(dirs) >= 2:
+                season = int(tail_dir)
+                season_dir_idx = len(dirs) - 1
+
     if season is None:
         return ""
-    # 媒体目录 = 季目录的上一级；若没有季目录则取文件名去掉集数
-    dirs = list(parts[:-1])
-    if dirs and _season_dir_number(dirs[-1]) is not None:
-        dirs = dirs[:-1]
-    media_dir = dirs[-1] if dirs else ""
+
+    if season_dir_idx is not None:
+        media_dirs = dirs[:season_dir_idx]
+    elif dirs and (
+        _season_dir_number(dirs[-1]) is not None
+        or (len(dirs) >= 2 and re.fullmatch(r"\d{1,2}", dirs[-1].strip()) and int(dirs[-1].strip()) == season)
+    ):
+        media_dirs = dirs[:-1]
+    else:
+        media_dirs = dirs
+    media_dir = media_dirs[-1] if media_dirs else ""
     return f"{_normalize_media_dir_text(media_dir)}|S{int(season):02d}"
 
 
@@ -350,6 +394,37 @@ class _OrganizerGroupIndex:
         return {"entries": len(self._raw)}
 
 
+def _scan_target(
+    target: Path, extensions: frozenset[str], excludes: list[Path]
+) -> tuple[bool, bool, list[Path]]:
+    """同步遍历目标目录收集候选媒体文件（供 asyncio.to_thread 调用）。"""
+    if not target.exists():
+        return False, False, []
+    if target.is_file():
+        return True, True, [target]
+    candidates: list[Path] = []
+    for current, dirnames, filenames in os.walk(target, followlinks=False):
+        current_path = Path(current)
+        dirnames[:] = sorted(
+            name
+            for name in dirnames
+            if name not in _SKIP_DIRECTORY_NAMES
+            and not name.startswith(".")
+            and not _is_trickplay_name(name)
+            and not _is_excluded(_lexical_path(current_path / name), excludes)
+        )
+        for name in sorted(filenames):
+            if name.startswith(".") or name in _SKIP_DIRECTORY_NAMES:
+                continue
+            candidate = current_path / name
+            if candidate.suffix.casefold().lstrip(".") not in extensions:
+                continue
+            if _is_excluded(_lexical_path(candidate), excludes):
+                continue
+            candidates.append(candidate)
+    return True, False, candidates
+
+
 class MediaLibraryScraperPlugin(PluginBase):
     """定时对媒体库进行刮削，补齐缺失元数据和图片。"""
 
@@ -380,20 +455,21 @@ class MediaLibraryScraperPlugin(PluginBase):
             return summary
 
         raw_bindings = config.get("storage_bindings")
-        if not str(raw_bindings or "").strip():
+        bindings = _parse_bindings(raw_bindings)
+        if not bindings:
+            # 兼容旧配置：单组 root_path / storage_uid
+            legacy_root = str(config.get("root_path") or "").strip()
+            legacy_uid = str(config.get("storage_uid") or "").strip()
+            if legacy_root and legacy_uid:
+                bindings = [(_lexical_path(legacy_root), legacy_uid)]
+        if not bindings:
             # 未显式配置时回退到内置默认绑定；提醒用户当前使用的是内置 UID，
             # 若本地存储 UID 不同需在插件配置里显式填写，避免静默绑定错误存储。
             context.logger.warning(
                 "刮削插件使用内置默认存储绑定（UID 可能与当前本地存储不一致），"
                 "建议在配置中显式填写 storage_bindings"
             )
-        bindings = _parse_bindings(raw_bindings or _DEFAULT_BINDINGS)
-        if not bindings:
-            # 兼容旧配置：单组 root_path / storage_uid
-            legacy_root = str(config.get("root_path") or "").strip()
-            legacy_uid = str(config.get("storage_uid") or "").strip()
-            if legacy_root and legacy_uid:
-                bindings = [(Path(legacy_root).resolve(), legacy_uid)]
+            bindings = _parse_bindings(_DEFAULT_BINDINGS)
         if not bindings:
             summary = {"status": "error", "reason": "missing_storage_binding"}
             self._save_state(context, summary)
@@ -406,7 +482,7 @@ class MediaLibraryScraperPlugin(PluginBase):
                 "CineCircuit 刮削工作流暂不支持覆盖模式（%s），已按默认模式提交", mode
             )
 
-        excludes = [Path(text).resolve() for text, _ in _parse_paths(config.get("exclude_paths"))]
+        excludes = [_lexical_path(text) for text, _ in _parse_paths(config.get("exclude_paths"))]
 
         started = time.monotonic()
         extensions = _media_extensions()
@@ -421,7 +497,7 @@ class MediaLibraryScraperPlugin(PluginBase):
         path_diagnostics: list[dict[str, Any]] = []
         # 整理记录里的「季 → 剧集组」索引（upstream LibraryScraper 3.1.3）。
         try:
-            group_index = _OrganizerGroupIndex.load()
+            group_index = await asyncio.to_thread(_OrganizerGroupIndex.load)
             _entries = group_index.debug_snapshot().get("entries") or 0
             if _entries:
                 context.logger.info("整理记录剧集组索引：%s 条", _entries)
@@ -432,48 +508,26 @@ class MediaLibraryScraperPlugin(PluginBase):
         for target_text, media_type in entries:
             target = Path(target_text)
             before = (scanned, queued, duplicate, failed, skipped_outside)
+            exists, is_file, candidates = await asyncio.to_thread(
+                _scan_target, target, extensions, excludes
+            )
             diag: dict[str, Any] = {
                 "path": target_text,
-                "exists": target.exists(),
-                "is_file": target.is_file() if target.exists() else False,
-                "candidates": 0,
+                "exists": exists,
+                "is_file": is_file,
+                "candidates": len(candidates),
                 "scanned": 0,
                 "queued": 0,
                 "duplicate": 0,
                 "failed": 0,
                 "skipped_outside_root": 0,
             }
-            if not target.exists():
+            if not exists:
                 diag["reason"] = "path_not_found"
                 path_diagnostics.append(diag)
                 context.logger.warning("媒体库刮削路径不存在：%s", target_text)
                 continue
             context.logger.info("开始检索目录：%s %s ...", target_text, media_type or "")
-            candidates: list[Path] = []
-            if target.is_file():
-                candidates.append(target)
-            else:
-                for current, dirnames, filenames in os.walk(target, followlinks=False):
-                    current_path = Path(current)
-                    dirnames[:] = sorted(
-                        name
-                        for name in dirnames
-                        if name not in _SKIP_DIRECTORY_NAMES
-                        and not name.startswith(".")
-                        and not _is_trickplay_name(name)
-                        and not _is_excluded((current_path / name).resolve(), excludes)
-                    )
-                    for name in sorted(filenames):
-                        if name.startswith(".") or name in _SKIP_DIRECTORY_NAMES:
-                            continue
-                        candidate = current_path / name
-                        if candidate.suffix.casefold().lstrip(".") not in extensions:
-                            continue
-                        if _is_excluded(candidate.resolve(), excludes):
-                            continue
-                        candidates.append(candidate)
-
-            diag["candidates"] = len(candidates)
             if not candidates:
                 diag["reason"] = "no_media_files"
                 context.logger.info(
@@ -483,11 +537,11 @@ class MediaLibraryScraperPlugin(PluginBase):
 
             for candidate in candidates:
                 try:
-                    resolved = candidate.resolve()
+                    normalized = _lexical_path(candidate)
                 except OSError:
                     failed += 1
                     continue
-                key = str(resolved)
+                key = str(normalized)
                 if key in seen:
                     continue
                 seen.add(key)
@@ -496,24 +550,24 @@ class MediaLibraryScraperPlugin(PluginBase):
                     (
                         (root, uid)
                         for root, uid in bindings
-                        if resolved.is_relative_to(root)
+                        if normalized.is_relative_to(root)
                     ),
                     None,
                 )
                 if binding is None:
                     skipped_outside += 1
                     if len(outside_samples) < 10:
-                        outside_samples.append(str(resolved))
-                    context.logger.warning("刮削路径不在任何本地存储根目录内：%s", resolved)
+                        outside_samples.append(str(normalized))
+                    context.logger.warning("刮削路径不在任何本地存储根目录内：%s", normalized)
                     continue
                 root, storage_uid = binding
-                relative = resolved.relative_to(root).as_posix()
+                relative = normalized.relative_to(root).as_posix()
                 request: dict[str, Any] = {
                     "provider_key": "local",
                     "storage_uid": storage_uid,
                     "cloud_file_id": "",
                     "relative_media_path": relative,
-                    "local_strm_path": str(resolved),
+                    "local_strm_path": str(normalized),
                 }
                 if media_type:
                     request["identity_hint"] = {"media_type": media_type}
@@ -521,13 +575,14 @@ class MediaLibraryScraperPlugin(PluginBase):
                 # 让季集 NFO 与图片编排和入库时的季集顺序一致。
                 # 宿主只在 source_key=tmdb 且 media_type=tv 时保留 episode_group_id，
                 # 所以要把整理记录里的 tmdb source_id 一并带上。
-                group_entry = group_index.lookup(resolved)
-                if group_entry.get("group"):
-                    hint = request.setdefault("identity_hint", {})
-                    hint["episode_group_id"] = group_entry["group"]
-                    hint["source_key"] = group_entry.get("source_key") or "tmdb"
-                    hint["source_id"] = group_entry.get("source_id") or ""
-                    hint.setdefault("media_type", "tv")
+                if media_type != "movie":
+                    group_entry = group_index.lookup(normalized)
+                    if group_entry.get("group"):
+                        hint = request.setdefault("identity_hint", {})
+                        hint["episode_group_id"] = group_entry["group"]
+                        hint["source_key"] = group_entry.get("source_key") or "tmdb"
+                        hint["source_id"] = group_entry.get("source_id") or ""
+                        hint.setdefault("media_type", "tv")
                 try:
                     await context.workflows.submit("scrape", request)
                     queued += 1

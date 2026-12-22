@@ -58,3 +58,9 @@
 - 移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1。
 - 适配 CineCircuit 插件系统：配置表单、定时 tick 调度、订阅仓储、下载器、整理历史、TMDB 分集、通知网关与状态持久化。
 - 保留全部业务域：完结守卫、订阅待定、自动暂停、无下载处理、订阅补全、下载监控、订阅清理、自动洗版、自动纠错、识别增强（配置与审计）。
+
+## [0.8.1.12] - 2026-12-22
+
+- 修复重复 `_bootstrap()` 调用 `eventmanager.clear()` 清空全部事件处理器及全局 `_RUNTIME` 并发覆盖问题，同时与 `magicflow` 兼容共享 `sys.modules` 避免相互覆盖。
+- 修复 `download.deleted` 因任务已从下载器移除而提前退出及误重置监控记录、`onlyonce` 被无关事件提前消费、停用时配置页 `POST /api/asset` 被拒的问题。
+- 修复 `_cleanup_stale_tracking` 参数不匹配、`DownloaderHelper.get_services()` 重复键、Transmission 状态/Tracker 映射、`season_val` 未定义、`sites` 死代码、分块状态摘要归零及前端观察器泄漏/XSS 问题。

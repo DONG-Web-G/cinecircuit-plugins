@@ -49,9 +49,9 @@ async def _check_people(plugin, context, state, server_id, media, people, roles,
     return updated_people, verified, gaps
 
 
-def _save_verified(context, state, cache_key, complete, verified, previous_failures):
+def _save_verified(context, state, cache_key, complete, verified, media_failed):
     maintenance = state.maintenance
-    if verified and len(verified) <= 500 and not complete and state.failures == previous_failures:
+    if verified and len(verified) <= 500 and not complete and not media_failed:
         try:
             maintenance.store.set_cache(
                 cache_key, {"ids": sorted(verified)}, prefix="cache:",
@@ -77,7 +77,11 @@ async def process_media(plugin, context, state, server_id, media):
     state.scanned_media += 1
     people = list(media.get("people") or [])
     original_people = people
-    previous_failures = state.failures
+    media_key = (
+        plugin._media_retry_key(media)
+        if hasattr(plugin, "_media_retry_key")
+        else str(media.get("id"))
+    )
     needs_roles = any(
         plugin._want_role(context, p)
         and not plugin._has_han(p.get("Role"))
@@ -93,12 +97,12 @@ async def process_media(plugin, context, state, server_id, media):
         people = role_people
     candidates, cache_key, complete = _known_people(plugin, context, state, server_id, media, people)
     updated_people, verified, gaps = await _check_people(plugin, context, state, server_id, media, people, roles, cast, candidates, cache_key, complete)
-    _save_verified(context, state, cache_key, complete, verified, previous_failures)
+    _save_verified(context, state, cache_key, complete, verified, media_key in state.retry_media)
     await _fill_role_gaps(plugin, context, state, media, gaps)
     if updated_people != people:
         if await plugin._write_people(context, state, server_id, media, people, updated_people):
             people = updated_people
-    if state.failures == previous_failures and len(original_people) == len(people):
+    if media_key not in state.retry_media and len(original_people) == len(people):
         state.skipped_people += sum(
             before == after
             and f"{server_id}:{after.get('Id') or ''}" not in state.changed_people

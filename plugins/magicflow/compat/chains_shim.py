@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 from . import rt
 from .rt import LOGGER, host_state
-from .sites_shim import MediaServerOper, SiteOper, _site_id_for, _uid_for_sid, _hostname
+from .sites_shim import MediaServerOper, SiteOper, _site_id_for, _uid_for_sid, _hostname, _normalize_domain
 
 # ------------------------------------------------------------------ 专用事件循环
 _LOOP_LOCK = threading.Lock()
@@ -44,7 +44,12 @@ def run_async(coro: Any, timeout: float = 90.0) -> Any:
             t.start()
             box["loop"] = loop
             box["thread"] = t
-    return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=timeout)
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    try:
+        return future.result(timeout=timeout)
+    except BaseException:
+        future.cancel()
+        raise
 
 
 def _explore_ctx() -> Any:
@@ -71,12 +76,13 @@ def _cc_site_by_sid(sid: int) -> Optional[Dict[str, Any]]:
 
 
 def _cc_site_by_domain(domain: str) -> Optional[Dict[str, Any]]:
-    dom = str(domain or "").strip().lower()
+    dom = _normalize_domain(domain)
     if not dom:
         return None
     for row in rt.cc_site_rows():
         cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
-        if _hostname(cfg.get("base_url")) == dom or str(row.get("name") or "") == domain:
+        row_dom = _normalize_domain(_hostname(cfg.get("base_url")) or row.get("domain") or "")
+        if row_dom == dom or str(row.get("name") or "") == domain:
             return row
     return None
 
@@ -1169,8 +1175,23 @@ class MediaServerHelper:
             pass
         return out
 
-    def get_service(self, *args: Any, **kwargs: Any) -> Any:
-        del args, kwargs
+    def get_service(self, name: Any = None, **kwargs: Any) -> Any:
+        del kwargs
+        services = self.get_services()
+        if not services:
+            return None
+        if not name:
+            return next(iter(services.values()))
+        target = str(name).strip()
+        if target in services:
+            return services[target]
+        lowered = target.lower()
+        for svc in services.values():
+            if (
+                str(getattr(svc, "name", "") or "").lower() == lowered
+                or str(getattr(svc, "type", "") or "").lower() == lowered
+            ):
+                return svc
         return None
 
 

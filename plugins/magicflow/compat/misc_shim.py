@@ -52,21 +52,49 @@ class FileCache:
 
     def get(self, key: str, region: Any = "default", default: Any = None, **kwargs: Any) -> Any:
         del kwargs
-        cache_key = f"{self._region(region)}:{key}"
+        reg = self._region(region)
+        cache_key = f"{reg}:{key}"
+        now = time.time()
         with self._lock:
             if cache_key in self._mem:
-                return self._mem[cache_key]
-        p = self._path(key, self._region(region))
+                entry = self._mem[cache_key]
+                if isinstance(entry, dict) and "ts" in entry and "v" in entry:
+                    eff_ttl = float(entry.get("ttl") or 0) or float(self.ttl or 0)
+                    ts = float(entry.get("ts") or 0)
+                    if eff_ttl > 0 and now > ts + eff_ttl:
+                        self._mem.pop(cache_key, None)
+                        try:
+                            self._path(key, reg).unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                        return default
+                    return entry["v"]
+                return entry
+        p = self._path(key, reg)
         try:
             if p.is_file():
                 raw = p.read_bytes()
+                ts = 0.0
+                entry_ttl = 0.0
                 try:
                     env = pickle.loads(raw)
-                    value = env.get("v")
+                    if isinstance(env, dict) and "v" in env:
+                        value = env.get("v")
+                        ts = float(env.get("ts") or 0)
+                        entry_ttl = float(env.get("ttl") or 0)
+                    else:
+                        value = env
                 except Exception:
                     value = raw
+                eff_ttl = entry_ttl or float(self.ttl or 0)
+                if eff_ttl > 0 and ts > 0 and now > ts + eff_ttl:
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                    return default
                 with self._lock:
-                    self._mem[cache_key] = value
+                    self._mem[cache_key] = {"ts": ts or now, "ttl": entry_ttl, "v": value}
                 return value
         except Exception:
             pass
@@ -74,14 +102,20 @@ class FileCache:
 
     def set(self, key: str, value: Any, region: Any = "default", ttl: Any = None, **kwargs: Any) -> None:
         del kwargs
-        cache_key = f"{self._region(region)}:{key}"
-        with self._lock:
-            self._mem[cache_key] = value
+        reg = self._region(region)
+        cache_key = f"{reg}:{key}"
         try:
-            p = self._path(key, self._region(region))
+            eff_ttl = float(ttl) if ttl is not None else float(self.ttl or 0)
+        except (TypeError, ValueError):
+            eff_ttl = float(self.ttl or 0)
+        entry = {"ts": time.time(), "ttl": eff_ttl, "v": value}
+        with self._lock:
+            self._mem[cache_key] = entry
+        try:
+            p = self._path(key, reg)
             p.parent.mkdir(parents=True, exist_ok=True)
             tmp = p.with_suffix(".tmp")
-            tmp.write_bytes(pickle.dumps({"ts": time.time(), "v": value}))
+            tmp.write_bytes(pickle.dumps(entry))
             os.replace(tmp, p)
         except Exception:
             pass

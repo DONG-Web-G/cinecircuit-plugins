@@ -21,13 +21,26 @@ PLUGINS = [
     "nexusinvitee", "bilibili-explore", "magicflow",
     "subscribeassistantenhanced",
     "seed-upload-after-seed",
+    "hdhavensignin",
 ]
 
 EXCLUDE_DIRS = {"__pycache__", ".git"}
-EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".bak", ".log"}
+EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".zip", ".md", ".bak", ".log"}
 # CHANGELOG.md / README.md 必须随包发布：CC 详情页的「版本记录」「关于」
 # 从已安装目录读取这两个文件；一旦排除，详情页就显示「暂无版本记录」。
 INCLUDE_DOCS = {"CHANGELOG.md", "README.md"}
+FIXED_ZIP_DATE = (2020, 1, 1, 0, 0, 0)
+
+
+def discover_plugins(repo_root: Path) -> list[str]:
+    """按 PLUGINS 声明顺序返回插件 ID，并自动附带 plugins/ 下新增但尚未列入的目录。"""
+    plugins_root = repo_root / "plugins"
+    discovered = list(PLUGINS)
+    if plugins_root.is_dir():
+        for child in sorted(plugins_root.iterdir()):
+            if child.is_dir() and (child / "manifest.json").exists() and child.name not in discovered:
+                discovered.append(child.name)
+    return discovered
 
 
 def normalize_manifest(payload: dict) -> dict:
@@ -90,6 +103,16 @@ def normalize_manifest(payload: dict) -> dict:
         result["notification_types"] = sl(payload.get("notification_types"))
     if payload.get("required_capabilities"):
         result["required_capabilities"] = dict(payload["required_capabilities"])
+    if payload.get("hooks"):
+        result["hooks"] = sl(payload.get("hooks"))
+    if payload.get("commands"):
+        result["commands"] = [dict(i) for i in payload["commands"] if isinstance(i, dict)]
+    if payload.get("notice_templates"):
+        result["notice_templates"] = [dict(i) for i in payload["notice_templates"] if isinstance(i, dict)]
+    if payload.get("frontend_assets"):
+        result["frontend_assets"] = sl(payload.get("frontend_assets"))
+    if payload.get("disabled_read_actions"):
+        result["disabled_read_actions"] = sl(payload.get("disabled_read_actions"))
     return result
 
 
@@ -99,7 +122,7 @@ def build_package(src_dir: Path, manifest: dict, packages_dir: Path) -> tuple[st
     version = manifest["version"]
     files = []
     for path in sorted(src_dir.rglob("*")):
-        if not path.is_file():
+        if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(src_dir)
         if any(part in EXCLUDE_DIRS for part in rel.parts):
@@ -107,13 +130,16 @@ def build_package(src_dir: Path, manifest: dict, packages_dir: Path) -> tuple[st
         if path.name not in INCLUDE_DOCS and (path.suffix.lower() in EXCLUDE_SUFFIXES or path.name.startswith(".")):
             continue
         files.append(path)
-    data_buf = None
-    # 直接用内存打包计算 sha256，避免落盘再读
+    # 直接用内存确定性打包计算 sha256，避免受文件 mtime 影响
     import io
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in files:
-            archive.write(path, path.relative_to(src_dir).as_posix())
+            rel_posix = path.relative_to(src_dir).as_posix()
+            info = zipfile.ZipInfo(rel_posix, date_time=FIXED_ZIP_DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, path.read_bytes())
     data = buf.getvalue()
     digest = hashlib.sha256(data).hexdigest()
     short = digest[:16]
@@ -157,7 +183,7 @@ def main():
     for stale in packages_dir.glob("*.zip"):
         stale.unlink()
 
-    for pid in PLUGINS:
+    for pid in discover_plugins(REPO):
         src_dir = REPO / "plugins" / pid
         manifest_path = src_dir / "manifest.json"
         if not manifest_path.exists():
@@ -169,11 +195,13 @@ def main():
             "package_url": f"packages/{pkg_name}",
             "sha256": digest,
         }
-        if (src_dir / "README.md").exists() or (src_dir / "CHANGELOG.md").exists():
-            entry["documentation"] = {
-                "readme": f"plugins/{pid}/README.md",
-                "changelog": f"plugins/{pid}/CHANGELOG.md",
-            }
+        docs: dict[str, str] = {}
+        if (src_dir / "README.md").exists():
+            docs["readme"] = f"plugins/{pid}/README.md"
+        if (src_dir / "CHANGELOG.md").exists():
+            docs["changelog"] = f"plugins/{pid}/CHANGELOG.md"
+        if docs:
+            entry["documentation"] = docs
         plugins_index.append(entry)
         print(f"[{pid}] {version} -> {pkg_name}  sha256={digest[:16]}...")
 

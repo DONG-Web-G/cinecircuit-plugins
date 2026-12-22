@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOGGER = logging.getLogger("cinecircuit.plugins.hdhavensignin")
 
-PLUGIN_VERSION = "1.3.2"
+PLUGIN_VERSION = "1.3.3"
 PLUGIN_ID = "hdhavensignin"
 DEFAULT_BASE_URL = "https://hdhaven.com"
 DEFAULT_CRON = "30 8 * * *"
@@ -158,12 +158,14 @@ def _cron_values(field: str, minimum: int, maximum: int) -> set:
     for part in str(field or "").split(","):
         part = part.strip()
         if not part:
-            continue
+            raise ValueError(f"cron 字段为空：{field}")
         step = 1
         base = part
         if "/" in part:
             base, step_text = part.split("/", 1)
-            step = max(1, int(step_text))
+            step = int(step_text)
+            if step <= 0:
+                raise ValueError(f"cron 步长无效：{field}")
         if base == "*":
             start, end = minimum, maximum
         elif "-" in base:
@@ -171,10 +173,12 @@ def _cron_values(field: str, minimum: int, maximum: int) -> set:
             start, end = int(start_text), int(end_text)
         else:
             start = end = int(base)
-        start = max(minimum, start)
-        end = min(maximum, end)
+        if start < minimum or end > maximum or start > end:
+            raise ValueError(f"cron 字段超出范围：{field}")
         for value in range(start, end + 1, step):
             values.add(value)
+    if not values:
+        raise ValueError(f"cron 字段无有效值：{field}")
     return values
 
 
@@ -190,6 +194,8 @@ def parse_cron(expression: Any) -> Optional[Dict[str, set]]:
         month = _cron_values(parts[3], 1, 12)
         weekday = {v % 7 for v in _cron_values(parts[4], 0, 7)}
     except Exception:
+        return None
+    if not (minute and hour and day and month and weekday):
         return None
     return {"minute": minute, "hour": hour, "day": day, "month": month, "weekday": weekday}
 

@@ -187,7 +187,9 @@ class NexusPhpHandler(_ISiteHandler):
             try:
                 logger.debug(f"站点 {site_name} 早期检查通过，开始执行页面解析...")
                 # Parse Invite Page (using html_content from Stage 1)
-                invite_result = self._parse_nexusphp_invite_page(site_name, html_content)
+                invite_result = self._parse_nexusphp_invite_page(
+                    site_name, html_content, site_url=site_url
+                )
 
                 # Update result with parsed data
                 result["invite_status"].update({
@@ -266,7 +268,12 @@ class NexusPhpHandler(_ISiteHandler):
                         try:
                             next_response = session.get(next_page_url, timeout=(10, 30))
                             next_response.raise_for_status()
-                            next_page_result = self._parse_nexusphp_invite_page(site_name, next_response.text, is_next_page=True)
+                            next_page_result = self._parse_nexusphp_invite_page(
+                                site_name,
+                                next_response.text,
+                                is_next_page=True,
+                                site_url=site_url,
+                            )
                             
                             # --- Repetition Check START ---
                             if not next_page_result["invitees"]:
@@ -305,7 +312,9 @@ class NexusPhpHandler(_ISiteHandler):
                 try:
                     send_response = session.get(send_invite_url, timeout=(10, 30))
                     send_response.raise_for_status()
-                    send_page_result = self._parse_nexusphp_invite_page(site_name, send_response.text)
+                    send_page_result = self._parse_nexusphp_invite_page(
+                        site_name, send_response.text, site_url=site_url
+                    )
                     send_reason = send_page_result["invite_status"].get("reason")
                     send_can_invite = send_page_result["invite_status"].get("can_invite")
                     # (logic to update status based on send_page_result kept exactly as before) ...
@@ -386,6 +395,8 @@ class NexusPhpHandler(_ISiteHandler):
                 logger.error(traceback.format_exc())
                 # Update the reason in the result dict, but don't mark as early failure
                 result["invite_status"]["reason"] = error_info
+                result["fetch_failed"] = True
+                result["error"] = error_info
                 # Return the result dictionary containing the parsing error
                 return result
 
@@ -394,13 +405,21 @@ class NexusPhpHandler(_ISiteHandler):
             logger.warning(f"站点 {site_name} 因早期检查失败，跳过页面解析。失败原因: {early_failure_reason}")
             # Update the result reason with the specific early failure reason
             result["invite_status"]["reason"] = early_failure_reason
+            result["fetch_failed"] = True
+            result["error"] = early_failure_reason
             # Return the result dictionary indicating the early failure
             return result
 
         # If parsing was successful (not early_check_failed and no parsing error)
         return result
     
-    def _parse_nexusphp_invite_page(self, site_name: str, html_content: str, is_next_page: bool = False) -> Dict[str, Any]:
+    def _parse_nexusphp_invite_page(
+        self,
+        site_name: str,
+        html_content: str,
+        is_next_page: bool = False,
+        site_url: str = "",
+    ) -> Dict[str, Any]:
         """
         解析NexusPHP邀请页面HTML内容
         :param site_name: 站点名称
@@ -860,7 +879,7 @@ class NexusPhpHandler(_ISiteHandler):
                         if username_link:
                             invitee["username"] = username_link.get_text(strip=True)
                             href = username_link.get('href', '')
-                            invitee["profile_url"] = urljoin(soup.url if hasattr(soup, 'url') else "", href) if href else ""
+                            invitee["profile_url"] = urljoin(site_url, href) if href else ""
                         else:
                             invitee["username"] = cell_text
                     
@@ -1298,7 +1317,7 @@ class NexusPhpHandler(_ISiteHandler):
                                 logger.debug(f"站点 {site_name} 从元素中提取到魔力值/特殊积分: {result['bonus']}")
                                 
                                 # 检查魔力值是否可能是时魔信息
-                                if result["bonus"] < 100 and '时魔' in element_text or '每小时' in element_text:
+                                if result["bonus"] < 100 and ('时魔' in element_text or '每小时' in element_text):
                                     logger.warning(f"站点 {site_name} 提取的可能是时魔信息而非魔力值: {result['bonus']}")
                                     result["bonus"] = 0
                                     bonus_found = False
@@ -1440,6 +1459,7 @@ class NexusPhpHandler(_ISiteHandler):
                             context_text = page_text[max(0, page_text.find(bonus_str) - 50):page_text.find(bonus_str) + 50]
                             if result["bonus"] < 100 and ('时魔' in context_text or '每小时' in context_text):
                                 logger.warning(f"站点 {site_name} 页面文本中提取的可能是时魔信息而非魔力值: {result['bonus']}")
+                                result["bonus"] = 0
                                 continue
                             
                             break

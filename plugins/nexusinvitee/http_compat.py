@@ -109,13 +109,45 @@ class Response:
             raise HTTPError(f"HTTP {self.status_code} for url {self.url}")
 
 
+def _parse_cookie_header(header_value: str) -> Dict[str, str]:
+    pairs: Dict[str, str] = {}
+    for chunk in str(header_value or "").split(";"):
+        item = chunk.strip()
+        if not item or "=" not in item:
+            continue
+        key, val = item.split("=", 1)
+        key = key.strip()
+        if key:
+            pairs[key] = val.strip()
+    return pairs
+
+
 class Session:
-    """Requests-like session backed by a fresh httpx client per request."""
+    """Requests-like session backed by httpx with a persistent cookie jar."""
 
     def __init__(self) -> None:
         self.headers: Dict[str, str] = {}
         self.proxies: Dict[str, str] = {}
+        self.cookies: httpx.Cookies = httpx.Cookies()
         self.verify = True
+
+    def _merge_cookies_header(self, merged: Dict[str, str], method: str, url: str) -> None:
+        if not len(self.cookies):
+            return
+        cookie_key = next((k for k in merged if k.lower() == "cookie"), None)
+        if cookie_key is None:
+            return
+        try:
+            probe = httpx.Request(method, url)
+            self.cookies.set_cookie_header(probe)
+            jar_header = probe.headers.get("cookie")
+        except Exception:  # noqa: BLE001
+            jar_header = None
+        if not jar_header:
+            return
+        combined = _parse_cookie_header(merged.get(cookie_key, ""))
+        combined.update(_parse_cookie_header(jar_header))
+        merged[cookie_key] = "; ".join(f"{k}={v}" for k, v in combined.items())
 
     def _request(
         self,
@@ -137,9 +169,11 @@ class Session:
             for key, value in headers.items():
                 if value is not None:
                     merged[str(key)] = str(value)
+        self._merge_cookies_header(merged, method, url)
         proxy = _proxy_from(proxies) or _proxy_from(self.proxies)
         client_kwargs: Dict[str, Any] = {
             "headers": merged,
+            "cookies": self.cookies,
             "timeout": _build_timeout(timeout),
             "follow_redirects": follow_redirects,
             "trust_env": False,
@@ -150,10 +184,10 @@ class Session:
             client_kwargs["verify"] = bool(verify)
         if "allow_redirects" in kwargs:
             client_kwargs["follow_redirects"] = bool(kwargs.pop("allow_redirects"))
-        # Drop cookies in headers duplicates not needed for the ported handlers.
         try:
             with httpx.Client(**client_kwargs) as client:
                 response = client.request(method, url, **kwargs)
+                self.cookies.update(client.cookies)
         except httpx.TimeoutException as exc:
             raise Timeout(str(exc)) from exc
         except httpx.HTTPError as exc:

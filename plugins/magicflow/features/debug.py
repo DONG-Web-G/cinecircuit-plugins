@@ -65,10 +65,16 @@ def _jsonable(value: Any, depth: int = 0) -> Any:
 # 且拒敏感文件（app.env / *.env / token / cookie / *.pem / *.key …）。
 _DBG_READ_ROOTS = ("/app", "/config", "/core")
 _DBG_SENSITIVE = re.compile(
-    r"(^|/)(\.env|app\.env|id_rsa|id_ed25519[^/]*|[^/]*\.(pem|key|p12|pfx|crt)|[^/]*"
-    r"(token|passwd|password|secret|credential|apikey|api_key|cookie)[^/]*)$",
+    r"(^|/)("
+    r"\.env|app\.env|[^/]*\.env(\.[^/]*)?|"
+    r"id_rsa|id_ed25519[^/]*|"
+    r"cc\.db([^/]*)|cc_full_config\.json(\.tmp)?|"
+    r"[^/]*\.(pem|key|p12|pfx|crt|db|db-[^/]+|sqlite[^/]*)|"
+    r"[^/]*(token|passwd|password|secret|credential|apikey|api_key|cookie)[^/]*"
+    r")$",
     re.IGNORECASE,
 )
+_DBG_CONFIG_LOG_RE = re.compile(r"\.(log|txt)(\.\d+)?$", re.IGNORECASE)
 
 
 def _dbg_real(p: str) -> str:
@@ -98,6 +104,8 @@ def _dbg_safe_read_path(p: str):
         return None, "路径不在白名单(" + " ".join(_DBG_READ_ROOTS) + ")"
     if _dbg_sensitive(rp):
         return None, "敏感文件不在读取范围内"
+    if rp.startswith("/config/") and not (_DBG_CONFIG_LOG_RE.search(rp) or "/logs/" in rp):
+        return None, "仅允许读取 /config 下的日志文件"
     try:
         if not _os.path.isfile(rp):
             return None, "不是文件或不存在"

@@ -350,6 +350,7 @@ class FengchaoSigninPlugin(PluginBase):
             "update_info_now": False,
             "force_refresh": False,
             "webhook_test_now": False,
+            "run_once": False,
         }
         try:
             gateway = context.sdk.require("configuration")
@@ -374,6 +375,7 @@ class FengchaoSigninPlugin(PluginBase):
         explicit_wake: bool,
     ) -> Dict[str, bool]:
         consumed = self._consume_switches(context)
+        explicit_wake = explicit_wake or bool(consumed.get("run_once"))
         pending = self._get(state, "pending", {})
         if not isinstance(pending, dict):
             pending = {}
@@ -550,7 +552,7 @@ class FengchaoSigninPlugin(PluginBase):
         # 一次性开关（MP init_plugin 的即时任务安排）
         explicit_wake = trigger == "manual" or any(
             safe_config_bool(context.config.get(key, False), False)
-            for key in ("onlyonce", "update_info_now", "force_refresh", "webhook_test_now")
+            for key in ("onlyonce", "update_info_now", "force_refresh", "webhook_test_now", "run_once")
         )
         if legacy_scheduled and trigger == "scheduled":
             occurrence = prev_cron_time(cfg["cron"], now_dt)
@@ -669,6 +671,8 @@ class FengchaoSigninPlugin(PluginBase):
             ) <= now:
                 self._timed_update_current_retry = int(retry.get("sync_current") or 0)
                 batch_id = str(retry.get("sync_batch") or "")
+                retry["sync_at"] = 0
+                self._set(state, "retry", retry)
                 executed.append("sync_retry")
                 sync_res = await self._sync_pt_life(
                     context,
@@ -688,6 +692,8 @@ class FengchaoSigninPlugin(PluginBase):
                 batch_id = str(retry.get("local_batch") or "")
                 attempt = int(retry.get("local_attempt") or 0)
                 is_sched = bool(retry.get("local_scheduled_run"))
+                retry["local_at"] = 0
+                self._set(state, "retry", retry)
                 executed.append("local_stats_retry")
                 sync_res = await self._sync_pt_life(
                     context,
@@ -981,6 +987,11 @@ class FengchaoSigninPlugin(PluginBase):
                 retry["sync_current"] = 0
                 self._set(state, "retry", retry)
         if not cfg["api_key"]:
+            retry = self._get(state, "retry", {})
+            if isinstance(retry, dict):
+                retry["sync_at"] = 0
+                retry["local_at"] = 0
+                self._set(state, "retry", retry)
             reason = "未配置 MP 专用 API Key，请先在论坛“隐秘的角落”生成并粘贴"
             notification_status = (
                 await self._send_info_update_failure_notification(context, cfg, state, reason)
@@ -992,6 +1003,11 @@ class FengchaoSigninPlugin(PluginBase):
             )
             return False
         if not cfg["mp_push_enabled"]:
+            retry = self._get(state, "retry", {})
+            if isinstance(retry, dict):
+                retry["sync_at"] = 0
+                retry["local_at"] = 0
+                self._set(state, "retry", retry)
             context.logger.info("[蜂巢 PT 人生] 未执行 | 原因=设置中已关闭 PT 人生同步")
             return False
         batch_id = retry_batch_id or (
@@ -1186,19 +1202,95 @@ class FengchaoSigninPlugin(PluginBase):
             return []
 
     async def _get_site_statistics(self, context: PluginContext) -> Optional[Dict[str, Any]]:
-        """读取本地 PT 站点统计（对应 MP 的 SiteOper.get_userdata 本地统计模型）。"""
+        """读取本地 PT 站点统计（优先官方 sites.list_statistics，失败时回退 ConfigService 并解析 account_statistics）。"""
         try:
+            sites_api = getattr(context, "sites", None)
             configured_items: List[Dict[str, Any]] = []
-            try:
-                configurations = await context.sites.configurations()
-                configured_items = [
-                    item
-                    for item in (configurations.get("items") or [])
-                    if isinstance(item, dict)
-                ]
-            except Exception as exc:
-                context.logger.warning("[蜂巢 PT 人生] 读取 PT 站点配置失败：%s", exc)
-                configured_items = []
+            if sites_api is not None and hasattr(sites_api, "configurations"):
+                try:
+                    configurations = await sites_api.configurations()
+                    configured_items = [
+                        item
+                        for item in (configurations.get("items") or [])
+                        if isinstance(item, dict)
+                    ]
+                except Exception as exc:
+                    context.logger.warning("[蜂巢 PT 人生] 读取 PT 站点配置失败：%s", exc)
+                    configured_items = []
+            cfg_by_uid = {
+                str(item.get("id") or item.get("uid") or ""): item
+                for item in configured_items
+                if item.get("id") or item.get("uid")
+            }
+            cfg_by_name = {
+                str(item.get("name") or "").strip(): item
+                for item in configured_items
+                if str(item.get("name") or "").strip()
+            }
+
+            if sites_api is not None and hasattr(sites_api, "list_statistics"):
+                try:
+                    gateway_res = await sites_api.list_statistics()
+                    gateway_items = (
+                        gateway_res.get("items")
+                        if isinstance(gateway_res, dict)
+                        else gateway_res
+                    )
+                except Exception as exc:
+                    context.logger.warning("[蜂巢 PT 人生] 调用站点统计网关失败，回退本地读取：%s", exc)
+                    gateway_items = None
+                if isinstance(gateway_items, list) and gateway_items:
+                    gw_sites: List[Dict[str, Any]] = []
+                    gw_managed: Dict[str, Dict[str, str]] = {}
+                    gw_seen = set()
+                    for item in gateway_items:
+                        if not isinstance(item, dict) or item.get("enabled") is False:
+                            continue
+                        uid = str(item.get("site_id") or item.get("id") or "").strip()
+                        name = str(item.get("site_name") or item.get("name") or uid).strip()
+                        if not name or name in gw_seen:
+                            continue
+                        uploaded = parse_size_bytes(item.get("uploaded"))
+                        downloaded = parse_size_bytes(item.get("downloaded"))
+                        bonus = parse_bonus_value(item.get("bonus"))
+                        if uploaded is None and downloaded is None and bonus is None:
+                            continue
+                        gw_seen.add(name)
+                        seeding_raw = (
+                            item.get("seeding_count")
+                            if item.get("seeding_count") is not None
+                            else item.get("seeding")
+                        )
+                        gw_sites.append(
+                            {
+                                "name": name,
+                                "userid": str(item.get("userid") or item.get("user_id") or ""),
+                                "username": str(item.get("username") or ""),
+                                "user_level": str(
+                                    item.get("user_level") or item.get("userLevel") or ""
+                                ),
+                                "upload": uploaded or 0,
+                                "download": downloaded or 0,
+                                "bonus": bonus or "0",
+                                "seeding": safe_nonnegative_int(seeding_raw),
+                                "seeding_size": parse_size_bytes(item.get("seeding_size")) or 0,
+                                "join_at": str(item.get("join_at") or ""),
+                            }
+                        )
+                        cfg_item = cfg_by_uid.get(uid) or cfg_by_name.get(name) or {}
+                        gw_managed[name] = {
+                            "url": str(
+                                item.get("url")
+                                or item.get("base_url")
+                                or cfg_item.get("url")
+                                or cfg_item.get("base_url")
+                                or ""
+                            ),
+                            "id": str(cfg_item.get("resource_id") or uid),
+                        }
+                    if gw_sites:
+                        return {"sites": gw_sites, "managed": gw_managed}
+
             instances = await asyncio.to_thread(self._load_pt_instances)
             by_uid = {
                 str(row.get("uid") or ""): row
@@ -1221,24 +1313,52 @@ class FengchaoSigninPlugin(PluginBase):
                 config = row.get("config") if isinstance(row.get("config"), dict) else {}
                 last_check = config.get("last_check") if isinstance(config.get("last_check"), dict) else {}
                 data = last_check.get("data") if isinstance(last_check.get("data"), dict) else {}
-                uploaded = parse_size_bytes(data.get("uploaded"))
-                downloaded = parse_size_bytes(data.get("downloaded"))
-                bonus = parse_bonus_value(data.get("bonus"))
+                account: Dict[str, Any] = {}
+                acct = last_check.get("account_statistics")
+                if isinstance(acct, dict):
+                    values = acct.get("values")
+                    if isinstance(values, dict) and values:
+                        account = dict(values)
+                    else:
+                        account = {
+                            k: v
+                            for k, v in acct.items()
+                            if k not in {"values", "field_updated_at", "attempted_at", "attempted_ok"}
+                        }
+
+                def _pick(key: str, *aliases: str) -> Any:
+                    for src in (data, account):
+                        for field_name in (key, *aliases):
+                            val = src.get(field_name)
+                            if val not in (None, ""):
+                                return val
+                    return None
+
+                uploaded = parse_size_bytes(_pick("uploaded", "upload"))
+                downloaded = parse_size_bytes(_pick("downloaded", "download"))
+                bonus = parse_bonus_value(_pick("bonus"))
                 if uploaded is None and downloaded is None and bonus is None:
                     continue
                 seen.add(name)
                 sites.append(
                     {
                         "name": name,
-                        "userid": "",
-                        "username": "",
-                        "user_level": "",
+                        "userid": str(_pick("userid", "user_id") or ""),
+                        "username": str(_pick("username", "user_name") or ""),
+                        "user_level": str(
+                            _pick("user_level", "userLevel", "user_class", "level") or ""
+                        ),
                         "upload": uploaded or 0,
                         "download": downloaded or 0,
                         "bonus": bonus or "0",
-                        "seeding": 0,
-                        "seeding_size": 0,
-                        "join_at": "",
+                        "seeding": safe_nonnegative_int(
+                            _pick("seeding", "seeding_count", "seedingCount", "seeders")
+                        ),
+                        "seeding_size": parse_size_bytes(
+                            _pick("seeding_size", "seedingSize")
+                        )
+                        or 0,
+                        "join_at": str(_pick("join_at", "joinAt") or ""),
                     }
                 )
                 managed[name] = {
@@ -1811,16 +1931,32 @@ class FengchaoSigninPlugin(PluginBase):
                 "interval": cfg["retry_interval"],
             }
         if cfg["history_days"]:
-            try:
-                cutoff = time.time() - int(cfg["history_days"]) * 24 * 60 * 60
-                history = [
-                    item
-                    for item in history
-                    if isinstance(item, dict)
-                    and datetime.strptime(item["date"], "%Y-%m-%d %H:%M:%S").timestamp() >= cutoff
-                ]
-            except Exception as exc:
-                LOGGER.error("清理历史记录异常: %s", exc)
+            cutoff = time.time() - int(cfg["history_days"]) * 24 * 60 * 60
+            tz = local_timezone()
+            pruned: List[Dict[str, Any]] = []
+            for item in history:
+                if not isinstance(item, dict):
+                    continue
+                raw_date = str(item.get("date") or "").strip()
+                parsed_dt: Optional[datetime] = None
+                for fmt, candidate in (
+                    ("%Y-%m-%d %H:%M:%S", raw_date[:19]),
+                    ("%Y-%m-%d", raw_date[:10]),
+                ):
+                    try:
+                        parsed_dt = datetime.strptime(candidate, fmt)
+                        break
+                    except (TypeError, ValueError):
+                        continue
+                if parsed_dt is None:
+                    continue
+                try:
+                    ts = parsed_dt.replace(tzinfo=tz).timestamp()
+                except (TypeError, ValueError, OverflowError, OSError):
+                    continue
+                if ts >= cutoff:
+                    pruned.append(item)
+            history = pruned
         self._set(state, "history", history)
 
     # ------------------------------------------------------------------ 论坛通知 Webhook
@@ -1878,12 +2014,15 @@ class FengchaoSigninPlugin(PluginBase):
         current["updatedAt"] = utc_now().isoformat()
         self._set(state, "webhook_status", current)
 
+    @staticmethod
+    def _redact_webhook_token(text: Any) -> str:
+        return re.sub(r"(?i)(token=)[a-f0-9]{64}", r"\1[已隐藏]", str(text or ""))
+
     async def _notify_webhook_configuration_failure(
         self, context: PluginContext, cfg: Dict[str, Any], state: Any, reason: str
     ) -> None:
         """Notify once per distinct failure within six hours without exposing secrets."""
-        safe_reason = self._clean_webhook_text(reason, 500)
-        safe_reason = re.sub(r"(?i)(token=)[a-f0-9]{64}", r"\1[已隐藏]", safe_reason)
+        safe_reason = self._redact_webhook_token(self._clean_webhook_text(reason, 500))
         fingerprint = hashlib.sha256(safe_reason.encode("utf-8")).hexdigest()
         previous = self._get(state, "webhook_failure_notice", {}) or {}
         if not isinstance(previous, dict):
@@ -1945,9 +2084,10 @@ class FengchaoSigninPlugin(PluginBase):
             try:
                 callback_url = self._build_notification_webhook_url(cfg, state)
             except Exception as exc:
-                self._save_webhook_status(state, enabled=False, configured=False, error=str(exc))
-                context.logger.warning("蜂巢论坛通知配置失败：%s", exc)
-                await self._notify_webhook_configuration_failure(context, cfg, state, str(exc))
+                safe_err = self._redact_webhook_token(exc)
+                self._save_webhook_status(state, enabled=False, configured=False, error=safe_err)
+                context.logger.warning("蜂巢论坛通知配置失败：%s", safe_err)
+                await self._notify_webhook_configuration_failure(context, cfg, state, safe_err)
                 return False
 
         events = {
@@ -1967,11 +2107,12 @@ class FengchaoSigninPlugin(PluginBase):
                     {"enabled": False, "url": "", "events": events},
                 )
             except Exception as exc:
+                safe_err = self._redact_webhook_token(exc)
                 self._save_webhook_status(
-                    state, enabled=False, configured=False, verified=False, error=str(exc)
+                    state, enabled=False, configured=False, verified=False, error=safe_err
                 )
-                context.logger.warning("关闭蜂巢论坛通知失败：%s", exc)
-                await self._notify_webhook_configuration_failure(context, cfg, state, str(exc))
+                context.logger.warning("关闭蜂巢论坛通知失败：%s", safe_err)
+                await self._notify_webhook_configuration_failure(context, cfg, state, safe_err)
                 return False
             state.set("webhook_registered", False)
             state.set("webhook_registration_fingerprint", None)
@@ -2022,6 +2163,7 @@ class FengchaoSigninPlugin(PluginBase):
                 {"url": callback_url},
             )
         except Exception as exc:
+            safe_err = self._redact_webhook_token(exc)
             self._save_webhook_status(
                 state,
                 enabled=previous_registered,
@@ -2029,12 +2171,12 @@ class FengchaoSigninPlugin(PluginBase):
                 configured=False,
                 verified=False,
                 tested=False,
-                testError=str(exc),
+                testError=safe_err,
                 events=events,
                 error="候选地址端到端测试未通过，论坛未启用该地址",
             )
-            context.logger.warning("蜂巢论坛通知候选地址测试失败，论坛未启用该地址：%s", exc)
-            await self._notify_webhook_configuration_failure(context, cfg, state, str(exc))
+            context.logger.warning("蜂巢论坛通知候选地址测试失败，论坛未启用该地址：%s", safe_err)
+            await self._notify_webhook_configuration_failure(context, cfg, state, safe_err)
             return False
 
         try:
@@ -2047,6 +2189,7 @@ class FengchaoSigninPlugin(PluginBase):
                 {"enabled": True, "url": callback_url, "events": events},
             )
         except Exception as exc:
+            safe_err = self._redact_webhook_token(exc)
             self._save_webhook_status(
                 state,
                 enabled=previous_registered,
@@ -2059,8 +2202,8 @@ class FengchaoSigninPlugin(PluginBase):
                 events=events,
                 error="候选地址已连通，但论坛保存配置失败",
             )
-            context.logger.warning("蜂巢论坛通知候选地址已连通，但保存配置失败：%s", exc)
-            await self._notify_webhook_configuration_failure(context, cfg, state, str(exc))
+            context.logger.warning("蜂巢论坛通知候选地址已连通，但保存配置失败：%s", safe_err)
+            await self._notify_webhook_configuration_failure(context, cfg, state, safe_err)
             return False
 
         state.set("webhook_registered", True)
@@ -2312,20 +2455,21 @@ class FengchaoSigninPlugin(PluginBase):
     # ------------------------------------------------------------------ 页面 / 手动 API
     async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
         action = str(request.action or "").strip().strip("/").lower()
+        method = str(getattr(request, "method", "GET") or "GET").strip().upper()
         cfg = self._settings(context)
         state = self._state(context)
-        if action == "fengchao_test":
+        if action == "fengchao_test" and method == "POST":
             self._prepare_identity(context, cfg, state)
             return await self._api_test(context, cfg, state)
-        if action == "fengchao_checkin":
+        if action == "fengchao_checkin" and method == "POST":
             self._prepare_identity(context, cfg, state)
             return await self._api_checkin(context, cfg, state)
-        if action == "fengchao_sync":
+        if action == "fengchao_sync" and method == "POST":
             self._prepare_identity(context, cfg, state)
             return await self._api_sync(context, cfg, state)
-        if action == "fengchao_status":
+        if action == "fengchao_status" and method == "GET":
             return self._api_status(state)
-        if action == "page":
+        if action == "page" and method == "GET":
             return {"success": True, "data": self._page_payload(cfg, state)}
         raise KeyError(f"未知操作：{action}")
 

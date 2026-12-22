@@ -100,12 +100,18 @@ class HdkylinHandler(_ISiteHandler):
                         invite_page_url = urljoin(site_url, f"invite.php?id={user_id}")
                     else:
                          logger.error(f"站点 {site_name} 无法获取用户ID")
-                         result["invite_status"]["reason"] = "无法获取用户ID，请检查Cookie或站点是否可访问"
+                         msg = "无法获取用户ID，请检查Cookie或站点是否可访问"
+                         result["invite_status"]["reason"] = msg
+                         result["fetch_failed"] = True
+                         result["error"] = msg
                          return result
 
             except Exception as e:
                  logger.error(f"站点 {site_name} 获取用户ID过程中出错: {str(e)}")
-                 result["invite_status"]["reason"] = f"获取用户信息失败: {str(e)}"
+                 msg = f"获取用户信息失败: {str(e)}"
+                 result["invite_status"]["reason"] = msg
+                 result["fetch_failed"] = True
+                 result["error"] = msg
                  return result
 
             # 2. 访问并解析邀请页面 (`invite.php?id=...`)
@@ -173,11 +179,9 @@ class HdkylinHandler(_ISiteHandler):
                         logger.info(f"站点 {site_name} 没有被邀请者记录")
                         result["invitees"] = []
                     else:
-                        # TODO: 在这里添加解析被邀请人表格行的逻辑
-                        # 因为提供的HTML没有被邀请人数据，暂时留空
-                        # 需要根据实际有数据的HTML确定表头和列顺序
-                        logger.warning(f"站点 {site_name} 检测到可能存在的被邀请人表格，但缺少解析逻辑（需要带数据的HTML）")
-                        result["invitees"] = [] # 暂时返回空列表
+                        result["invitees"] = self._parse_invitee_table(
+                            site_name, invite_page_html, site_url
+                        )
                 else:
                     logger.warning(f"站点 {site_name} 未找到被邀请人表格 (table[border=\"1\"])")
 
@@ -185,12 +189,16 @@ class HdkylinHandler(_ISiteHandler):
                 error_info = f"访问邀请页面网络错误: {str(req_err_invite)}"
                 logger.error(f"站点 {site_name} 处理失败: {error_info}")
                 result["invite_status"]["reason"] = error_info
+                result["fetch_failed"] = True
+                result["error"] = error_info
                 return result
             except Exception as invite_err:
                 error_info = f"解析邀请页面时发生错误: {str(invite_err)}"
                 logger.error(f"站点 {site_name} 处理失败: {error_info}")
                 logger.error(traceback.format_exc())
                 result["invite_status"]["reason"] = error_info
+                result["fetch_failed"] = True
+                result["error"] = error_info
                 # 继续尝试解析商店，但标记解析有问题
                 pass # Continue to bonus parsing
 
@@ -303,6 +311,8 @@ class HdkylinHandler(_ISiteHandler):
             logger.error(error_info)
             logger.error(traceback.format_exc())
             result["invite_status"]["reason"] = error_info # 更新错误信息
+            result["fetch_failed"] = True
+            result["error"] = error_info
             return result
 
     # 辅助方法：从页面解析邀请状态 (移植自NexusPhpHandler._parse_nexusphp_invite_page)

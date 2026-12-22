@@ -3,6 +3,12 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.20] - 2026-12-22
+
+- 修复 `RuleRepository.resolve_rule()` 未被调用导致注册时间豁免规则（`levelRequirementOverrides`）不生效的问题。
+- 修复 `find_level()` 精确匹配与子串匹配混用导致等级误匹配，以及 `_gateway_site`/`_snapshot_user` 丢失 `bonus_per_hour`/`uploads`/`seeding_bonus` 的问题。
+- 修复前端数据陈旧行状态徽章与筛选统计不一致、范围分享率格式化、`ratio` 除零保护、日期解析及 `handle_api` HTTP 方法校验与停用只读约束。
+
 ## [1.0.19] - 2026-12-20
 
 - 优化插件加载速度：复用已解析清单，缓存规则与常用模块，减少重复导入和文件读取。

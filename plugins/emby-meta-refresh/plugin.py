@@ -60,8 +60,12 @@ def _resolve_emby_connection(config: dict[str, Any]) -> tuple[str, str]:
     if selected:
         candidates = [by_key[key] for key in selected if key in by_key]
     else:
-        active = str(payload.get("active_id") or "") if isinstance(payload, dict) else ""
-        candidates = [by_key[active]] if active in by_key else enabled_rows
+        active = str(payload.get("active_id") or "").strip() if isinstance(payload, dict) else ""
+        if active and active in by_key:
+            active_row = by_key[active]
+            candidates = [active_row, *(row for row in enabled_rows if row is not active_row)]
+        else:
+            candidates = enabled_rows
     for row in candidates:
         provider = str(row.get("provider") or row.get("type") or "").strip().lower()
         if provider != "emby":
@@ -91,6 +95,13 @@ _HAN = re.compile(r"[\u3400-\u9fff]")
 _EPISODE_RE = re.compile(r"[Ss](\d{1,2})[Ee](\d{1,3})")
 _EPISODE_CN_RE = re.compile(r"第\s*(?:[0-9]|[十一二三四五六七八九零])+\s*集")
 _SEASON_DIR_RE = re.compile(r"(?i)^(?:season\s*\d+|specials?|s\d{1,2}|第\s*\d+\s*季)$")
+
+
+def _scrub_secret(value: Any, secret: str) -> str:
+    text = str(value or "")
+    if secret and secret in text:
+        return text.replace(secret, "***")
+    return text
 
 
 def _is_chinese(value: Any) -> bool:
@@ -189,10 +200,14 @@ class EmbyMetaRefreshPlugin(PluginBase):
         refresh_type = str(config.get("refresh_type") or "历史记录")
         actor_chi = bool(config.get("actor_chi", False))
         actor_path = str(config.get("actor_path") or "").strip()
-        try:
-            interval = max(0, int(config.get("interval") or 5))
-        except (TypeError, ValueError):
+        raw_interval = config.get("interval")
+        if raw_interval in (None, ""):
             interval = 5
+        else:
+            try:
+                interval = max(0, int(raw_interval))
+            except (TypeError, ValueError):
+                interval = 5
         if not await self._server_selected(context, config):
             return self._finish(
                 context, {"status": "skipped", "reason": "no_selected_emby_server"}
@@ -220,7 +235,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
             "items": [],
             "errors": [],
         }
-        headers = {"Accept": "application/json"}
+        headers = {"Accept": "application/json", "X-Emby-Token": api_key}
         async with httpx.AsyncClient(timeout=30.0, headers=headers, follow_redirects=True) as client:
             state = {
                 "client": client,
@@ -252,9 +267,10 @@ class EmbyMetaRefreshPlugin(PluginBase):
                     summary["updated_people"],
                 )
             except Exception as error:  # noqa: BLE001
+                safe_error = _scrub_secret(error, api_key)
                 summary["status"] = "error"
-                summary["reason"] = f"{type(error).__name__}: {error}"
-                context.logger.warning("Emby 元数据刷新失败：%s", error)
+                summary["reason"] = f"{type(error).__name__}: {safe_error}"
+                context.logger.warning("Emby 元数据刷新失败：%s", safe_error)
 
         if len(episodes_images) > 500:
             del episodes_images[:-500]
@@ -279,7 +295,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
         try:
             history = await context.organizer.history(limit=500)
         except Exception as error:  # noqa: BLE001
-            summary["errors"].append(f"读取整理历史失败：{error}")
+            summary["errors"].append(f"读取整理历史失败：{_scrub_secret(error, state['api_key'])}")
             return
         entries = [
             entry
@@ -309,8 +325,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
             if not is_tv:
                 await self._refresh_history_movie(state, entry, title, path)
             else:
-                season = int(episode_match.group(1)) if episode_match else 0
-                episode = int(episode_match.group(2)) if episode_match else 0
+                season = int(episode_match.group(1)) if episode_match else None
+                episode = int(episode_match.group(2)) if episode_match else None
                 await self._refresh_history_episode(state, title, path, season, episode)
             if state["interval"] and index < len(entries) - 1:
                 await asyncio.sleep(state["interval"])
@@ -343,8 +359,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
         state: dict[str, Any],
         title: str,
         path: str,
-        season: int,
-        episode: int,
+        season: int | None,
+        episode: int | None,
     ) -> None:
         context: PluginContext = state["context"]
         summary = state["summary"]
@@ -364,12 +380,13 @@ class EmbyMetaRefreshPlugin(PluginBase):
             summary["skipped"] += 1
             return
         episodes: list[dict[str, Any]] = []
-        if season > 0:
+        if season is not None:
             response = await self._request(
                 client,
                 "GET",
                 f"{base}/Shows/{series_id}/Episodes",
-                params={"Season": season, "IsMissing": "false", "api_key": api_key},
+                params={"Season": season, "IsMissing": "false"},
+                headers={"X-Emby-Token": api_key},
             )
             if response.status_code == 200:
                 episodes = list((response.json() or {}).get("Items") or [])
@@ -378,30 +395,41 @@ class EmbyMetaRefreshPlugin(PluginBase):
             await self._refresh_item(state, series_id, str(series.get("Name") or title), "Series")
             if state["actor_chi"]:
                 await self._update_people_chi(
-                    state, series_id, str(series.get("Name") or title), "tv", season or None
+                    state, series_id, str(series.get("Name") or title), "tv", season
                 )
             return
         target = None
         for item in episodes:
-            if season and int(item.get("ParentIndexNumber") or 0) != season:
-                continue
-            if episode and int(item.get("IndexNumber") or 0) != episode:
-                continue
+            if season is not None:
+                raw_parent = item.get("ParentIndexNumber")
+                try:
+                    if raw_parent is None or int(raw_parent) != season:
+                        continue
+                except (TypeError, ValueError):
+                    continue
+            if episode is not None:
+                raw_index = item.get("IndexNumber")
+                try:
+                    if raw_index is None or int(raw_index) != episode:
+                        continue
+                except (TypeError, ValueError):
+                    continue
             target = item
             break
         if target is None:
             summary["skipped"] += 1
             return
         episode_id = str(target.get("Id") or "")
+        ep_tag = f"S{season:02d}E{episode:02d}" if season is not None and episode is not None else ""
         await self._refresh_item(
             state,
             episode_id,
-            f"{series.get('Name') or title} S{season:02d}E{episode:02d} {target.get('Name') or ''}".strip(),
+            f"{series.get('Name') or title} {ep_tag} {target.get('Name') or ''}".strip(),
             "Episode",
         )
         if state["actor_chi"]:
             await self._update_people_chi(
-                state, series_id, str(series.get("Name") or title), "tv", season or None
+                state, series_id, str(series.get("Name") or title), "tv", season
             )
 
     @classmethod
@@ -454,8 +482,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 "Recursive": "true",
                 "Limit": 10,
                 "Fields": "ProductionYear,ProviderIds",
-                "api_key": api_key,
             },
+            headers={"X-Emby-Token": api_key},
         )
         if response.status_code >= 400:
             return None
@@ -490,13 +518,13 @@ class EmbyMetaRefreshPlugin(PluginBase):
             f"{base}/Users/{user_id}/Items",
             params={
                 "Limit": 1000,
-                "api_key": api_key,
                 "SortBy": "DateCreated,SortName",
                 "SortOrder": "Descending",
                 "IncludeItemTypes": "Episode,Movie",
                 "Recursive": "true",
                 "Fields": "DateCreated,Overview,PrimaryImageAspectRatio,ProductionYear",
             },
+            headers={"X-Emby-Token": api_key},
         )
         response.raise_for_status()
         rows = list((response.json() or {}).get("Items") or [])
@@ -584,31 +612,41 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 )
 
             if state["actor_chi"]:
-                key = f"{item_type}-{series_name if is_episode else name}"
+                series_id = str(item.get("SeriesId") or "")
+                key = (
+                    f"{item_type}-{series_id or series_name}"
+                    if is_episode
+                    else f"{item_type}-{item_id or name}"
+                )
                 peoples = None
                 if key not in handle_items:
                     peoples = await self._update_people_chi(
                         state,
-                        str(item.get("SeriesId") or item_id) if is_episode else item_id,
+                        series_id or item_id if is_episode else item_id,
                         series_name if is_episode else name,
                         "tv" if is_episode else "movie",
                         item.get("ParentIndexNumber") if is_episode else None,
                     )
+                    if not is_episode:
+                        handle_items[key] = {}
                 if is_episode:
                     item_dicts = handle_items.get(key, {})
                     item_ids = list(item_dicts.get("itemIds") or [])
                     item_actors = item_dicts.get("actors") or []
                     item_ids.append(item_id)
-                    handle_items[key] = {
-                        "itemIds": item_ids,
-                        "actors": peoples or item_actors,
-                    }
+                    entry_data: dict[str, Any] = {"itemIds": item_ids}
+                    resolved_actors = peoples if peoples else item_actors
+                    if resolved_actors:
+                        entry_data["actors"] = resolved_actors
+                    handle_items[key] = entry_data
 
         for value in handle_items.values():
             if not value:
                 continue
             item_ids = value.get("itemIds") or []
             item_actors = value.get("actors") or []
+            if not item_actors:
+                continue
             for item_id in item_ids:
                 try:
                     item_info = await self._get_item_info_raw(
@@ -625,11 +663,13 @@ class EmbyMetaRefreshPlugin(PluginBase):
                         locked.append("Cast")
                     item_info["LockedFields"] = locked
                     flag = await self._set_iteminfo(client, base, api_key, item_id, item_info)
-                    summary["updated_people"] += 1
+                    if flag:
+                        summary["updated_people"] += 1
                     context.logger.info("最新媒体 %s 演员信息完成 %s", item_id, flag)
                 except Exception as error:  # noqa: BLE001
-                    summary["errors"].append(f"剧集演员写入失败 {item_id}: {error}")
-                    context.logger.warning("剧集演员写入失败：%s - %s", item_id, error)
+                    safe_error = _scrub_secret(error, api_key)
+                    summary["errors"].append(f"剧集演员写入失败 {item_id}: {safe_error}")
+                    context.logger.warning("剧集演员写入失败：%s - %s", item_id, safe_error)
 
     # ------------------------------------------------------------------ 演员中文
 
@@ -731,7 +771,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 locked.append("Cast")
             item_info["LockedFields"] = locked
             flag = await self._set_iteminfo(client, base, api_key, item_id, item_info)
-            summary["updated_people"] += 1
+            if flag:
+                summary["updated_people"] += 1
             context.logger.info("更新媒体 %s 演员信息完成 %s", item_name, flag)
         else:
             context.logger.info("媒体 %s 演员信息无需更新", item_name)
@@ -836,7 +877,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 context.logger.debug("人物 %s 未找到中文数据", people.get("Name"))
                 return None
         except Exception as error:  # noqa: BLE001
-            context.logger.warning("更新人物信息失败：%s - %s", people.get("Name"), error)
+            context.logger.warning("更新人物信息失败：%s - %s", people.get("Name"), _scrub_secret(error, api_key))
         return None
 
     async def _tmdb_person(
@@ -941,7 +982,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         try:
             content = await context.media.download_image(image_url)
         except Exception as error:  # noqa: BLE001
-            context.logger.warning("下载人物图片失败：%s - %s", item_id, error)
+            context.logger.warning("下载人物图片失败：%s - %s", item_id, _scrub_secret(error, api_key))
+            return
+        if not content:
             return
         content_type = "image/jpeg"
         if content.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -969,16 +1012,15 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 client,
                 "POST",
                 f"{base}/Items/{item_id}/Images/Primary",
-                params={"api_key": api_key},
                 content=content,
-                headers={"Content-Type": content_type},
+                headers={"Content-Type": content_type, "X-Emby-Token": api_key},
             )
             if response.status_code not in (200, 204):
                 context.logger.warning(
                     "更新人物图片失败：%s HTTP %s", item_id, response.status_code
                 )
         except Exception as error:  # noqa: BLE001
-            context.logger.warning("更新人物图片失败：%s - %s", item_id, error)
+            context.logger.warning("更新人物图片失败：%s - %s", item_id, _scrub_secret(error, api_key))
 
     # ------------------------------------------------------------------ Emby HTTP
 
@@ -1027,7 +1069,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         return response
 
     async def _user_id(self, client: httpx.AsyncClient, base: str, api_key: str) -> str:
-        response = await self._request(client, "GET", f"{base}/Users", params={"api_key": api_key})
+        response = await self._request(
+            client, "GET", f"{base}/Users", headers={"X-Emby-Token": api_key}
+        )
         if response.status_code != 200:
             return ""
         rows = list(response.json() or [])
@@ -1049,11 +1093,17 @@ class EmbyMetaRefreshPlugin(PluginBase):
         *,
         fields: str = "",
     ) -> dict[str, Any]:
-        params: dict[str, Any] = {"api_key": api_key}
+        params: dict[str, Any] = {}
         if fields:
             params["Fields"] = fields
         path = f"{base}/Users/{user_id}/Items/{item_id}" if user_id else f"{base}/Items/{item_id}"
-        response = await self._request(client, "GET", path, params=params)
+        response = await self._request(
+            client,
+            "GET",
+            path,
+            params=params or None,
+            headers={"X-Emby-Token": api_key},
+        )
         if response.status_code != 200:
             return {}
         payload = response.json()
@@ -1072,7 +1122,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 client,
                 "POST",
                 f"{base}/Items/{item_id}",
-                params={"api_key": api_key, "reqformat": "json"},
+                params={"reqformat": "json"},
+                headers={"X-Emby-Token": api_key},
                 json=item_info,
             )
             if response.status_code in (200, 204):
@@ -1105,8 +1156,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
                     "ImageRefreshMode": "FullRefresh",
                     "ReplaceAllMetadata": meta_flag,
                     "ReplaceAllImages": image_flag,
-                    "api_key": api_key,
                 },
+                headers={"X-Emby-Token": api_key},
             )
             if response.status_code >= 400:
                 raise RuntimeError(f"HTTP {response.status_code}")
@@ -1115,7 +1166,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 summary["items"].append(item_id)
         except Exception as error:  # noqa: BLE001
             summary["failed"] += 1
-            detail = str(error).strip()
+            detail = _scrub_secret(error, api_key).strip()
             text = f"{type(error).__name__}{': ' + detail if detail else ''}"
             if len(summary["errors"]) < 10:
                 summary["errors"].append(f"{item_id}: {text}")

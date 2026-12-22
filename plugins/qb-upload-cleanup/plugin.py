@@ -34,7 +34,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
         errors.append("请先在插件配置中开启「启用上传后联动清理」")
     if not _downloader_ids(config):
         errors.append("请选择「qBittorrent 下载器」")
-    if str(config.get("scan_roots") or "").strip():
+    if _split_values(config.get("scan_roots")):
         _, _, roots = _settings(config)
         if not roots:
             errors.append("「清理范围目录」需填写至少一个绝对路径（以 / 开头）")
@@ -81,12 +81,15 @@ def _task_tags(task: dict[str, Any]) -> set[str]:
     return {value.strip().casefold() for value in values if value.strip()}
 
 
-def _settings(config: dict[str, Any]) -> tuple[set[str], set[str], list[str]]:
+def _settings(config: dict[str, Any]) -> tuple[set[str], set[str], list[str] | None]:
     required = {item.casefold() for item in _split_values(config.get("required_tags"))}
     excluded = {item.casefold() for item in _split_values(config.get("exclude_tags"))}
+    raw_roots = _split_values(config.get("scan_roots"))
+    if not raw_roots:
+        return required, excluded, None
     roots = [
         path
-        for path in (_norm_path(item) for item in _split_values(config.get("scan_roots")))
+        for path in (_norm_path(item) for item in raw_roots)
         if path.startswith("/")
     ]
     return required, excluded, roots
@@ -110,9 +113,11 @@ def _tag_allowed(
     return True
 
 
-def _under_any(path: str, roots: list[str]) -> bool:
-    if not roots:
+def _under_any(path: str, roots: list[str] | None) -> bool:
+    if roots is None:
         return True
+    if not roots:
+        return False
     for root in roots:
         if path == root or path.startswith(root.rstrip("/") + "/"):
             return True
@@ -295,6 +300,9 @@ class QbUploadCleanupPlugin(PluginBase):
         if not source or not source.startswith("/"):
             return {"status": "skipped", "reason": "missing_source"}
         required, excluded, roots = _settings(context.config)
+        if roots is not None and not roots:
+            context.logger.warning("「清理范围目录」配置无效（无有效绝对路径），已跳过本次清理")
+            return {"status": "skipped", "reason": "invalid_scan_roots"}
         if not _under_any(source, roots):
             return {"status": "skipped", "reason": "outside_scan_roots"}
         if os.path.lexists(source):
@@ -315,7 +323,9 @@ class QbUploadCleanupPlugin(PluginBase):
                 if not _is_completed(task):
                     continue
                 save_path = _norm_path(task.get("save_path"))
-                if not save_path or not source.startswith(save_path.rstrip("/") + "/"):
+                if not save_path or not (
+                    source == save_path or source.startswith(save_path.rstrip("/") + "/")
+                ):
                     continue
                 if not _tag_allowed(task, required, excluded):
                     continue
@@ -324,13 +334,17 @@ class QbUploadCleanupPlugin(PluginBase):
                     continue
                 if files:
                     full_paths = [_local_path(save_path, item) for item in files]
-                    matched = source in full_paths
+                    source_prefix = source.rstrip("/") + "/"
+                    matched = any(p == source or p.startswith(source_prefix) for p in full_paths)
                     files_total = len(full_paths)
                     files_missing = sum(1 for item in full_paths if not os.path.lexists(item))
                     all_missing = files_missing == files_total
                 else:
-                    content = _local_path(save_path, str(task.get("name") or ""))
-                    matched = source == content or source.startswith(content + "/")
+                    task_name = str(task.get("name") or "").strip()
+                    if not task_name:
+                        continue
+                    content = _local_path(save_path, task_name)
+                    matched = source == content or source.startswith(content.rstrip("/") + "/")
                     files_total = 1
                     files_missing = 1 if (content and not os.path.lexists(content)) else 0
                     all_missing = files_missing == 1
@@ -411,6 +425,9 @@ class QbUploadCleanupPlugin(PluginBase):
     ) -> tuple[list[dict[str, Any]], int, list[str], dict[str, str]]:
         config = context.config
         required, excluded, roots = _settings(config)
+        if roots is not None and not roots:
+            context.logger.warning("「清理范围目录」配置无效（无有效绝对路径），已跳过本次扫描")
+            return [], 0, [], {}
         downloader_ids = _downloader_ids(config)
         if not downloader_ids:
             return [], 0, [], {}
@@ -439,7 +456,10 @@ class QbUploadCleanupPlugin(PluginBase):
                     if files_missing < files_total:
                         continue
                 else:
-                    content = _local_path(save_path, str(task.get("name") or ""))
+                    task_name = str(task.get("name") or "").strip()
+                    if not task_name:
+                        continue
+                    content = _local_path(save_path, task_name)
                     if not content or os.path.lexists(content):
                         continue
                     files_total = 1
@@ -599,7 +619,7 @@ class QbUploadCleanupPlugin(PluginBase):
             "downloader_names": [names.get(item, item) for item in downloader_ids],
             "required_tags": sorted(required),
             "exclude_tags": sorted(excluded),
-            "scan_roots": roots,
+            "scan_roots": roots or [],
             "stats": {
                 "total": int(stats.get("total") or 0),
                 "removed": int(stats.get("removed") or 0),

@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-calendar-check-outline",
   "api_version": 2,
@@ -9,7 +9,8 @@
   "permissions": [
     "notification:send",
     "http:public",
-    "site:read"
+    "site:read",
+    "site:statistics_read"
   ],
   "capabilities": [
     "scheduled_task",

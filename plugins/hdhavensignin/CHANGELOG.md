@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.3.3] - 2026-12-22
+
+- 修复 `cf_solved`/`cf_clearance` 持久化检查位于 `checkin()`/`get_account_info()` 之前导致永不执行的 Bug，以及配置 Cookie 存在时始终忽略 `session_cookie` 中已过盾 `cf_clearance` 的问题。
+- 修复 `SimulatedBrowser` 未吸收响应 `Set-Cookie` 及多个 `Set-Cookie` 响应头互相覆盖的问题。
+- 补齐 `manifest.json` 的 `hdhavensignin.retry` 事件与 `event_consumer` 能力并放开重试延迟上限；修复签到奖励误用总积分余额、`cf` 接口超时配置、`onlyonce` 门控与非法 Cron 死循环问题。
+
 ## [1.3.2] - 2026-12-22
 
 - 签到失败通知固定附加一句「未完成原因」提示：`未完成原因：站点检测到网络环境变化：请在与插件相同的代理节点下重新登录并完成人机验证，再更新 Cookie`，方便用户一眼判断失败后该怎么做（无需再对照站点的 `SESSION_VERIFY_REQUIRED` 报错原文）。

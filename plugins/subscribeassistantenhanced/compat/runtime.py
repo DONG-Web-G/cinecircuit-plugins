@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import hashlib
 import json
 import sys
@@ -11,10 +12,42 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
+_RUNTIME_VAR: contextvars.ContextVar[Optional["Runtime"]] = contextvars.ContextVar(
+    "_sae_runtime", default=None
+)
 _RUNTIME: Optional["Runtime"] = None
 _LOCK = threading.RLock()
 
 MAX_STATE_BYTES = 200_000
+
+
+def read_state_data(ns: Any, key: str, default: Any = None) -> Any:
+    """从插件状态命名空间读取数据，自动重组分块记录。"""
+    name = str(key)
+    try:
+        record = ns.get("k:" + name)
+    except Exception:
+        return default
+    if record is None:
+        return default
+    if isinstance(record, dict) and record.get("__chunked__"):
+        try:
+            count = int(record.get("count") or 0)
+            parts = []
+            for i in range(count):
+                chunk = ns.get(f"c:{name}:{i}")
+                if not isinstance(chunk, str):
+                    return default
+                parts.append(chunk)
+            raw = base64.b64decode("".join(parts)).decode("utf-8")
+            return json.loads(raw)
+        except Exception:
+            return default
+    try:
+        # 读取后复制一份，避免调用方就地修改污染存储对象（每次读取均为新对象）
+        return json.loads(json.dumps(record, ensure_ascii=False, default=str))
+    except Exception:
+        return record
 
 
 class Runtime:
@@ -60,32 +93,11 @@ class Runtime:
         return scope
 
     def get_data(self, key: str, default: Any = None) -> Any:
-        name = str(key)
         try:
             ns = self._data_ns()
-            record = ns.get("k:" + name)
         except Exception:
             return default
-        if record is None:
-            return default
-        if isinstance(record, dict) and record.get("__chunked__"):
-            try:
-                count = int(record.get("count") or 0)
-                parts = []
-                for i in range(count):
-                    chunk = ns.get(f"c:{name}:{i}")
-                    if not isinstance(chunk, str):
-                        return default
-                    parts.append(chunk)
-                raw = base64.b64decode("".join(parts)).decode("utf-8")
-                return json.loads(raw)
-            except Exception:
-                return default
-        try:
-            # 读取后复制一份，避免调用方就地修改污染存储对象（每次读取均为新对象）
-            return json.loads(json.dumps(record, ensure_ascii=False, default=str))
-        except Exception:
-            return record
+        return read_state_data(ns, key, default)
 
     def save_data(self, key: str, value: Any) -> None:
         name = str(key)
@@ -155,13 +167,16 @@ class Runtime:
 
 def set_runtime(runtime: Runtime) -> Runtime:
     global _RUNTIME
+    _RUNTIME_VAR.set(runtime)
     with _LOCK:
         _RUNTIME = runtime
     return runtime
 
 
 def current_runtime() -> Runtime:
-    rt = _RUNTIME
+    rt = _RUNTIME_VAR.get()
+    if rt is None:
+        rt = _RUNTIME
     if rt is None:
         raise RuntimeError("插件运行时尚未初始化")
     return rt

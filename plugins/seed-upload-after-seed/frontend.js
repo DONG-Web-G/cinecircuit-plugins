@@ -14,10 +14,12 @@ export function install(sdk) {
       const onChange = (ev) => { mobile.value = !!ev.matches; };
       if (mq.addEventListener) mq.addEventListener("change", onChange);
       else if (mq.addListener) mq.addListener(onChange);
-      onUnmounted(() => {
-        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
-        else if (mq.removeListener) mq.removeListener(onChange);
-      });
+      if (typeof onUnmounted === "function") {
+        onUnmounted(() => {
+          if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+          else if (mq.removeListener) mq.removeListener(onChange);
+        });
+      }
     }
     return mobile;
   }
@@ -131,7 +133,7 @@ export function install(sdk) {
       const actionError = ref("");
 
       onMounted(() => state.start());
-      onUnmounted(() => state.stop());
+      if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
 
       const doScan = async () => {
         if (scanning.value || clearing.value) return;
@@ -472,7 +474,7 @@ export function install(sdk) {
       const src = String(p.seed_dir || "").trim();
       const dst = String(p.upload_dir || "").trim();
       // 名称里不能出现解析分隔符（| 和 =>/->/=），避免破坏「名称 | 类型 | 源 => 目标」格式
-      const name = String(p.name || "").replace(/\|/g, "/").replace(/=>|->|=/, "-").trim();
+      const name = String(p.name || "").replace(/\|/g, "/").replace(/=>|->|=/g, "-").trim();
       const mtype = String(p.media_type || "").trim();
       const prefix = [];
       if (name) prefix.push(name);
@@ -713,14 +715,8 @@ export function install(sdk) {
       const SchemaFields = ui.SchemaFields;
       const mobile = useMobile(760);
 
-      // 目录对编辑状态：一开始就用 modelValue.dir_pairs 解析成行
+      // 目录对编辑状态：一开始就用 modelValue.dir_pairs 解析成行（为空时保持为空，不注入硬编码示例行）
       const pairs = ref(parsePairsText(props.modelValue && props.modelValue.dir_pairs));
-      if (!pairs.value.length) {
-        pairs.value = [
-          { name: "电视剧", media_type: "tv", seed_dir: "/media1/downloads/seed", upload_dir: "/media1/downloads/115" },
-          { name: "电影", media_type: "movie", seed_dir: "/media2/downloads/seed", upload_dir: "/media2/downloads/115" },
-        ];
-      }
       const lastEmitted = ref(String((props.modelValue && props.modelValue.dir_pairs) || ""));
       // 重装/升级后配置可能被 CC 清空：若插件状态里有备份则可一键恢复
       const backupInfo = ref(null);

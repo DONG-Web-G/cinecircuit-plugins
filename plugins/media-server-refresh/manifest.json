@@ -1,7 +1,7 @@
 {
   "id": "media-server-refresh",
   "name": "媒体库服务器刷新",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "入库后自动刷新Emby/Jellyfin/Plex服务器海报墙。",
   "icon": "mdi-refresh",
   "api_version": 1,

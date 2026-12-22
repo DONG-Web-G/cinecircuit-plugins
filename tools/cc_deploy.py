@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import sys
 import tempfile
 import time
@@ -46,15 +47,30 @@ def main():
         fail(f"sha256 mismatch: {digest} != {expected_sha}")
 
     with zipfile.ZipFile(zip_path) as archive:
-        names = archive.namelist()
-        if "manifest.json" not in names:
+        infos = archive.infolist()
+        names = [info.filename for info in infos]
+        for info in infos:
+            name = info.filename
+            if name.startswith("/") or "\\" in name or ".." in Path(name).parts:
+                fail(f"unsafe zip entry: {name}")
+            if stat.S_ISLNK(info.external_attr >> 16):
+                fail(f"symlink zip entry not allowed: {name}")
+        manifest_entry = None
+        strip_prefix = ""
+        if "manifest.json" in names:
+            manifest_entry = "manifest.json"
+        else:
+            top_dirs = {n.split("/", 1)[0] for n in names if "/" in n}
+            if len(top_dirs) == 1:
+                prefix = next(iter(top_dirs)) + "/"
+                if f"{prefix}manifest.json" in names and all(n.startswith(prefix) for n in names):
+                    manifest_entry = f"{prefix}manifest.json"
+                    strip_prefix = prefix
+        if not manifest_entry:
             fail("manifest.json missing from zip")
-        archive_manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+        archive_manifest = json.loads(archive.read(manifest_entry).decode("utf-8"))
         if archive_manifest.get("id") != plugin_id or archive_manifest.get("version") != version:
             fail("zip manifest id/version mismatch")
-        for name in names:
-            if name.startswith("/") or ".." in Path(name).parts:
-                fail(f"unsafe zip entry: {name}")
 
     target = PLUGINS_DIR / plugin_id
     if not target.exists():
@@ -77,17 +93,20 @@ def main():
     shutil.copytree(target, backup_dir)
     shutil.copy2(DB_PATH, db_backup)
 
-    temp_dir = Path(tempfile.mkdtemp(prefix=f"plugin-{plugin_id}-"))
+    temp_dir = Path(tempfile.mkdtemp(prefix=f"plugin-{plugin_id}-", dir=PLUGINS_DIR))
+    replaced_target = False
     try:
         with zipfile.ZipFile(zip_path) as archive:
             archive.extractall(temp_dir)
-        shutil.rmtree(target)
-        shutil.copytree(temp_dir, target)
-        for path in target.rglob("*"):
+        extracted_root = temp_dir / strip_prefix.rstrip("/") if strip_prefix else temp_dir
+        for path in extracted_root.rglob("*"):
             if path.is_file():
-                os.chmod(path, 0o755)
+                os.chmod(path, 0o644)
             elif path.is_dir():
                 os.chmod(path, 0o755)
+        shutil.rmtree(target)
+        replaced_target = True
+        shutil.move(str(extracted_root), str(target))
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
         conn.execute(
             "UPDATE plugin_installations SET version = ?, manifest_json = ?, "
@@ -107,6 +126,16 @@ def main():
             "FROM plugin_installations WHERE id = ?",
             (plugin_id,),
         ).fetchone()
+    except Exception as exc:
+        conn.rollback()
+        if replaced_target:
+            try:
+                if target.exists():
+                    shutil.rmtree(target)
+                shutil.copytree(backup_dir, target)
+            except Exception:
+                pass
+        fail(f"deploy failed and rolled back: {exc}")
     finally:
         conn.close()
         shutil.rmtree(temp_dir, ignore_errors=True)

@@ -1,13 +1,14 @@
 {
   "id": "downloadsitetag",
   "name": "下载任务分类与标签",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "自动给下载任务分类与打站点标签、剧集名称标签",
   "icon": "mdi-tag-text-outline",
   "api_version": 1,
   "entrypoint": "plugin:DownloadSiteTagPlugin",
   "permissions": [
-    "downloader:read"
+    "downloader:read",
+    "media:discover"
   ],
   "capabilities": [
     "scheduled_task"
@@ -76,8 +77,8 @@
         "description": "任务推送到下载器后延迟执行补全，多个任务会自动合并为一次；0 表示立即执行。",
         "default": 15,
         "validation": {
-          "min": 0,
-          "max": 300
+          "minimum": 0,
+          "maximum": 300
         },
         "span": 2,
         "icon": "mdi-timer-outline"

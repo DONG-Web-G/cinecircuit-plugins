@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.13] - 2026-12-22
+
+- 修复 `sync_retry` 遇到本地统计未就绪时未清除 `sync_at` 导致的 30 秒无限重试死循环，以及清空 `api_key` 或关闭推送后残留重试的问题。
+- 支持优先通过 `sites.list_statistics()` 及 `account_statistics` 采集真实做种数/做种体积/用户名/等级（补充 `site:statistics_read` 权限）。
+- 补齐 `run_once` 开关消费，修复历史记录时区偏差与脏数据中断清理、Webhook 错误日志 Token 脱敏及 `handle_api` HTTP 方法校验。
+
 ## [1.0.12] - 2026-12-22
 
 - 修复运行记录状态失真：`_dispatch` 改为按各步骤真实返回值（签到/同步/强制刷新/通知配置同步是否成功）生成摘要，全部失败时记 `failed`，部分失败时返回 `partial`，不再把「已调度」当「执行成功」。

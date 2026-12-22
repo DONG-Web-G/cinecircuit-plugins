@@ -74,6 +74,8 @@ class MediaType(str, Enum):
         }
         return mapping.get(text, cls.UNKNOWN)
 
+    from_any = from_agent
+
 
 class MediaSource(str, Enum):
     def __str__(self) -> str:
@@ -98,6 +100,8 @@ class MediaSource(str, Enum):
         }
         return mapping.get(text, cls.UNKNOWN)
 
+    from_any = from_agent
+
 
 class EventType(str, Enum):
     def __str__(self) -> str:
@@ -111,8 +115,12 @@ class EventType(str, Enum):
     SiteRefreshed = "SiteRefreshed"
     DownloadAdded = "DownloadAdded"
     DownloadComplete = "DownloadComplete"
+    DownloadFileDeleted = "DownloadFileDeleted"
     SubscribeAdded = "SubscribeAdded"
+    SubscribeDeleted = "SubscribeDeleted"
+    SubscribeModified = "SubscribeModified"
     SubscribeComplete = "SubscribeComplete"
+    PluginDataReset = "PluginDataReset"
     StorageAurora = "StorageAurora"
     OrganizerCompleted = "OrganizerCompleted"
     MetadataScraped = "MetadataScraped"

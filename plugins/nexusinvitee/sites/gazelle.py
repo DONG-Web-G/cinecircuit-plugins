@@ -55,11 +55,16 @@ class GazelleHandler(_ISiteHandler):
         try:
             page = get(session, url, "user.php?action=invite")
         except requests.RequestException as err:
-            result["invite_status"]["reason"] = f"访问邀请页面失败：{err}"
+            msg = f"访问邀请页面失败：{err}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
         reason = classify(page)
         if reason:
             result["invite_status"]["reason"] = reason
+            result["fetch_failed"] = True
+            result["error"] = reason
             return result
         soup = BeautifulSoup(page.text, "html.parser")
         text = re.sub(r"\s+", " ", soup.get_text(" "))

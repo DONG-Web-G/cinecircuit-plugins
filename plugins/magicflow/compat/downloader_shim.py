@@ -30,10 +30,57 @@ class _AttrDict(dict):
             raise AttributeError(key) from None
 
 
+def _flatten_hashes(*values: Any) -> List[str]:
+    out: List[str] = []
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, (list, tuple, set)):
+            out.extend(_flatten_hashes(*value))
+        else:
+            for part in str(value).split("|"):
+                s = part.strip()
+                if s:
+                    out.append(s)
+    return list(dict.fromkeys(out))
+
+
+def _normalize_tags(tags: Any) -> List[str]:
+    if tags is None:
+        return []
+    if isinstance(tags, (list, tuple, set)):
+        out: List[str] = []
+        for item in tags:
+            out.extend(_normalize_tags(item))
+        return list(dict.fromkeys(out))
+    return [t.strip() for t in str(tags).split(",") if t.strip()]
+
+
 def _join_hashes(value: Any) -> str:
-    if isinstance(value, (list, tuple, set)):
-        return "|".join(str(item) for item in value if str(item or "").strip())
-    return str(value or "")
+    return "|".join(_flatten_hashes(value))
+
+
+class _AddTorrentResult(tuple):
+    """兼容 (ok, [hash]) 二元组解包与 .hashString 属性访问。"""
+
+    def __new__(
+        cls,
+        ok: bool,
+        hashes: List[str],
+        *,
+        hash_string: str = "",
+        tid: Any = None,
+        name: Any = None,
+    ) -> "_AddTorrentResult":
+        clean_hashes = [str(h) for h in (hashes or []) if str(h or "").strip()]
+        obj = super().__new__(cls, (bool(ok), clean_hashes))
+        obj.hashString = str(hash_string or (clean_hashes[0] if clean_hashes else ""))
+        obj.id = tid
+        obj.name = name
+        return obj
+
+    def __bool__(self) -> bool:
+        return bool(self[0])
 
 
 def _cc_downloaders() -> List[Dict[str, Any]]:
@@ -244,9 +291,14 @@ class QbLikeClient:
         self._request("POST", "/api/v2/torrents/resume", data={"hashes": str(hashes or "")})
 
     def torrents_recheck(self, hashes: Any = "", **kwargs: Any) -> None:
-        if isinstance(hashes, (list, tuple, set)):
-            hashes = "|".join(str(h) for h in hashes)
-        self._request("POST", "/api/v2/torrents/recheck", data={"hashes": str(hashes or "")})
+        del kwargs
+        self._request("POST", "/api/v2/torrents/recheck", data={"hashes": _join_hashes(hashes)})
+
+    def torrents_reannounce(self, torrent_hashes: Any = None, hashes: Any = None, **kwargs: Any) -> None:
+        del kwargs
+        target = torrent_hashes if torrent_hashes is not None else hashes
+        hs = _join_hashes(target) if target is not None else "all"
+        self._request("POST", "/api/v2/torrents/reannounce", data={"hashes": hs or "all"})
 
     def torrents_delete(self, delete_files: bool = False, hashes: Any = "", **kwargs: Any) -> None:
         if isinstance(hashes, (list, tuple, set)):
@@ -349,7 +401,8 @@ class TransmissionClient:
         return {}
 
     def get_torrents(self, ids: Any = None, tags: Any = None) -> Tuple[List[Dict[str, Any]], Optional[str]]:
-        del ids, tags
+        wanted_ids = {h.lower() for h in _flatten_hashes(ids)} if ids is not None else set()
+        wanted_tags = set(_normalize_tags(tags)) if tags is not None else set()
         try:
             args = self.call("torrent-get", {"fields": [
                 "id", "hashString", "name", "totalSize", "percentDone", "status", "uploadRatio",
@@ -359,9 +412,15 @@ class TransmissionClient:
             ]})
             rows = []
             for t in args.get("torrents") or []:
+                h = str(t.get("hashString") or "").lower()
+                if wanted_ids and h not in wanted_ids:
+                    continue
+                labels = [str(lb).strip() for lb in (t.get("labels") or []) if str(lb or "").strip()]
+                if wanted_tags and not any(tag in labels for tag in wanted_tags):
+                    continue
                 rows.append({
-                    "hash": str(t.get("hashString") or "").lower(),
-                    "hash_string": str(t.get("hashString") or "").lower(),
+                    "hash": h,
+                    "hash_string": h,
                     "name": t.get("name") or "",
                     "size": t.get("totalSize") or 0,
                     "progress": t.get("percentDone") or 0,
@@ -378,7 +437,7 @@ class TransmissionClient:
                     "num_seeds": t.get("peersConnected") or 0,
                     "tracker": (t.get("trackers") or [{}])[0].get("announce") or "" if t.get("trackers") else "",
                     "save_path": t.get("downloadDir") or "",
-                    "tags": ",".join(t.get("labels") or []),
+                    "tags": ",".join(labels),
                     "left_until_done": t.get("leftUntilDone") or 0,
                     "eta": t.get("eta"),
                     "error": t.get("error"),
@@ -412,15 +471,14 @@ class TransmissionClient:
                     is_paused: bool = True, category: str = "", tag: Any = None,
                     upload_limit: Any = None, download_limit: Any = None,
                     ignore_category_check: bool = False, **kwargs: Any) -> Any:
-        del category, tag, ignore_category_check, kwargs
+        del category, ignore_category_check, kwargs
         try:
-            args: Dict[str, Any] = {"download-dir": str(download_dir or "")}
-            labels_list = []
-            for src in (labels,):
-                if isinstance(src, (list, tuple, set)):
-                    labels_list = [str(x) for x in src if str(x)]
-                elif src:
-                    labels_list = [str(src)]
+            args: Dict[str, Any] = {"paused": bool(is_paused)}
+            dl_dir = str(download_dir or "").strip()
+            if dl_dir:
+                args["download-dir"] = dl_dir
+            effective_labels = tag if tag is not None else labels
+            labels_list = _normalize_tags(effective_labels)
             if labels_list:
                 args["labels"] = labels_list
             if isinstance(content, str) and content.startswith("magnet:"):
@@ -430,17 +488,34 @@ class TransmissionClient:
                 args["metainfo"] = base64.b64encode(bytes(raw)).decode("ascii")
             res = self.call("torrent-add", args)
             added = res.get("torrent-added") or res.get("torrent-duplicate") or {}
+            if not added:
+                return None
             hash_str = str(added.get("hashString") or "").lower()
-            return _Conf(hashString=hash_str, id=added.get("id"), name=added.get("name"))
+            if hash_str and (upload_limit is not None or download_limit is not None):
+                try:
+                    self.change_torrent(
+                        hash_string=hash_str,
+                        upload_limit=upload_limit,
+                        download_limit=download_limit,
+                    )
+                except Exception:
+                    pass
+            return _AddTorrentResult(
+                True,
+                [hash_str] if hash_str else [],
+                hash_string=hash_str,
+                tid=added.get("id"),
+                name=added.get("name"),
+            )
         except Exception:
             return None
 
     def _modify(self, method: str, ids: Any, **fields: Any) -> bool:
         try:
-            if not isinstance(ids, (list, tuple, set)):
-                ids = [ids]
-            ids = [str(i) for i in ids if i]
-            self.call(method, {"ids": ids, **fields})
+            hash_list = _flatten_hashes(ids)
+            if not hash_list:
+                return False
+            self.call(method, {"ids": hash_list, **fields})
             return True
         except Exception:
             return False
@@ -463,19 +538,25 @@ class TransmissionClient:
         return self._modify("torrent-verify", ids if ids is not None else hashes)
 
     def set_torrents_tag(self, ids: Any = None, tags: Any = None, hashes: Any = None, **kwargs: Any) -> bool:
+        """追加语义：保留种子原有 labels 并合并新标签（与 MoviePilot replace_torrent_tags 契约一致）。"""
         del kwargs
-        target = ids if ids is not None else hashes
-        if isinstance(tags, str):
-            tags = [t.strip() for t in tags.split(",") if t.strip()]
-        return self._modify("torrent-set", target, labels=[str(t) for t in (tags or [])])
+        target = _flatten_hashes(ids if ids is not None else hashes)
+        if not target:
+            return False
+        new_tags = _normalize_tags(tags)
+        if not new_tags:
+            return True
+        ok = True
+        for h in target:
+            cur = self.get_torrent(h) or {}
+            old = _normalize_tags(cur.get("tags") or "")
+            merged = list(dict.fromkeys(old + new_tags))
+            if not self._modify("torrent-set", [h], labels=merged):
+                ok = False
+        return ok
 
     def add_torrent_tag(self, hash_string: str, tags: Any) -> bool:
-        cur = self.get_torrent(hash_string) or {}
-        old = [t.strip() for t in str(cur.get("tags") or "").split(",") if t.strip()]
-        if isinstance(tags, str):
-            tags = [t.strip() for t in tags.split(",") if t.strip()]
-        merged = list(dict.fromkeys(old + [str(t) for t in (tags or [])]))
-        return self._modify("torrent-set", hash_string, labels=merged)
+        return self.set_torrents_tag(ids=[hash_string], tags=tags)
 
     def change_torrent(self, hash_string: str = "", upload_limit: Any = None,
                        download_limit: Any = None, **kwargs: Any) -> bool:
@@ -484,15 +565,21 @@ class TransmissionClient:
         if upload_limit is not None:
             try:
                 val = int(float(upload_limit))
-                fields["uploadLimit"] = int(val * 1024) if val > 0 else 100000
-                if val <= 0:
-                    fields["seedRatioLimit"] = 0
+                if val > 0:
+                    fields["uploadLimit"] = val
+                    fields["uploadLimited"] = True
+                else:
+                    fields["uploadLimited"] = False
             except Exception:
                 pass
         if download_limit is not None:
             try:
                 val = int(float(download_limit))
-                fields["downloadLimit"] = int(val * 1024) if val > 0 else 100000
+                if val > 0:
+                    fields["downloadLimit"] = val
+                    fields["downloadLimited"] = True
+                else:
+                    fields["downloadLimited"] = False
             except Exception:
                 pass
         if not fields:
@@ -557,10 +644,11 @@ class _DownloaderExecutorWrapper:
                     tag: Any = None, category: str = "", upload_limit: Any = None,
                     download_limit: Any = None, cookie: Any = None, user_agent: Any = None,
                     proxies: Any = None, ignore_category_check: bool = False, **kwargs: Any) -> Any:
-        del cookie, user_agent, proxies, kwargs
+        del cookie, user_agent, proxies
         inst = self._svc.instance
+        labels = tag if tag is not None else kwargs.get("labels")
         if self._svc.type == "qbittorrent":
-            tags = tag
+            tags = labels
             files = None
             data: Dict[str, Any] = {
                 "savepath": str(download_dir or ""),
@@ -568,9 +656,9 @@ class _DownloaderExecutorWrapper:
                 "autoTMM": "false",
             }
             if tags:
-                if isinstance(tags, (list, tuple, set)):
-                    tags = ",".join(str(t) for t in tags if str(t).strip())
-                data["tags"] = str(tags)
+                tags_list = _normalize_tags(tags)
+                if tags_list:
+                    data["tags"] = ",".join(tags_list)
             if category and not ignore_category_check:
                 data["category"] = str(category)
             if isinstance(content, str) and (content.startswith("magnet:") or content.startswith("http")):
@@ -582,7 +670,7 @@ class _DownloaderExecutorWrapper:
                 r = inst._request("POST", "/api/v2/torrents/add", data=data, files=files)
                 ok = "fail" not in (r.text or "").lower()
                 if not ok:
-                    return (False, [])
+                    return _AddTorrentResult(False, [])
                 # 解析新种 infohash：magnet 直接取 xt，种子字节本地算 info hash
                 hash_string = ""
                 if isinstance(content, str) and content.startswith("magnet:"):
@@ -622,45 +710,65 @@ class _DownloaderExecutorWrapper:
                             )
                     except Exception:
                         pass
-                return (True, [hash_string] if hash_string else [])
+                return _AddTorrentResult(True, [hash_string] if hash_string else [], hash_string=hash_string)
             except Exception:
-                return (False, [])
-        res = inst.add_torrent(content=content, download_dir=download_dir, labels=tag,
-                               is_paused=is_paused, category=category)
-        if res is None:
-            return (False, [])
-        return (True, [getattr(res, "hashString", "")])
+                return _AddTorrentResult(False, [])
+        res = inst.add_torrent(
+            content=content,
+            download_dir=download_dir,
+            labels=labels,
+            is_paused=is_paused,
+            category=category,
+            upload_limit=upload_limit,
+            download_limit=download_limit,
+        )
+        if not res:
+            return _AddTorrentResult(False, [])
+        hash_str = str(getattr(res, "hashString", "") or "")
+        return _AddTorrentResult(
+            True,
+            [hash_str] if hash_str else [],
+            hash_string=hash_str,
+            tid=getattr(res, "id", None),
+            name=getattr(res, "name", None),
+        )
 
-    def start_torrents(self, *hashes: Any) -> bool:
+    def start_torrents(self, *hashes: Any, ids: Any = None) -> bool:
         inst = self._svc.instance
-        hs = "|".join(str(h) for h in hashes)
+        hash_list = _flatten_hashes(*hashes, ids)
+        if not hash_list:
+            return False
         try:
             if self._svc.type == "qbittorrent":
-                inst.torrents_resume(hashes=hs)
+                inst.torrents_resume(hashes="|".join(hash_list))
                 return True
-            return bool(inst.start_torrents(hashes=hs))
+            return bool(inst.start_torrents(ids=hash_list))
         except Exception:
             return False
 
-    def stop_torrents(self, *hashes: Any) -> bool:
+    def stop_torrents(self, *hashes: Any, ids: Any = None) -> bool:
         inst = self._svc.instance
-        hs = "|".join(str(h) for h in hashes)
+        hash_list = _flatten_hashes(*hashes, ids)
+        if not hash_list:
+            return False
         try:
             if self._svc.type == "qbittorrent":
-                inst.torrents_pause(hashes=hs)
+                inst.torrents_pause(hashes="|".join(hash_list))
                 return True
-            return bool(inst.stop_torrents(hashes=hs))
+            return bool(inst.stop_torrents(ids=hash_list))
         except Exception:
             return False
 
-    def recheck_torrents(self, *hashes: Any) -> bool:
+    def recheck_torrents(self, *hashes: Any, ids: Any = None) -> bool:
         inst = self._svc.instance
-        hs = "|".join(str(h) for h in hashes)
+        hash_list = _flatten_hashes(*hashes, ids)
+        if not hash_list:
+            return False
         try:
             if self._svc.type == "qbittorrent":
-                inst.torrents_recheck(hashes=hs)
+                inst.torrents_recheck(hashes="|".join(hash_list))
                 return True
-            return bool(inst.recheck_torrents(hashes=hs))
+            return bool(inst.recheck_torrents(ids=hash_list))
         except Exception:
             return False
 
@@ -678,16 +786,11 @@ class _DownloaderExecutorWrapper:
         return bool(inst.delete_torrents(ids=ids, delete_file=bool(delete_file)))
 
     def set_torrents_tag(self, ids: Any = None, tags: Any = None, **kwargs: Any) -> bool:
+        """追加语义：与 MoviePilot set_torrents_tag / replace_torrent_tags 契约对齐，不删既有标签。"""
         del kwargs
         inst = self._svc.instance
         if self._svc.type == "qbittorrent":
             try:
-                # replace 语义：先移除现有全部标签，再添加
-                cur = inst.torrents_info(hashes=ids)
-                for row in cur:
-                    old = str(row.get("tags") or "").strip()
-                    if old:
-                        inst.torrents_remove_tags(tags=old, hashes=ids)
                 if tags:
                     inst.torrents_add_tags(tags=tags, hashes=ids)
                 return True
@@ -710,9 +813,17 @@ class _DownloaderExecutorWrapper:
         h = str(kwargs.get("hash_string") or kwargs.get("hash") or "")
         if self._svc.type == "qbittorrent":
             if kwargs.get("upload_limit") is not None:
-                inst.torrents_set_upload_limit(limit=int(kwargs.get("upload_limit") or 0), torrent_hashes=h)
+                val = float(kwargs.get("upload_limit") or 0)
+                inst.torrents_set_upload_limit(
+                    limit=int(val * 1024) if val > 0 else 0,
+                    torrent_hashes=h,
+                )
             if kwargs.get("download_limit") is not None:
-                inst.torrents_set_download_limit(limit=int(kwargs.get("download_limit") or 0), torrent_hashes=h)
+                val = float(kwargs.get("download_limit") or 0)
+                inst.torrents_set_download_limit(
+                    limit=int(val * 1024) if val > 0 else 0,
+                    torrent_hashes=h,
+                )
             return True
         return inst.change_torrent(hash_string=h, upload_limit=kwargs.get("upload_limit"),
                                    download_limit=kwargs.get("download_limit"))

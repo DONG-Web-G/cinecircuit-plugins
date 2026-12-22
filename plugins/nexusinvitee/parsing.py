@@ -30,14 +30,15 @@ def _ratio(value: Any) -> Optional[float]:
         return None
     if text.lower() in {"∞", "inf", "inf.", "infinite", "无限"}:
         return float("inf")
-    match = re.search(r"-?\d+(?:[.,]\d+)?", text.replace(",", "."))
+    cleaned = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text)
+    match = re.search(r"-?\d+(?:[.,]\d+)?", cleaned.replace(",", "."))
     try:
         return float(match.group(0)) if match else None
     except ValueError:
         return None
 
 
-def _ratio_label(value: Optional[float]) -> Tuple[str, List[str]]:
+def _ratio_label(value: Optional[float], *, has_download: bool = False) -> Tuple[str, List[str]]:
     if value is None:
         return "neutral", ["无数据", "text-grey"]
     if value == float("inf"):
@@ -46,7 +47,7 @@ def _ratio_label(value: Optional[float]) -> Tuple[str, List[str]]:
         return "good", ["正常", "text-success"]
     if value >= 0.4:
         return "warning", ["较低", "text-warning"]
-    if value > 0:
+    if value > 0 or has_download:
         return "danger", ["危险", "text-error"]
     return "neutral", ["无数据", "text-grey"]
 
@@ -61,10 +62,10 @@ def sanitize_invitees(invitees: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if not username or username.lower() in _HEADER_WORDS:
             continue
 
+        uploaded = _size_to_bytes(invitee.get("uploaded"))
+        downloaded = _size_to_bytes(invitee.get("downloaded"))
         ratio = _ratio(invitee.get("ratio"))
         if ratio is None:
-            uploaded = _size_to_bytes(invitee.get("uploaded"))
-            downloaded = _size_to_bytes(invitee.get("downloaded"))
             if uploaded is not None and downloaded is not None:
                 ratio = float("inf") if downloaded == 0 and uploaded > 0 else (
                     uploaded / downloaded if downloaded > 0 else None
@@ -74,7 +75,8 @@ def sanitize_invitees(invitees: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             elif _SIZE_RE.search(str(invitee.get("ratio") or "")):
                 invitee["ratio"] = ""
 
-        health, label = _ratio_label(ratio)
+        has_download = bool(downloaded is not None and downloaded > 0)
+        health, label = _ratio_label(ratio, has_download=has_download)
         invitee["ratio_health"] = health
         invitee["ratio_label"] = label
         cleaned.append(invitee)

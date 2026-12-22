@@ -96,7 +96,10 @@ class MTeamHandler(_ISiteHandler):
             # 检查API认证信息（CineCircuit 的 M-Team 站点通常只配置 API Key，Authorization 可选）
             if not api_key:
                 logger.error(f"站点 {site_name} API认证信息不完整")
-                result["invite_status"]["reason"] = "API认证信息不完整，请在站点设置中配置API Key"
+                msg = "API认证信息不完整，请在站点设置中配置API Key"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
             
             # 提取API域名
@@ -121,13 +124,19 @@ class MTeamHandler(_ISiteHandler):
             # 步骤1: 获取用户信息
             user_data = self._get_user_profile(api_base_url, session, site_name)
             if not user_data:
-                result["invite_status"]["reason"] = "获取用户信息失败"
+                msg = "获取用户信息失败"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
             
             # 提取用户ID、永久邀请和临时邀请数量
             user_id = user_data.get("id")
             if not user_id:
-                result["invite_status"]["reason"] = "获取用户ID失败"
+                msg = "获取用户ID失败"
+                result["invite_status"]["reason"] = msg
+                result["fetch_failed"] = True
+                result["error"] = msg
                 return result
                 
             # 直接从用户信息中获取邀请数量
@@ -189,7 +198,10 @@ class MTeamHandler(_ISiteHandler):
             
         except Exception as e:
             logger.error(f"解析站点 {site_name} 邀请页面失败: {str(e)}")
-            result["invite_status"]["reason"] = f"解析邀请页面失败: {str(e)}"
+            msg = f"解析邀请页面失败: {str(e)}"
+            result["invite_status"]["reason"] = msg
+            result["fetch_failed"] = True
+            result["error"] = msg
             return result
             
     def _extract_api_domain(self, url: str) -> str:
@@ -256,8 +268,12 @@ class MTeamHandler(_ISiteHandler):
                 "x-api-key": original_api_key
             }
                          
-            # 不再设置 Content-Type 和 Authorization
-            logger.debug(f"为 /member/profile 设置 Headers: {request_headers}")
+            # 不再设置 Content-Type 和 Authorization（日志中隐藏敏感头）
+            redacted_headers = {
+                k: ("***" if k.lower() in {"x-api-key", "authorization"} else v)
+                for k, v in request_headers.items()
+            }
+            logger.debug(f"为 /member/profile 设置 Headers: {redacted_headers}")
             # --- 修正结束 ---
 
             # 使用修正后的 headers 发送 POST 请求，不带 uid 参数，不显式设置 Content-Type
@@ -337,14 +353,21 @@ class MTeamHandler(_ISiteHandler):
             if not isinstance(invitee, dict):
                     continue
                 
-            # 计算分享率
-            uploaded = float(invitee.get("uploaded", 0))
-            downloaded = float(invitee.get("downloaded", 0))
-            ratio = "∞"
-            
+            # 计算分享率（安全处理 None/非数值，且 0 上传 0 下载不记为 ∞）
+            try:
+                uploaded = float(invitee.get("uploaded") or 0)
+            except (TypeError, ValueError):
+                uploaded = 0.0
+            try:
+                downloaded = float(invitee.get("downloaded") or 0)
+            except (TypeError, ValueError):
+                downloaded = 0.0
             if downloaded > 0:
-                ratio = round(uploaded / downloaded, 3)
-                ratio = f"{ratio:.3f}"
+                ratio = f"{round(uploaded / downloaded, 3):.3f}"
+            elif uploaded > 0:
+                ratio = "∞"
+            else:
+                ratio = "0"
             
             # 获取状态
             status = invitee.get("status", "")

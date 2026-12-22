@@ -3,6 +3,12 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.11] - 2026-12-22
+
+- 优先通过 `subscription_catalog` SDK 获取订阅列表并为 `ConfigService` 回退增加异常保护。
+- 修复空格分隔日期字符串解析失败漏推、`episode_number` 为空引发 `ValueError`、`gateway.enabled` 只读属性赋值导致通知中断及空 `subtype` 被重置的问题。
+- 规范 `handle_api` 的 GET 方法校验及季数兼容比较。
+
 ## [1.0.10] - 2026-12-21
 
 - 修复订阅季数为 `S01`/`S1`/`Season 1` 等带前缀格式时解析失败、整条订阅被静默跳过的问题：统一兼容带前缀写法与纯数字，无法解析时输出 warning 日志

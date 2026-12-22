@@ -1,4 +1,5 @@
 """保种删种管家的统一种子快照、规则匹配与安全清理引擎。"""
+import math
 import re
 import time
 from dataclasses import asdict, dataclass, fields
@@ -133,7 +134,11 @@ class NormalizedTorrent:
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为可供 REST API 返回的字典。"""
-        return asdict(self)
+        data = asdict(self)
+        ratio = data.get("ratio")
+        if isinstance(ratio, float) and not math.isfinite(ratio):
+            data["ratio"] = 999999.0 if ratio > 0 else 0.0
+        return data
 
 
 @dataclass
@@ -350,7 +355,16 @@ class CleanEngine:
             return "seeding"
         if state in {"stalledup", "stalled"}:
             return "stalled"
-        if state in {"pausedup", "pauseddl", "paused", "stopped", "seedpending", "queuedup"}:
+        if state in {
+            "pausedup",
+            "pauseddl",
+            "paused",
+            "stopped",
+            "stoppedup",
+            "stoppeddl",
+            "seedpending",
+            "queuedup",
+        }:
             return "paused"
         if state in {"error", "missingfiles", "unknown"}:
             return "error"
@@ -447,7 +461,8 @@ class CleanEngine:
         content_path = self._extract_content_path(raw, save_path, name)
         tags = _string_list(_value(raw, "tags", "labels", default=[]))
         progress = _number(_value(raw, "progress", "percentDone", "percent_done", default=0))
-        if 0 <= progress <= 1:
+        progress_is_percent = _boolean(_value(raw, "progress_is_percent", default=False), False)
+        if not progress_is_percent and 0 <= progress <= 1:
             progress *= 100
         progress = min(100.0, max(0.0, progress))
         explicit_seeding = _value(raw, "seeding_time", "secondsSeeding", "seeding_seconds")
@@ -473,13 +488,24 @@ class CleanEngine:
                 transferred = bool(transfer_checker(torrent_hash, content_path))
             except Exception:
                 transferred = False
+        raw_ratio = _number(_value(raw, "ratio", "uploadRatio", "upload_ratio", default=0))
+        if not math.isfinite(raw_ratio):
+            ratio = 999999.0 if raw_ratio > 0 else 0.0
+        elif raw_ratio == -2:
+            # Transmission uploadRatio=-2 表示无限分享率（有上传无下载）
+            ratio = 999999.0
+        elif raw_ratio < 0:
+            # Transmission uploadRatio=-1 表示 N/A（尚无传输数据）
+            ratio = 0.0
+        else:
+            ratio = raw_ratio
         return NormalizedTorrent(
             downloader=downloader,
             hash=torrent_hash,
             name=name,
             save_path=save_path,
             size=max(0, int(_number(_value(raw, "size", "totalSize", "total_size", default=0)))),
-            ratio=_number(_value(raw, "ratio", "uploadRatio", "upload_ratio", default=0)),
+            ratio=ratio,
             seeding_seconds=seeding_seconds,
             added_seconds=added_seconds,
             upspeed=max(0.0, _number(_value(raw, "upspeed", "rateUpload", "rate_upload", default=0))),
@@ -732,8 +758,14 @@ class CleanEngine:
                 )
                 free_space = snapshot.get("free_space")
                 adjusted_free = free_space + normal_reclaim if free_space is not None else None
+                remaining_torrents = [
+                    torrent
+                    for torrent in snapshot.get("torrents", [])
+                    if isinstance(torrent, NormalizedTorrent)
+                    and (downloader, torrent.hash) not in selected_keys
+                ]
                 for candidate in self.select_disk_guard(
-                    snapshot.get("torrents", []), adjusted_free, guard
+                    remaining_torrents, adjusted_free, guard
                 ):
                     key = (downloader, candidate.hash)
                     if key in selected_keys:

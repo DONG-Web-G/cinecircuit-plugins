@@ -41,7 +41,8 @@ EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".zip", ".md", ".bak", ".log"}
 # CHANGELOG.md / README.md 必须随包发布：CC 详情页的「版本记录」「关于」
 # 从已安装目录读取这两个文件；一旦排除，详情页就显示「暂无版本记录」。
 INCLUDE_DOCS = {"CHANGELOG.md", "README.md"}
-SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+FIXED_ZIP_DATE = (2020, 1, 1, 0, 0, 0)
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$")
 CONST_RE = re.compile(r"""(?m)^(\s*PLUGIN_VERSION\s*=\s*)(["'])([^"']+)(["'])""")
 
 
@@ -63,19 +64,23 @@ def find_plugin_dir(name: str) -> Path:
     raise SystemExit(f"plugin not found: {name}")
 
 
-def parse_version(version: str) -> tuple[int, int, int]:
+def parse_version(version: str) -> tuple[int, ...]:
     match = SEMVER_RE.match(version.strip())
     if not match:
-        raise SystemExit(f"version is not semver X.Y.Z: {version}")
-    return tuple(int(part) for part in match.groups())
+        raise SystemExit(f"version is not semver X.Y.Z[.W]: {version}")
+    parts = [int(part) for part in match.groups() if part is not None]
+    return tuple(parts)
 
 
 def bump_version(version: str, kind: str) -> str:
-    major, minor, patch = parse_version(version)
+    parts = parse_version(version)
+    major, minor, patch = parts[0], parts[1], parts[2]
     if kind == "major":
         return f"{major + 1}.0.0"
     if kind == "minor":
         return f"{major}.{minor + 1}.0"
+    if len(parts) == 4:
+        return f"{major}.{minor}.{patch}.{parts[3] + 1}"
     return f"{major}.{minor}.{patch + 1}"
 
 
@@ -143,6 +148,16 @@ def normalize_manifest(payload: dict) -> dict:
         result["notification_types"] = string_list(payload.get("notification_types"))
     if payload.get("required_capabilities"):
         result["required_capabilities"] = dict(payload["required_capabilities"])
+    if payload.get("hooks"):
+        result["hooks"] = string_list(payload.get("hooks"))
+    if payload.get("commands"):
+        result["commands"] = [dict(item) for item in payload["commands"] if isinstance(item, dict)]
+    if payload.get("notice_templates"):
+        result["notice_templates"] = [dict(item) for item in payload["notice_templates"] if isinstance(item, dict)]
+    if payload.get("frontend_assets"):
+        result["frontend_assets"] = string_list(payload.get("frontend_assets"))
+    if payload.get("disabled_read_actions"):
+        result["disabled_read_actions"] = string_list(payload.get("disabled_read_actions"))
     return result
 
 
@@ -163,7 +178,7 @@ def sync_version_constants(plugin_dir: Path, version: str) -> list[str]:
         )
         if count and new_text != text:
             path.write_text(new_text, encoding="utf-8")
-            updated.append(str(path.relative_to(ROOT)))
+            updated.append(str(path.resolve().relative_to(ROOT)))
     return updated
 
 
@@ -212,9 +227,10 @@ def update_changelog(plugin_dir: Path, version: str, date_text: str, notes: list
 
 
 def build_zip(plugin_dir: Path, plugin_id: str, version: str) -> tuple[Path, str]:
+    import io
     files = []
     for path in sorted(plugin_dir.rglob("*")):
-        if not path.is_file():
+        if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(plugin_dir)
         if any(part in EXCLUDE_DIRS for part in rel.parts):
@@ -222,17 +238,71 @@ def build_zip(plugin_dir: Path, plugin_id: str, version: str) -> tuple[Path, str
         if path.name not in INCLUDE_DOCS and (path.suffix.lower() in EXCLUDE_SUFFIXES or path.name.startswith(".")):
             continue
         files.append(path)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in files:
+            rel_posix = path.relative_to(plugin_dir).as_posix()
+            info = zipfile.ZipInfo(rel_posix, date_time=FIXED_ZIP_DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, path.read_bytes())
+    data = buf.getvalue()
+    digest = hashlib.sha256(data).hexdigest()
     pkg_dir = ROOT / "packages"
     pkg_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = pkg_dir / f"{plugin_id}-{version}.zip"
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in files:
-            archive.write(path, path.relative_to(plugin_dir).as_posix())
+    zip_path = pkg_dir / f"{plugin_id}-{version}-{digest[:16]}.zip"
+    zip_path.write_bytes(data)
     for stale in pkg_dir.glob(f"{plugin_id}-*.zip"):
         if stale.resolve() != zip_path.resolve():
             stale.unlink()
-    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     return zip_path, digest
+
+
+def sync_catalog_entry(plugin_dir: Path, manifest: dict, zip_path: Path, digest: str) -> None:
+    catalog_path = ROOT / "plugins.json"
+    if not catalog_path.exists():
+        return
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    plugins = catalog.get("plugins") or []
+    pid = manifest["id"]
+    rel_dir = plugin_dir.relative_to(ROOT).as_posix()
+    entry: dict = {
+        "manifest": normalize_manifest(manifest),
+        "package_url": f"packages/{zip_path.name}",
+        "sha256": digest,
+    }
+    docs: dict[str, str] = {}
+    if (plugin_dir / "README.md").exists():
+        docs["readme"] = f"{rel_dir}/README.md"
+    if (plugin_dir / "CHANGELOG.md").exists():
+        docs["changelog"] = f"{rel_dir}/CHANGELOG.md"
+    if docs:
+        entry["documentation"] = docs
+    replaced = False
+    for idx, item in enumerate(plugins):
+        if isinstance(item, dict) and (item.get("manifest") or {}).get("id") == pid:
+            plugins[idx] = entry
+            replaced = True
+            break
+    if not replaced:
+        plugins.append(entry)
+    catalog["plugins"] = plugins
+    catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    readme_path = ROOT / "README.md"
+    if readme_path.exists():
+        start_marker = "<!-- PLUGIN-TABLE-START -->"
+        end_marker = "<!-- PLUGIN-TABLE-END -->"
+        text = readme_path.read_text(encoding="utf-8")
+        if start_marker in text and end_marker in text:
+            lines = ["| 插件 ID | 名称 | 版本 |", "|---------|------|------|"]
+            for item in plugins:
+                m = item.get("manifest") or {}
+                lines.append(f"| {m.get('id', '')} | {m.get('name', '')} | {m.get('version', '')} |")
+            before = text.split(start_marker)[0]
+            after = text.split(end_marker, 1)[1]
+            new_text = before + start_marker + "\n" + "\n".join(lines) + "\n" + end_marker + after
+            if new_text != text:
+                readme_path.write_text(new_text, encoding="utf-8")
 
 
 def run_remote(command: str) -> str:
@@ -297,6 +367,7 @@ def main() -> int:
     changelog_updated = update_changelog(plugin_dir, new_version, args.date, notes)
 
     zip_path, digest = build_zip(plugin_dir, plugin_id, new_version)
+    sync_catalog_entry(plugin_dir, manifest, zip_path, digest)
     print(f"[{plugin_id}] version: {old_version} -> {new_version}")
     print(f"[{plugin_id}] manifest updated: {changed}")
     print(f"[{plugin_id}] version constants synced: {', '.join(constants) if constants else 'none'}")

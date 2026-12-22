@@ -14,10 +14,12 @@ export function install(sdk) {
       const onChange = (ev) => { mobile.value = !!ev.matches; };
       if (mq.addEventListener) mq.addEventListener("change", onChange);
       else if (mq.addListener) mq.addListener(onChange);
-      onUnmounted(() => {
-        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
-        else if (mq.removeListener) mq.removeListener(onChange);
-      });
+      if (typeof onUnmounted === "function") {
+        onUnmounted(() => {
+          if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+          else if (mq.removeListener) mq.removeListener(onChange);
+        });
+      }
     }
     return mobile;
   }

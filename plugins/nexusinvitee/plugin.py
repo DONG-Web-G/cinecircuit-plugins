@@ -95,7 +95,7 @@ classify_site_response = _site_access.classify
 detect_schema = _site_access.detect_schema
 
 NAMESPACE = "nexusinvitee"
-PLUGIN_VERSION = "1.0.6"
+PLUGIN_VERSION = str(getattr(manifest, "version", "1.0.7") or "1.0.7")
 DEFAULT_CRON = "0 9 * * *"
 REFRESH_EVENT = "nexusinvitee.refresh"
 REFRESH_STALE_SECONDS = 900
@@ -108,7 +108,20 @@ M_TEAM_INVITE_PRICE = 80000
 FAILURE_INDICATORS = [
     r"访问邀请页面失败",
     r"无法获取用户ID",
+    r"获取用户信息失败",
+    r"获取用户ID失败",
+    r"API认证信息不完整",
+    r"解析邀请页面失败",
+    r"访问首页失败",
+    r"数据获取失败",
+    r"找不到当前登录用户",
+    r"Cloudflare",
+    r"Cookie\s*(?:可能)?已失效",
     r"未登录或Cookie已失效",
+    r"HTTP\s*[45]\d\d",
+    r"站点返回\s*403",
+    r"站点服务异常",
+    r"请求失败",
     r"初始化失败",
     r"网络错误",
     r"发生错误",
@@ -381,6 +394,16 @@ class NexusInviteePlugin(PluginBase):
 
     def __init__(self) -> None:
         self._site_handlers: List[Any] = []
+        self._refresh_lock: Optional[asyncio.Lock] = None
+        self._refresh_lock_loop: Any = None
+        self._refresh_inflight: bool = False
+
+    def _get_refresh_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._refresh_lock is None or self._refresh_lock_loop is not loop:
+            self._refresh_lock = asyncio.Lock()
+            self._refresh_lock_loop = loop
+        return self._refresh_lock
 
     # ------------------------------------------------------------- 基础工具
     @staticmethod
@@ -456,6 +479,7 @@ class NexusInviteePlugin(PluginBase):
     def _fail_payload(message: str) -> Dict[str, Any]:
         return {
             "error": message,
+            "fetch_failed": True,
             "invite_status": {
                 "can_invite": False,
                 "permanent_count": 0,
@@ -544,10 +568,14 @@ class NexusInviteePlugin(PluginBase):
     def _judge_success(site_data: Any) -> Tuple[bool, str]:
         if not isinstance(site_data, dict):
             return False, "返回数据格式错误"
-        if "error" in site_data:
-            return False, str(site_data.get("error") or "未知错误")
         invite_status = site_data.get("invite_status") or {}
         reason = str(invite_status.get("reason") or "")
+        if site_data.get("fetch_failed"):
+            return False, str(site_data.get("error") or reason or "获取失败")
+        if "error" in site_data and site_data.get("error"):
+            return False, str(site_data.get("error"))
+        if "error" in site_data:
+            return False, str(reason or "未知错误")
         if reason and any(re.search(ind, reason, re.IGNORECASE) for ind in FAILURE_INDICATORS):
             return False, reason
         return True, ""
@@ -658,7 +686,10 @@ class NexusInviteePlugin(PluginBase):
             text += f"🕙 {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}"
             gateway = getattr(context, "notifications", None)
             if gateway is not None and hasattr(gateway, "enabled"):
-                gateway.enabled = True
+                try:
+                    gateway.enabled = True
+                except (AttributeError, TypeError):
+                    pass
             result = await context.notifications.send(title, text)
             if isinstance(result, dict) and result.get("skipped"):
                 logger.warning("后宫管理系统通知未发送：请检查 CineCircuit 系统通知渠道")
@@ -670,57 +701,77 @@ class NexusInviteePlugin(PluginBase):
     async def _perform_refresh(
         self, context: PluginContext, config: Dict[str, Any], trigger: str = "manual"
     ) -> Dict[str, Any]:
-        settings = _settings(config)
-        self._set_refresh_state(
-            context, running=True, started_at=int(time.time()), trigger=trigger
-        )
-        manager = DataManager(self._state(context))
-        try:
-            selected = self._selected_sites(settings)
-            if not selected:
-                logger.warning("后宫管理系统：没有发现可供刷新的站点，请检查站点选择配置")
-                self._set_refresh_state(
-                    context, running=False, finished_at=int(time.time()), last_error="no_sites"
-                )
-                return {"status": "skipped", "reason": "no_sites", "success": 0, "error": 0}
-            existing = manager.load_data()
-            result = await asyncio.to_thread(self._refresh_sites_sync, selected, existing)
-            for name, site_data in (result.get("updated") or {}).items():
-                manager.update_site_data(name, site_data)
-            if settings["notify"]:
-                await self._notify_result(
-                    context,
-                    result["success"],
-                    result["error"],
-                    result.get("error_details") or [],
-                    manager,
-                )
-            self._set_refresh_state(
-                context,
-                running=False,
-                finished_at=int(time.time()),
-                last_error="",
-                last_success=result["success"],
-                last_error_count=result["error"],
-            )
-            logger.info(
-                "后宫管理系统增量刷新完成(触发=%s): 成功 %s 个站点, 失败 %s 个站点",
-                trigger, result["success"], result["error"],
-            )
+        lock = self._get_refresh_lock()
+        if self._refresh_inflight or lock.locked():
+            logger.info("后宫管理系统刷新已在执行中，跳过重复触发(trigger=%s)", trigger)
             return {
-                "status": "completed",
-                "trigger": trigger,
-                "success": result["success"],
-                "error": result["error"],
-                "error_details": result.get("error_details") or [],
+                "status": "skipped",
+                "reason": "already_running",
+                "success": 0,
+                "error": 0,
             }
-        except Exception as err:  # noqa: BLE001
-            logger.error("后宫管理系统刷新失败: %s", err)
-            logger.debug("错误详情: %s", traceback.format_exc())
+        async with lock:
+            if self._refresh_inflight:
+                return {
+                    "status": "skipped",
+                    "reason": "already_running",
+                    "success": 0,
+                    "error": 0,
+                }
+            self._refresh_inflight = True
+            settings = _settings(config)
             self._set_refresh_state(
-                context, running=False, finished_at=int(time.time()), last_error=str(err)
+                context, running=True, started_at=int(time.time()), trigger=trigger
             )
-            return {"status": "failed", "reason": str(err)}
+            manager = DataManager(self._state(context))
+            try:
+                selected = self._selected_sites(settings)
+                if not selected:
+                    logger.warning("后宫管理系统：没有发现可供刷新的站点，请检查站点选择配置")
+                    self._set_refresh_state(
+                        context, running=False, finished_at=int(time.time()), last_error="no_sites"
+                    )
+                    return {"status": "skipped", "reason": "no_sites", "success": 0, "error": 0}
+                existing = manager.load_data()
+                result = await asyncio.to_thread(self._refresh_sites_sync, selected, existing)
+                for name, site_data in (result.get("updated") or {}).items():
+                    manager.update_site_data(name, site_data)
+                if settings["notify"]:
+                    await self._notify_result(
+                        context,
+                        result["success"],
+                        result["error"],
+                        result.get("error_details") or [],
+                        manager,
+                    )
+                self._set_refresh_state(
+                    context,
+                    running=False,
+                    finished_at=int(time.time()),
+                    last_error="",
+                    last_success=result["success"],
+                    last_error_count=result["error"],
+                )
+                logger.info(
+                    "后宫管理系统增量刷新完成(触发=%s): 成功 %s 个站点, 失败 %s 个站点",
+                    trigger, result["success"], result["error"],
+                )
+                return {
+                    "status": "completed",
+                    "trigger": trigger,
+                    "success": result["success"],
+                    "error": result["error"],
+                    "error_details": result.get("error_details") or [],
+                }
+            except Exception as err:  # noqa: BLE001
+                logger.error("后宫管理系统刷新失败: %s", err)
+                logger.debug("错误详情: %s", traceback.format_exc())
+                self._set_refresh_state(
+                    context, running=False, finished_at=int(time.time()), last_error=str(err)
+                )
+                return {"status": "failed", "reason": str(err)}
+            finally:
+                self._refresh_inflight = False
 
     # ------------------------------------------------------------ 运行与事件
     async def run(self, context: PluginContext) -> Dict[str, Any]:
@@ -816,7 +867,7 @@ class NexusInviteePlugin(PluginBase):
                     "site": site_name,
                     "url": url,
                     "error": error,
-                    "fetch_failed": bool(record.get("fetch_failed")),
+                    "fetch_failed": bool(record.get("fetch_failed") or site_data.get("fetch_failed")),
                     "can_invite": can_invite,
                     "reason": reason,
                     "permanent_count": permanent,
@@ -871,12 +922,19 @@ class NexusInviteePlugin(PluginBase):
         self, request: PluginApiRequest, context: PluginContext
     ) -> Dict[str, Any]:
         action = str(request.action or "").strip().lower()
+        method = str(getattr(request, "method", "GET") or "GET").upper()
         if action == "page":
             return {"success": True, "message": "", "data": self._build_page_payload(context)}
         if action == "dashboard":
             return {"success": True, "message": "", "data": self._build_dashboard_payload(context)}
         if action == "refresh":
-            if self._is_refreshing(context):
+            if method != "POST":
+                return {
+                    "success": False,
+                    "message": "刷新操作仅支持 POST 请求",
+                    "data": None,
+                }
+            if self._refresh_inflight or self._is_refreshing(context):
                 return {
                     "success": True,
                     "message": "刷新正在进行中，请稍候…",

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import inspect
 import json
+import os
 import re
 import shutil
 import threading
 import time
 from datetime import datetime
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from app.modules.plugins.contracts import (
@@ -40,14 +43,13 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
-    try:
-        enabled = bool(_effective_config(context).get("enabled", False))
-    except Exception:
-        enabled = bool((context.config or {}).get("enabled", False))
-    if not enabled:
-        errors.append("请先在插件配置中开启「启用定时巡检」")
-    return errors
+    return _required_field_errors(context.config)
+
+
+_VIDEO_EXTENSIONS = frozenset({
+    ".mkv", ".mp4", ".avi", ".mov", ".wmv", ".flv", ".ts", ".m2ts", ".mts",
+    ".webm", ".rmvb", ".mpg", ".mpeg", ".iso", ".strm",
+})
 
 NAMESPACE = "seedcleaner"
 MAX_REGEX_PATTERN_LENGTH = 512
@@ -257,35 +259,101 @@ def _normalize_config(raw: Dict[str, Any], base: Optional[Dict[str, Any]] = None
     return merged
 
 
+def _host_config_snapshot(raw_config: Dict[str, Any]) -> Dict[str, Any]:
+    """将宿主 context.config 规范化为可稳定比较的键快照。"""
+    snap: Dict[str, Any] = {}
+    config = dict(raw_config or {})
+    if "enabled" in config:
+        snap["enabled"] = _to_bool(config.get("enabled"), False)
+    if "cron" in config and config.get("cron") is not None:
+        cron_val = str(config.get("cron") or "").strip()
+        if cron_val:
+            snap["cron"] = cron_val
+    if "notification_enabled" in config:
+        snap["notify"] = _to_bool(config.get("notification_enabled"), True)
+    elif "notify" in config:
+        snap["notify"] = _to_bool(config.get("notify"), True)
+    if "protect_tags" in config and config.get("protect_tags") is not None:
+        snap["protect_tags"] = _normalize_tags(config.get("protect_tags"))
+    if "global_exclude_regex" in config and config.get("global_exclude_regex") is not None:
+        snap["global_exclude_regex"] = str(config.get("global_exclude_regex") or "")
+    if "only_completed" in config:
+        snap["only_completed"] = _to_bool(config.get("only_completed"), True)
+    if "rules" in config:
+        parsed_rules = _parse_json_field(config.get("rules"), list)
+        snap["rules"] = parsed_rules
+    if "disk_guard" in config:
+        parsed_guard = _parse_json_field(config.get("disk_guard"), dict)
+        snap["disk_guard"] = parsed_guard
+    return snap
+
+
+def _host_config_sig(snapshot: Dict[str, Any]) -> str:
+    return json.dumps(snapshot, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _save_override(context: PluginContext, config: Dict[str, Any]) -> None:
+    store = _state_store(context)
+    host_snap = _host_config_snapshot(dict(context.config or {}))
+    store.set("config_override", config)
+    store.set("_host_config_sig", _host_config_sig(host_snap))
+    store.set("_host_config_snapshot", host_snap)
+
+
 def _effective_config(context: PluginContext) -> Dict[str, Any]:
-    config = dict(context.config or {})
+    host_snap = _host_config_snapshot(dict(context.config or {}))
+    host_sig = _host_config_sig(host_snap)
     override = _load_override(context)
-    # 配置页显式填写的字段优先于页面内保存的覆盖配置
-    merged: Dict[str, Any] = {}
-    for key, value in override.items():
-        if key == "rules" and isinstance(value, list) and value:
-            merged["rules"] = value
-        elif key == "disk_guard" and isinstance(value, dict) and value:
-            merged["disk_guard"] = value
-        elif key in {"enabled", "cron", "protect_tags", "global_exclude_regex", "only_completed"}:
-            merged[key] = value
-        elif key == "notify":
-            merged["notify"] = value
-    for key, value in config.items():
-        if key == "rules":
-            parsed = _parse_json_field(value, list)
-            if parsed is not None:
-                merged["rules"] = parsed
-        elif key == "disk_guard":
-            parsed = _parse_json_field(value, dict)
-            if parsed is not None:
-                merged["disk_guard"] = parsed
-        elif key == "notification_enabled":
-            merged["notify"] = value
-        elif key in {"enabled", "cron", "protect_tags", "global_exclude_regex", "only_completed", "notify"}:
-            if value is not None and value != "":
+    if not override:
+        initial = {k: v for k, v in host_snap.items() if v is not None}
+        return _normalize_config(initial)
+
+    saved_sig: Optional[str] = None
+    saved_snap: Optional[Dict[str, Any]] = None
+    try:
+        store = _state_store(context)
+        raw_sig = store.get("_host_config_sig")
+        if isinstance(raw_sig, str) and raw_sig:
+            saved_sig = raw_sig
+        raw_snap = store.get("_host_config_snapshot")
+        if isinstance(raw_snap, dict):
+            saved_snap = raw_snap
+    except Exception:  # noqa: BLE001
+        pass
+
+    # 宿主配置未自上次 UI 保存后发生变化时，UI 保存的 config_override 优先
+    if saved_sig is None or saved_sig == host_sig:
+        merged: Dict[str, Any] = {k: v for k, v in host_snap.items() if v is not None}
+        for key, value in override.items():
+            if key in {
+                "enabled",
+                "cron",
+                "notify",
+                "protect_tags",
+                "global_exclude_regex",
+                "only_completed",
+                "rules",
+                "disk_guard",
+            }:
                 merged[key] = value
-    return _normalize_config(merged)
+        return _normalize_config(merged)
+
+    # 宿主配置确实被管理员修改过：仅把宿主中发生变化的字段合并覆盖到 override
+    merged = copy.deepcopy(override)
+    prev_snap = saved_snap or {}
+    for key, value in host_snap.items():
+        if value == prev_snap.get(key):
+            continue
+        if key in {"rules", "disk_guard"} and value is None:
+            # 宿主留空表示继续沿用插件页面内保存的规则 / 保盘配置
+            continue
+        merged[key] = value
+    normalized = _normalize_config(merged)
+    try:
+        _save_override(context, normalized)
+    except Exception:  # noqa: BLE001
+        pass
+    return normalized
 
 
 def _config_payload(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -330,6 +398,7 @@ def _task_to_raw(task: Dict[str, Any], downloader_type: str, now: float) -> Dict
         "upspeed": task.get("upload_speed") or 0,
         "dlspeed": task.get("download_speed") or 0,
         "progress": task.get("progress") or 0,
+        "progress_is_percent": True,
         "state": _task_state(task, downloader_type),
         "category": str(task.get("category") or ""),
         "tags": task.get("tags") or "",
@@ -379,7 +448,9 @@ _TR_TORRENT_FIELDS = [
 ]
 
 
-async def _fetch_raw_torrents(downloader: Dict[str, Any], dtype: str) -> List[Dict[str, Any]]:
+async def _fetch_raw_torrents(
+    downloader: Dict[str, Any], dtype: str, *, fetch_trackers: bool = False
+) -> List[Dict[str, Any]]:
     """通过 CC 下载器适配器直接读取原始种子数据（含 tracker/trackerStats/content_path 等）。
 
     返回下载器原生格式的原始行，直接喂给 engine.normalize_torrent（与原版 MoviePilot
@@ -396,7 +467,39 @@ async def _fetch_raw_torrents(downloader: Dict[str, Any], dtype: str) -> List[Di
             )
             response.raise_for_status()
             raw = response.json()
-            return [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, dict)]
+            torrents = [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, dict)]
+            if fetch_trackers and torrents:
+                sem = asyncio.Semaphore(8)
+
+                async def _attach_trackers(torrent: Dict[str, Any]) -> None:
+                    torrent_hash = str(torrent.get("hash") or "").strip()
+                    if not torrent_hash:
+                        return
+                    async with sem:
+                        try:
+                            tr_resp = await client.get(
+                                "/api/v2/torrents/trackers", params={"hash": torrent_hash}
+                            )
+                            tr_resp.raise_for_status()
+                            tr_list = tr_resp.json()
+                        except Exception:  # noqa: BLE001
+                            return
+                    if not isinstance(tr_list, list):
+                        return
+                    stats: List[Dict[str, Any]] = []
+                    for tr in tr_list:
+                        if not isinstance(tr, dict):
+                            continue
+                        url = str(tr.get("url") or "").strip()
+                        msg = str(tr.get("msg") or "").strip()
+                        if url.startswith("**") and not msg:
+                            continue
+                        stats.append({"url": url, "message": msg})
+                    if stats:
+                        torrent["trackerStats"] = stats
+
+                await asyncio.gather(*(_attach_trackers(t) for t in torrents))
+            return torrents
 
     from app.modules.downloads.adapters.transmission import TransmissionAdapter
 
@@ -435,8 +538,59 @@ async def _list_all_tasks(sdk: Any, downloader_id: str) -> List[Dict[str, Any]]:
     return tasks
 
 
+def _index_add_record(
+    hashes: Set[str],
+    exact_srcs: Set[str],
+    ancestor_dirs: Set[str],
+    raw_src: Any,
+    raw_hash: Any = None,
+) -> None:
+    norm_hash = str(raw_hash or "").strip().lower()
+    if norm_hash:
+        hashes.add(norm_hash)
+    norm_src = _normalize_path(raw_src)
+    if norm_src and norm_src != "/":
+        exact_srcs.add(norm_src)
+        parent = PurePosixPath(norm_src).parent.as_posix()
+        while parent and parent not in {"/", "."}:
+            if parent in ancestor_dirs:
+                break
+            ancestor_dirs.add(parent)
+            parent = PurePosixPath(parent).parent.as_posix()
+
+
+def _ingest_organizer_items(
+    items: Any,
+    hashes: Set[str],
+    exact_srcs: Set[str],
+    ancestor_dirs: Set[str],
+) -> None:
+    rows = items.get("items") if isinstance(items, dict) else items
+    if not isinstance(rows, (list, tuple)):
+        return
+    for item in rows:
+        if isinstance(item, dict):
+            status = str(item.get("status") or "success").strip().lower()
+            if status and status != "success":
+                continue
+            src = item.get("source") or item.get("src") or item.get("source_path")
+            info_hash = item.get("info_hash") or item.get("torrent_hash") or item.get("hash")
+            _index_add_record(hashes, exact_srcs, ancestor_dirs, src, info_hash)
+        else:
+            status = str(getattr(item, "status", "success") or "success").strip().lower()
+            if status and status != "success":
+                continue
+            src = getattr(item, "source", None) or getattr(item, "src", None)
+            info_hash = (
+                getattr(item, "info_hash", None)
+                or getattr(item, "torrent_hash", None)
+                or getattr(item, "hash", None)
+            )
+            _index_add_record(hashes, exact_srcs, ancestor_dirs, src, info_hash)
+
+
 def _load_transferred_index(context: PluginContext) -> Tuple[Set[str], Set[str], Set[str]]:
-    """从 CineCircuit 整理历史读取成功记录的源路径，构建精确路径与祖先目录索引。"""
+    """从 CineCircuit 整理历史读取成功记录的源路径与 info_hash，构建精确路径与祖先目录索引。"""
     hashes: Set[str] = set()
     exact_srcs: Set[str] = set()
     ancestor_dirs: Set[str] = set()
@@ -447,26 +601,65 @@ def _load_transferred_index(context: PluginContext) -> Tuple[Set[str], Set[str],
         from app.persistence.organizer_models import OrganizerHistory
 
         service = ConfigService()
+        has_info_hash = hasattr(OrganizerHistory, "info_hash")
         with service.session_factory() as session:
-            rows = session.execute(
-                select(OrganizerHistory.source).where(
-                    OrganizerHistory.status == "success",
-                    OrganizerHistory.source != "",
-                )
-            ).all()
-        for (raw_src,) in rows:
-            norm_src = _normalize_path(raw_src)
-            if norm_src and norm_src != "/":
-                exact_srcs.add(norm_src)
-                parent = PurePosixPath(norm_src).parent.as_posix()
-                while parent and parent not in {"/", "."}:
-                    if parent in ancestor_dirs:
-                        break
-                    ancestor_dirs.add(parent)
-                    parent = PurePosixPath(parent).parent.as_posix()
+            if has_info_hash:
+                rows = session.execute(
+                    select(OrganizerHistory.source, OrganizerHistory.info_hash).where(
+                        OrganizerHistory.status == "success",
+                    )
+                ).all()
+                for raw_src, raw_hash in rows:
+                    _index_add_record(hashes, exact_srcs, ancestor_dirs, raw_src, raw_hash)
+            else:
+                rows = session.execute(
+                    select(OrganizerHistory.source).where(
+                        OrganizerHistory.status == "success",
+                        OrganizerHistory.source != "",
+                    )
+                ).all()
+                for (raw_src,) in rows:
+                    _index_add_record(hashes, exact_srcs, ancestor_dirs, raw_src)
     except Exception as error:  # noqa: BLE001
         context.logger.warning("读取整理历史失败：%s", error)
     return hashes, exact_srcs, ancestor_dirs
+
+
+async def _load_transferred_index_async(
+    context: PluginContext,
+) -> Tuple[Set[str], Set[str], Set[str]]:
+    hashes, exact_srcs, ancestor_dirs = _load_transferred_index(context)
+    organizer = getattr(context, "organizer", None)
+    history_fn = getattr(organizer, "history", None)
+    if callable(history_fn):
+        try:
+            try:
+                res = history_fn(status="success", limit=5000)
+            except TypeError:
+                res = history_fn()
+            if inspect.isawaitable(res):
+                res = await res
+            _ingest_organizer_items(res, hashes, exact_srcs, ancestor_dirs)
+        except Exception as error:  # noqa: BLE001
+            context.logger.warning("通过 organizer.history 读取整理历史失败：%s", error)
+    return hashes, exact_srcs, ancestor_dirs
+
+
+def _all_media_files_transferred(content_dir: str, exact_srcs: Set[str]) -> bool:
+    """检查本地多文件目录内的所有视频/媒体文件是否均已出现在整理历史 exact_srcs 中。"""
+    try:
+        if not os.path.isdir(content_dir):
+            return True
+        media_files: List[str] = []
+        for root, _, files in os.walk(content_dir):
+            for fname in files:
+                if Path(fname).suffix.lower() in _VIDEO_EXTENSIONS:
+                    media_files.append(_normalize_path(os.path.join(root, fname)))
+        if not media_files:
+            return True
+        return all(path in exact_srcs for path in media_files)
+    except OSError:
+        return False
 
 
 def _match_transferred_index(
@@ -486,7 +679,7 @@ def _match_transferred_index(
         if norm_content in ancestor_dirs and (
             not excluded_save_dirs or norm_content not in excluded_save_dirs
         ):
-            return True
+            return _all_media_files_transferred(norm_content, exact_srcs)
     return False
 
 
@@ -506,7 +699,7 @@ class SeedCleanerPlugin(PluginBase):
     """按多维规则、正则表达式和磁盘水位安全管理下载器保种与删种。"""
 
     manifest = manifest
-    disabled_read_actions = ("config", "overview", "templates", "history")
+    disabled_read_actions = ("config", "templates", "history")
     api_action_timeouts = {
         "config": 20,
         "overview": 60,
@@ -529,7 +722,10 @@ class SeedCleanerPlugin(PluginBase):
 
     # ------------------------------------------------------------------ 采集
     async def _collect_snapshots(
-        self, context: PluginContext, check_transferred: bool = True
+        self,
+        context: PluginContext,
+        check_transferred: bool = True,
+        include_trackers: bool = True,
     ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any], List[str]]:
         config = _effective_config(context)
         snapshots: Dict[str, Dict[str, Any]] = {}
@@ -545,7 +741,14 @@ class SeedCleanerPlugin(PluginBase):
 
         index: Tuple[Set[str], Set[str], Set[str]] = (set(), set(), set())
         if check_transferred:
-            index = _load_transferred_index(context)
+            index = await _load_transferred_index_async(context)
+
+        need_qb_trackers = include_trackers and any(
+            bool(rule.get("enabled", True))
+            and bool(str(rule.get("tracker_msg_regex") or "").strip())
+            for rule in (config.get("rules") or [])
+            if isinstance(rule, dict)
+        )
 
         # 先通过适配器读取原始数据，构建入库校验所需的 save 目录集合
         fetched: List[Tuple[str, str, str, List[Dict[str, Any]], bool]] = []
@@ -554,12 +757,19 @@ class SeedCleanerPlugin(PluginBase):
             dtype = str(item.get("type") or "").strip().lower()
             downloader_id = str(item.get("uid") or "").strip()
             try:
-                raw_tasks = await _fetch_raw_torrents(item, dtype)
+                raw_tasks = await _fetch_raw_torrents(
+                    item, dtype, fetch_trackers=need_qb_trackers
+                )
             except Exception as error:  # noqa: BLE001
                 # 适配器直采失败，降级到 sdk.inventory
                 try:
                     sdk = context.sdk.require("torrents", min_version=1)
                     tasks = await _list_all_tasks(sdk, downloader_id)
+                    if check_transferred:
+                        for task in tasks:
+                            norm_save = _normalize_path(task.get("save_path") or "")
+                            if norm_save and norm_save != "/":
+                                active_save_dirs.add(norm_save)
                     fetched.append((downloader_id, name, dtype, tasks, True))
                 except Exception as sdk_error:  # noqa: BLE001
                     errors.append(f"下载器 {name} 采集失败：{sdk_error}")
@@ -812,7 +1022,10 @@ class SeedCleanerPlugin(PluginBase):
         try:
             gateway = getattr(context, "notifications", None)
             if gateway is not None and hasattr(gateway, "enabled"):
-                gateway.enabled = True
+                try:
+                    gateway.enabled = True
+                except (AttributeError, TypeError):
+                    pass
             result = await context.notifications.send("保种删种管家清理报告", text)
             if isinstance(result, dict) and result.get("skipped"):
                 context.logger.warning(
@@ -851,14 +1064,16 @@ class SeedCleanerPlugin(PluginBase):
         if action == "config" and method == "POST":
             config = _normalize_config(payload)
             try:
-                _state_store(context).set("config_override", config)
+                _save_override(context, config)
             except Exception as error:  # noqa: BLE001
                 return {"success": False, "message": f"保存配置失败：{error}", "data": None}
             return {"success": True, "message": "保种管家配置已保存", "data": _config_payload(config)}
 
         if action == "overview" and method == "GET":
             config = _effective_config(context)
-            snapshots, _, errors = await self._collect_snapshots(context, check_transferred=False)
+            snapshots, _, errors = await self._collect_snapshots(
+                context, check_transferred=False, include_trackers=False
+            )
             threshold = float((config.get("disk_guard") or {}).get("free_space_threshold_gb") or 0)
             return {
                 "success": True,
@@ -895,7 +1110,7 @@ class SeedCleanerPlugin(PluginBase):
             config["rules"] = rules
             config = _normalize_config(config)
             try:
-                _state_store(context).set("config_override", config)
+                _save_override(context, config)
             except Exception as error:  # noqa: BLE001
                 return {"success": False, "message": f"保存配置失败：{error}", "data": None}
             return {

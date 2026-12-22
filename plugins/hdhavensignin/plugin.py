@@ -57,13 +57,45 @@ except Exception:  # pragma: no cover
     _browser_login_module = None
 
 _COMPRESS_THRESHOLD_BYTES = 180_000
-API_ACTION_TIMEOUTS = {"page": 15, "checkin": 120, "refresh": 60, "test": 60}
+API_ACTION_TIMEOUTS = {"page": 15, "checkin": 120, "refresh": 60, "test": 60, "cf": 120}
 
 # 失败通知里固定附加的一句「未完成原因」（网络环境变化 / 需人机验证）。
 NOTIFY_UNFINISHED_REASON_HINT = (
     "未完成原因：站点检测到网络环境变化："
     "请在与插件相同的代理节点下重新登录并完成人机验证，再更新 Cookie"
 )
+
+
+def _parse_cookie_map(cookie_text: Any) -> Dict[str, str]:
+    parsed: Dict[str, str] = {}
+    for item in str(cookie_text or "").split(";"):
+        if "=" not in item:
+            continue
+        k, v = item.split("=", 1)
+        k = k.strip()
+        if k:
+            parsed[k] = v.strip()
+    return parsed
+
+
+def _is_cf_cookie_name(name: str) -> bool:
+    low = str(name or "").strip().lower()
+    return low == "cf_clearance" or low.startswith("__cf") or low.startswith("cf_")
+
+
+def _merge_effective_cookie(cfg_cookie: Any, state_cookie: Any) -> str:
+    """合并配置 Cookie 与状态保存的 CF Cookie（保持配置里的鉴权 Cookie 为权威，叠加 CF clearance）。"""
+    cfg_str = str(cfg_cookie or "").strip()
+    state_str = str(state_cookie or "").strip()
+    if not cfg_str:
+        return state_str
+    if not state_str:
+        return cfg_str
+    merged = _parse_cookie_map(cfg_str)
+    for k, v in _parse_cookie_map(state_str).items():
+        if _is_cf_cookie_name(k) and v:
+            merged[k] = v
+    return "; ".join(f"{k}={v}" for k, v in merged.items())
 
 
 def _new_simulated_browser(*args: Any, **kwargs: Any) -> Any:
@@ -271,7 +303,7 @@ class HdhavenSigninPlugin(PluginBase):
     def _cf_info(self, cfg: Dict[str, Any], state: Any) -> Dict[str, Any]:
         """给页面展示 Cloudflare 盾状态。"""
         cf_state = self._get(state, "cf_state", {}) or {}
-        cookie_now = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        cookie_now = _merge_effective_cookie(cfg["cookie"], self._get(state, "session_cookie", ""))
         has_cf_clearance = has_cf_clearance_cookie(cookie_now)
         return {
             "enabled": True,
@@ -339,22 +371,16 @@ class HdhavenSigninPlugin(PluginBase):
                     code="missing_credentials",
                 )
             client = self._make_client(cfg)
-            # 配置 Cookie 优先；未配置时用状态里保存的（过盾/上次使用的）会话 Cookie
-            client.cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+            # 配置 Cookie 优先，同时合并状态里保存的 cf_clearance 等 CF Cookie
+            client.cookie = _merge_effective_cookie(cfg["cookie"], self._get(state, "session_cookie", ""))
+            cf_blocked_error = False
             try:
                 LOGGER.info("[栖影签到] 使用会话 Cookie 直接签到")
-                # 过盾成功后把 cf_clearance 一并并入会话 Cookie，后续请求继续复用
-                if getattr(client, "cf_solved", False) or getattr(client, "cf_clearance", False):
-                    if getattr(client, "cf_clearance", False):
-                        merged_cookie = client._cookie_header()
-                        if merged_cookie and has_cf_clearance_cookie(merged_cookie):
-                            self._set(state, "session_cookie", merged_cookie)
-                        self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
-                    else:
-                        self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，导航正常（未触发挑战）")
                 try:
                     outcome = await asyncio.to_thread(client.checkin, cfg["signin_mode"])
                 except HDHavenError as exc:
+                    if getattr(exc, "code", "") == "cf_blocked":
+                        cf_blocked_error = True
                     if exc.status_code == 401:
                         raise HDHavenError(
                             "栖影会话 Cookie 已失效，请在浏览器重新登录后复制新的 Cookie 粘贴到配置",
@@ -363,6 +389,16 @@ class HdhavenSigninPlugin(PluginBase):
                         ) from exc
                     raise
             finally:
+                # 过盾成功后把 cf_clearance 一并并入会话 Cookie，后续请求继续复用
+                if getattr(client, "cf_solved", False) or getattr(client, "cf_clearance", False):
+                    if getattr(client, "cf_clearance", False):
+                        merged_cookie = client._cookie_header()
+                        if merged_cookie and has_cf_clearance_cookie(merged_cookie):
+                            self._set(state, "session_cookie", merged_cookie)
+                        if not cf_blocked_error:
+                            self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
+                    elif not cf_blocked_error:
+                        self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，导航正常（未触发挑战）")
                 client.close()
             result.update(
                 {
@@ -454,7 +490,7 @@ class HdhavenSigninPlugin(PluginBase):
         """
         del context
         proxy_url = get_system_proxy() if cfg["use_proxy"] else None
-        current_cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        current_cookie = _merge_effective_cookie(cfg["cookie"], self._get(state, "session_cookie", ""))
         # HTTP 仿真兜底放在最前：没有 playwright 的宿主（如 CineCircuit 容器）也能
         # 用浏览器头/TLS 指纹导航首页拿到 cf_clearance；有真实浏览器时再交给浏览器。
         sim_message = ""
@@ -545,7 +581,7 @@ class HdhavenSigninPlugin(PluginBase):
         self, context: PluginContext, cfg: Dict[str, Any], state: Any
     ) -> Dict[str, Any]:
         """用会话 Cookie 获取账号信息（本插件只支持 Cookie 登录）。"""
-        cookie = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
+        cookie = _merge_effective_cookie(cfg["cookie"], self._get(state, "session_cookie", ""))
         if not cookie:
             raise HDHavenError(
                 "未配置栖影会话 Cookie：请先在浏览器登录栖影，复制请求里的 Cookie（含 hdh_session）粘贴到插件配置",
@@ -553,16 +589,13 @@ class HdhavenSigninPlugin(PluginBase):
             )
         client = self._make_client(cfg)
         client.cookie = cookie
+        cf_blocked_error = False
         try:
             try:
-                if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
-                    merged_cookie = client._cookie_header()
-                    if merged_cookie and has_cf_clearance_cookie(merged_cookie):
-                        self._set(state, "session_cookie", merged_cookie)
-                    self._record_cf_state(state, True, "刷新账号信息遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
                 account = await asyncio.to_thread(client.get_account_info)
             except HDHavenError as exc:
                 if getattr(exc, "code", "") == "cf_blocked":
+                    cf_blocked_error = True
                     self._record_cf_state(state, False, str(exc))
                 if exc.status_code == 401:
                     raise HDHavenError(
@@ -572,6 +605,15 @@ class HdhavenSigninPlugin(PluginBase):
                     ) from exc
                 raise
         finally:
+            if getattr(client, "cf_solved", False) or getattr(client, "cf_clearance", False):
+                if getattr(client, "cf_clearance", False):
+                    merged_cookie = client._cookie_header()
+                    if merged_cookie and has_cf_clearance_cookie(merged_cookie):
+                        self._set(state, "session_cookie", merged_cookie)
+                    if not cf_blocked_error:
+                        self._record_cf_state(state, True, "刷新账号信息遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
+                elif not cf_blocked_error:
+                    self._record_cf_state(state, True, "刷新账号信息遇到 Cloudflare 挑战，导航正常（未触发挑战）")
             client.close()
         self._set(state, "account", account)
         self._set(state, "account_updated_at", local_now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -682,30 +724,48 @@ class HdhavenSigninPlugin(PluginBase):
             pass
 
     # ------------------------------------------------------------------ 入口
+    @staticmethod
+    def _consume_onlyonce(context: PluginContext) -> bool:
+        try:
+            sdk = getattr(context, "sdk", None)
+            gateway = sdk.require("configuration") if sdk is not None else None
+            if gateway is not None and hasattr(gateway, "consume_switch"):
+                return bool(gateway.consume_switch("onlyonce"))
+        except Exception:
+            pass
+        return False
+
     async def run(self, context: PluginContext) -> Dict[str, Any]:
         cfg = self._settings(context)
         state = self._state(context)
         trigger = str(getattr(context, "trigger", "manual") or "manual")
-        if not cfg["enabled"] and trigger == "scheduled":
+        onlyonce = self._consume_onlyonce(context)
+        if not cfg["enabled"] and trigger == "scheduled" and not onlyonce:
             return {"status": "skipped", "reason": "disabled"}
-        return await self._dispatch(context, cfg, state, trigger=trigger)
+        return await self._dispatch(
+            context, cfg, state, trigger=trigger, onlyonce_consumed=onlyonce
+        )
 
     async def run_job(self, job: Any, context: PluginContext) -> Dict[str, Any]:
         del job
         return await self.run(context)
 
     async def _dispatch(
-        self, context: PluginContext, cfg: Dict[str, Any], state: Any, *, trigger: str
+        self,
+        context: PluginContext,
+        cfg: Dict[str, Any],
+        state: Any,
+        *,
+        trigger: str,
+        onlyonce_consumed: Optional[bool] = None,
     ) -> Dict[str, Any]:
         # 一次性开关：立即签到一次
         manual = trigger == "manual"
-        try:
-            gateway = context.sdk.require("configuration") if getattr(context, "sdk", None) is not None else None
-            if gateway is not None and hasattr(gateway, "consume_switch"):
-                if gateway.consume_switch("onlyonce"):
-                    manual = True
-        except Exception:
-            pass
+        if onlyonce_consumed is None:
+            if self._consume_onlyonce(context):
+                manual = True
+        elif onlyonce_consumed:
+            manual = True
         state.set("onlyonce", False)
         now = epoch(utc_now())
         retry_info = self._get(state, "retry", {}) or {}
@@ -764,7 +824,7 @@ class HdhavenSigninPlugin(PluginBase):
         }
 
     def _ensure_tick(self, context: PluginContext, cfg: Dict[str, Any], state: Any) -> None:
-        """在最近一次重试时间 <= 1 小时内安排内部唤醒（依赖宿主 jobs.schedule_event）。"""
+        """在最近一次重试时间 <= 24 小时内安排内部唤醒（依赖宿主 jobs.schedule_event）。"""
         try:
             retry_info = self._get(state, "retry", {}) or {}
             next_at = float(retry_info.get("next_at") or 0) if isinstance(retry_info, dict) else 0
@@ -772,7 +832,7 @@ class HdhavenSigninPlugin(PluginBase):
                 return
             now = epoch(utc_now())
             delta = next_at - now
-            if delta <= 0 or delta > 3600:
+            if delta <= 0 or delta > 24 * 3600:
                 return
             delay = max(1, int(delta))
             jobs = getattr(context, "jobs", None)

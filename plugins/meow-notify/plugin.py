@@ -87,10 +87,6 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
             errors.append(
                 "「MeoW 昵称」格式无效：不能包含 / 或 \\，也不能是 . / .. 或不可见字符"
             )
-    if bool(config.get("agent_enabled", True)) and not str(config.get("api_key") or "").strip():
-        errors.append(
-            "已开启「启用手机可回复」，请填写「MeoW Agent API Key」，或关闭该开关"
-        )
     return errors
 meow_core = _restore_module("meow_core")
 if meow_core is None:
@@ -132,7 +128,9 @@ def _signature(config: dict[str, Any]) -> str:
         return repr(sorted(filtered.items(), key=lambda pair: str(pair[0])))
 
 
-def _bind(context: PluginContext, *, force: bool = False) -> MeoWMsgSelf:
+def _bind(
+    context: PluginContext, *, force: bool = False, read_only: bool = False
+) -> MeoWMsgSelf:
     """Return the process-wide MeoW core, applying config changes safely."""
     global _core, _core_signature
     with _lock:
@@ -146,6 +144,8 @@ def _bind(context: PluginContext, *, force: bool = False) -> MeoWMsgSelf:
             compat.logger.bind(context.logger)
         except Exception:
             pass
+        if read_only:
+            return _core
         config = dict(getattr(context, "config", None) or {})
         signature = _signature(config)
         if force or signature != _core_signature:
@@ -217,21 +217,28 @@ def _media_kind(media_type: str) -> str:
     return media_type or ""
 
 
-def _int_or_none(value: Any) -> int | None:
+def _int_or_none(value: Any, *, allow_zero: bool = False) -> int | None:
+    if value is None or isinstance(value, bool) or (isinstance(value, str) and not value.strip()):
+        return None
     try:
         number = int(value)
     except (TypeError, ValueError):
         return None
+    if allow_zero:
+        return number if number >= 0 else None
     return number if number > 0 else None
 
 
 def _episode_label(media: dict[str, Any], data: dict[str, Any]) -> str:
-    season = _int_or_none(media.get("season") if "season" in media else data.get("season"))
+    season = _int_or_none(
+        media.get("season") if "season" in media else data.get("season"),
+        allow_zero=True,
+    )
     episode = _int_or_none(media.get("episode") if "episode" in media else data.get("episode"))
     if season is not None and episode is not None:
         return f"S{season:02d}E{episode:02d}"
     if season is not None:
-        return f"第 {season} 季"
+        return f"S{season:02d}" if season == 0 else f"第 {season} 季"
     if episode is not None:
         return f"第 {episode} 集"
     return ""
@@ -410,7 +417,7 @@ def _sync_notice(data: dict[str, Any]) -> dict[str, Any]:
 def _subscription_notice(data: dict[str, Any]) -> dict[str, Any]:
     name = _first_text(data.get("title"), "新订阅")
     kind = _media_kind(_text(data.get("media_type")))
-    season = _int_or_none(data.get("season"))
+    season = _int_or_none(data.get("season"), allow_zero=True)
     total = _int_or_none(data.get("total_episode"))
     start = _int_or_none(data.get("start_episode"))
     source_key = _text(data.get("source_key"))
@@ -419,7 +426,7 @@ def _subscription_notice(data: dict[str, Any]) -> dict[str, Any]:
     ids_text = " · ".join(
         f"{key}:{_text(value)}" for key, value in external.items() if _text(value)
     )
-    season_text = f"第 {season} 季" if season else ""
+    season_text = f"第 {season} 季" if season is not None else ""
     episode_text = ""
     if total and start:
         episode_text = f"共 {total} 集 · 从第 {start} 集开始"
@@ -614,6 +621,7 @@ _CHANNEL_TYPE_TO_MEOW: dict[str, str] = {
     "sync": "Download",
     "subscribe": "Subscribe",
     "scrape": "Scrape",
+    "storage": "Storage",
     "plugin": "Plugin",
     "system": "Other",
     "site": "SiteMessage",
@@ -621,8 +629,37 @@ _CHANNEL_TYPE_TO_MEOW: dict[str, str] = {
     "manual": "Manual",
     "agent": "Agent",
 }
-# 这些类型由 on_event（event_consumer）处理，渠道侧跳过以免重复推送。
-_CHANNEL_SKIP_TYPES = frozenset({"organize", "sync", "subscribe", "scrape"})
+_DEDUP_TTL_SECONDS = 15.0
+_RECENT_DELIVERIES: dict[tuple[str, str], float] = {}
+_DEDUP_LOCK = threading.Lock()
+
+
+def _dedup_key(title: str, text: str) -> tuple[str, str]:
+    return (
+        re.sub(r"\s+", " ", str(title or "").strip()),
+        re.sub(r"\s+", " ", str(text or "").strip())[:500],
+    )
+
+
+def _remember_delivery(title: str, text: str) -> None:
+    now = time.monotonic()
+    key = _dedup_key(title, text)
+    with _DEDUP_LOCK:
+        expired = [k for k, ts in _RECENT_DELIVERIES.items() if now - ts > _DEDUP_TTL_SECONDS]
+        for k in expired:
+            _RECENT_DELIVERIES.pop(k, None)
+        _RECENT_DELIVERIES[key] = now
+
+
+def _is_recent_duplicate(title: str, text: str) -> bool:
+    now = time.monotonic()
+    key = _dedup_key(title, text)
+    with _DEDUP_LOCK:
+        expired = [k for k, ts in _RECENT_DELIVERIES.items() if now - ts > _DEDUP_TTL_SECONDS]
+        for k in expired:
+            _RECENT_DELIVERIES.pop(k, None)
+        ts = _RECENT_DELIVERIES.get(key)
+        return ts is not None and (now - ts) <= _DEDUP_TTL_SECONDS
 
 
 # ---------------------------------------------------------------------------
@@ -738,12 +775,17 @@ class MeowNotifyPlugin(PluginBase):
                     "reason": "MeoW 未就绪，请检查插件启用状态、服务器地址和昵称",
                 }
             try:
-                core._test_notice()
+                result = core._test_notice()
             except Exception as error:
                 return {"status": "failed", "reason": str(error)}
+            if result is not None and not getattr(result, "success", True):
+                return {
+                    "status": "failed",
+                    "reason": getattr(result, "message", "") or "MeoW 图文排版测试发送失败",
+                }
             return {
                 "status": "completed",
-                "message": "已发送 MeoW 图文排版测试",
+                "message": getattr(result, "message", "") or "已发送 MeoW 图文排版测试",
                 "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
 
@@ -772,6 +814,11 @@ class MeowNotifyPlugin(PluginBase):
         result = await asyncio.to_thread(_dispatch)
         # 据投递结果判定状态：真正投递失败（网络/鉴权/无接收设备）不能记成成功
         delivered = bool(getattr(result, "success", False))
+        if delivered:
+            _remember_delivery(
+                str(notice_data.get("title") or ""),
+                str(notice_data.get("text") or ""),
+            )
         summary = {
             "status": "completed" if delivered else "failed",
             "event": event.type,
@@ -791,25 +838,35 @@ class MeowNotifyPlugin(PluginBase):
     ) -> None:
         """接收宿主 broadcast 的系统通知（含下载/转存/系统/插件等无 plugin_event 的类型）。
 
-        宿主把每条 broadcast 投递给已启用的通知渠道；本插件注册为
-        ``notification_channel`` 后在这里收到全部通知类型。on_event 已覆盖的
-        类型直接跳过，避免同一条通知走两条路径重复推送。
+        仅跳过明确标记为本插件已订阅精确事件类型的通知，并对短时间窗口内相同
+        (title, text) 做去重，避免误丢订阅完成/整理失败/同步失败/刮削失败等通知。
         """
-        notification_type = str(message.get("notification_type") or "").strip().lower()
-        if notification_type in _CHANNEL_SKIP_TYPES:
+        source_event = str(
+            message.get("event_type") or message.get("source_event") or ""
+        ).strip()
+        if source_event and source_event in self.manifest.events:
             return
+        notification_type = str(message.get("notification_type") or "").strip().lower()
         config = dict(getattr(context, "config", None) or {})
         if not bool(config.get("enabled", False)):
+            return
+        title = str(message.get("title") or "")[:256]
+        text = str(message.get("text") or "")[:8000]
+        if _is_recent_duplicate(title, text):
             return
         core = await asyncio.to_thread(_bind, context)
         if not core.get_state():
             raise RuntimeError("MeoW 未就绪，请检查插件启用状态、服务器地址和昵称")
         image = str(message.get("image_url") or "").strip()
+        rich_text = str(message.get("rich_text") or "").strip()
+        rich_format = str(message.get("rich_text_format") or "").strip().lower()
+        if not rich_format:
+            rich_format = "html" if ("<" in rich_text and ">" in rich_text) else "markdown"
         data: dict[str, Any] = {
-            "title": str(message.get("title") or "")[:256],
-            "text": str(message.get("text") or "")[:8000],
-            "rich_message": "",
-            "rich_message_format": "html",
+            "title": title,
+            "text": text,
+            "rich_message": rich_text,
+            "rich_message_format": rich_format,
             "poster": image,
             "image": image,
             "link": str(message.get("detail_url") or "").strip(),
@@ -821,12 +878,14 @@ class MeowNotifyPlugin(PluginBase):
             raise RuntimeError(
                 str(getattr(result, "message", "") or "") or "MeoW 发送失败"
             )
+        _remember_delivery(title, text)
 
     async def handle_api(self, request: Any, context: PluginContext) -> dict[str, Any]:
         action = str(getattr(request, "action", "") or "").strip().lower()
         method = str(getattr(request, "method", "GET") or "GET").upper()
         payload = dict(getattr(request, "payload", None) or {})
-        core = await asyncio.to_thread(_bind, context)
+        is_read_only = method == "GET" and action in {"page", "history"}
+        core = await asyncio.to_thread(_bind, context, read_only=is_read_only)
 
         if action == "history" and method == "GET":
             return _response_dict(core.api_history())
@@ -855,9 +914,11 @@ class MeowNotifyPlugin(PluginBase):
             if not core.get_state():
                 return {"success": False, "message": "MeoW 插件未启用或未配置有效昵称"}
             try:
-                await asyncio.to_thread(core._test_notice)
+                result = await asyncio.to_thread(core._test_notice)
             except Exception as error:
                 return {"success": False, "message": str(error)}
+            if result is not None:
+                return _response_dict(result)
             return {"success": True, "message": "已发送 MeoW 图文排版测试"}
 
         if action == "ai_test" and method == "POST":

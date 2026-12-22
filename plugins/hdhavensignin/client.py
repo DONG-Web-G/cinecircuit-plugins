@@ -16,7 +16,14 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
-from .browser_session import BrowserProfile, SimulatedBrowser, detect_cf_challenge
+from .browser_session import (
+    BrowserProfile,
+    SimulatedBrowser,
+    detect_cf_challenge,
+    extract_set_cookie_list,
+    is_cookie_deletion,
+    parse_set_cookie,
+)
 from .common import (
     ALREADY_CHECKED_IN_HINTS,
     DEFAULT_BASE_URL,
@@ -317,65 +324,22 @@ class HDHavenClient:
             )
         except Exception as exc:
             raise HDHavenError(f"请求栖影失败：{exc}", code="network_error") from exc
-        self._absorb_cookies({str(k).lower(): str(v) for k, v in response.headers.items()})
-        return response.status_code, dict(response.headers), response.text or ""
+        headers_map: Dict[str, Any] = {str(k).lower(): str(v) for k, v in response.headers.items()}
+        set_cookies = extract_set_cookie_list(response.headers)
+        if set_cookies:
+            headers_map["set-cookie"] = set_cookies if len(set_cookies) > 1 else set_cookies[0]
+        self._absorb_cookies(headers_map)
+        return response.status_code, headers_map, response.text or ""
 
     @staticmethod
     def _parse_set_cookie(raw: Any) -> List[Tuple[str, str, str]]:
-        """解析响应头 Set-Cookie，返回 [(name, value, 属性小写)]。
-
-        注意：``Expires=Thu, 01 Jan 1970 00:00:00 GMT`` 本身含有逗号，不能直接用
-        ``split(",")`` 拆多条 Set-Cookie（会把 1970 删除标记拆坏）。这里按「下一段以
-        ``name=`` 开头」判断新 Cookie 边界；``server``/``cf-ray``/``cf-cache-status``
-        等 HTTP 头使用「: 」分隔，不会被误当成新 Cookie。
-        """
-        if not raw:
-            return []
-        if isinstance(raw, (list, tuple)):
-            parts = [str(x) for x in raw]
-        else:
-            text = str(raw)
-            parts = []
-            current = ""
-            for chunk in text.split(","):
-                stripped = chunk.strip()
-                if current and re.match(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]+=", stripped):
-                    parts.append(current)
-                    current = chunk
-                elif current:
-                    current += "," + chunk
-                else:
-                    current = chunk
-            if current:
-                parts.append(current)
-        parsed: List[Tuple[str, str, str]] = []
-        for part in parts:
-            attrs = part.split(";")
-            segment = attrs[0].strip()
-            if not segment or "=" not in segment:
-                continue
-            k, v = segment.split("=", 1)
-            k = k.strip()
-            if not k:
-                continue
-            attrs_lower = ";".join(attrs[1:]).lower()
-            parsed.append((k, v.strip(), attrs_lower))
-        return parsed
+        """解析响应头 Set-Cookie，返回 [(name, value, 属性小写)]。"""
+        return parse_set_cookie(raw)
 
     @staticmethod
     def _is_cookie_deletion(name: str, value: str, attrs_lower: str) -> bool:
         """判断 Set-Cookie 是否在删除该 Cookie（空值 + Max-Age=0 / 1970 Expires）。"""
-        if value:
-            return False
-        if "max-age=0" in attrs_lower:
-            return True
-        expires = ""
-        for piece in attrs_lower.split(";"):
-            piece = piece.strip()
-            if piece.startswith("expires="):
-                expires = piece[len("expires="):].strip()
-                break
-        return expires in {"thu, 01 jan 1970 00:00:00 gmt", "thu, 01 jan 1970 00:00:00 +0000"}
+        return is_cookie_deletion(name, value, attrs_lower)
 
     def _absorb_cookies(self, headers: Dict[str, str]) -> None:
         """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。"""
@@ -540,8 +504,10 @@ class HDHavenClient:
         if earned_raw is None:
             earned_raw = inner.get("reward")
         if earned_raw is None:
-            earned_raw = inner.get("points")
-        gain = safe_int_value(earned_raw, default=5)
+            earned_raw = inner.get("points_change")
+        gain = safe_int_value(earned_raw, default=0)
+        if gain is None:
+            gain = 0
         points_after = inner.get("points")
         outcome = str(inner.get("outcome") or "").strip()
         if gain < 0:

@@ -46,14 +46,14 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "sitedailystatistic"
-PLUGIN_VERSION = "1.0.19"
+PLUGIN_VERSION = str(getattr(manifest, "version", "1.0.20"))
 DAYS_KEY = "days"
 MAX_DAYS = 60
 NOTIFY_TYPES = {"", "inc", "all"}
 DASHBOARD_TYPES = {"today", "total", "all"}
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "enabled": False,
+    "enabled": True,
     "run_once": False,
     "onlyonce": False,
     "cron": "0 */6 * * *",
@@ -304,17 +304,24 @@ class SiteDailyStatisticPlugin(PluginBase):
 
     @staticmethod
     def _merge_gateway_stats(row: Dict[str, Any], fresh: Dict[str, Any]) -> None:
-        """把实时采集到的站点统计合并回已有站点行（只覆盖非空字段）。"""
+        """把实时采集到的站点统计合并回已有站点行（保留合法数值 0，只跳过缺失字段）。"""
+        fresh_missing = set(fresh.get("missing_fields") or [])
         for key in (
             "site_name", "username", "user_level", "upload", "download", "ratio",
             "bonus", "seeding", "seeding_size", "updated_day", "raw",
         ):
+            if key in ("seeding", "seeding_size") and "seeding" in fresh_missing:
+                continue
+            if key == "bonus" and "bonus" in fresh_missing:
+                continue
+            if key == "user_level" and "user_level" in fresh_missing:
+                continue
             value = fresh.get(key)
-            if value not in (None, "", 0):
+            if value not in (None, ""):
                 row[key] = value
         if fresh.get("check_ok"):
             row["check_ok"] = True
-        row["missing_fields"] = fresh.get("missing_fields") or []
+        row["missing_fields"] = list(fresh.get("missing_fields") or [])
 
     async def _refresh_gateway_sites(
         self,
@@ -510,7 +517,11 @@ class SiteDailyStatisticPlugin(PluginBase):
                 )
                 if not has_data:
                     for key in ("upload", "download", "ratio", "bonus", "seeding", "seeding_size"):
-                        item[key] = prev.get(key, item.get(key)) or 0
+                        prev_val = prev.get(key)
+                        if prev_val not in (None, ""):
+                            item[key] = prev_val
+                        elif item.get(key) in (None, ""):
+                            item[key] = 0
                     if not item.get("username"):
                         item["username"] = prev.get("username") or ""
                     if not item.get("user_level"):
@@ -518,9 +529,17 @@ class SiteDailyStatisticPlugin(PluginBase):
                     item["updated_day"] = prev.get("updated_day") or item.get("updated_day")
                     item["filled_from"] = prev.get("updated_day") or ""
                 else:
-                    for key in ("username", "user_level", "seeding", "seeding_size"):
+                    missing_fields = set(item.get("missing_fields") or [])
+                    for key in ("username", "user_level"):
                         if item.get(key) in (None, ""):
-                            item[key] = prev.get(key) or item.get(key) or ("" if key in {"username", "user_level"} else 0)
+                            item[key] = prev.get(key) or ""
+                    for key in ("seeding", "seeding_size"):
+                        if "seeding" in missing_fields or item.get(key) in (None, ""):
+                            prev_val = prev.get(key)
+                            if prev_val not in (None, ""):
+                                item[key] = prev_val
+                            elif item.get(key) in (None, ""):
+                                item[key] = 0
             filled.append(item)
         filled.sort(key=lambda item: item.get("upload") or 0, reverse=True)
         return filled
@@ -541,9 +560,14 @@ class SiteDailyStatisticPlugin(PluginBase):
             upload = int(site.get("upload") or 0)
             download = int(site.get("download") or 0)
             updated_date = str(site.get("updated_day") or "")
-            if notify_type == "inc" and y_map.get(name):
-                upload -= int(y_map[name].get("upload") or 0)
-                download -= int(y_map[name].get("download") or 0)
+            if notify_type == "inc":
+                prev = y_map.get(name)
+                if prev is None:
+                    upload = 0
+                    download = 0
+                else:
+                    upload = max(0, upload - int(prev.get("upload") or 0))
+                    download = max(0, download - int(prev.get("download") or 0))
             if updated_date and updated_date != today:
                 updated_text = f"（{updated_date}）"
             else:
@@ -573,7 +597,15 @@ class SiteDailyStatisticPlugin(PluginBase):
     async def run(self, context: PluginContext) -> Dict[str, Any]:
         cfg = _normalize_config(dict(context.config or {}))
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
-        if trigger == "scheduled" and not cfg["enabled"]:
+        run_once = False
+        try:
+            sdk = getattr(context, "sdk", None)
+            configuration = sdk.require("configuration") if sdk is not None else None
+            if configuration is not None and hasattr(configuration, "consume_switch"):
+                run_once = bool(configuration.consume_switch("run_once"))
+        except Exception:  # noqa: BLE001
+            run_once = False
+        if trigger == "scheduled" and not cfg["enabled"] and not run_once:
             return {"status": "skipped", "reason": "disabled"}
 
         today = datetime.now().date().isoformat()
@@ -626,14 +658,17 @@ class SiteDailyStatisticPlugin(PluginBase):
         return result
 
     # ------------------------------------------------------------ page data
-    async def _build_page(self, context: PluginContext) -> Dict[str, Any]:
+    async def _build_page(self, context: PluginContext, *, allow_bootstrap: bool = True) -> Dict[str, Any]:
         cfg = _normalize_config(dict(context.config or {}))
         days = _load_days(context)
         latest_date = days[-1] if days else ""
         latest = _load_day(context, latest_date) if latest_date else None
-        if latest is None:
-            # 首次安装/首次打开（还没有任何快照）：实时采集一次并保存今日快照；
-            # 之后页面只展示已保存的快照，不再每次打开都访问站点。
+        plugin_enabled = bool(cfg.get("enabled", True)) and bool(
+            getattr(context, "plugin_enabled", getattr(context, "enabled", True))
+        )
+        if latest is None and allow_bootstrap and plugin_enabled:
+            # 首次安装/首次打开（还没有任何快照且插件已启用）：实时采集一次并保存今日快照；
+            # 禁用状态下不做实时抓取与写入（遵守 disabled_read_actions 无副作用约束）。
             today = datetime.now().date().isoformat()
             previous = _latest_day_before(context, today)
             first_sites: List[Dict[str, Any]] = []
@@ -667,10 +702,12 @@ class SiteDailyStatisticPlugin(PluginBase):
         for site in sites:
             name = str(site.get("site_name") or "")
             prev = y_map.get(name)
-            inc_upload = int(site.get("upload") or 0) - (int(prev.get("upload") or 0) if prev else 0)
-            inc_download = int(site.get("download") or 0) - (int(prev.get("download") or 0) if prev else 0)
-            inc_upload = max(0, inc_upload)
-            inc_download = max(0, inc_download)
+            if prev is None:
+                inc_upload = 0
+                inc_download = 0
+            else:
+                inc_upload = max(0, int(site.get("upload") or 0) - int(prev.get("upload") or 0))
+                inc_download = max(0, int(site.get("download") or 0) - int(prev.get("download") or 0))
             if inc_upload > 0:
                 upload_items.append({"name": name, "value_gb": _gb2(inc_upload)})
             if inc_download > 0:
@@ -717,10 +754,11 @@ class SiteDailyStatisticPlugin(PluginBase):
 
     # ------------------------------------------------------------ API
     async def handle_api(self, request: PluginApiRequest, context: PluginContext) -> Dict[str, Any]:
-        action = str(request.action or "").strip().lower()
-        if action == "page":
+        action = str(request.action or "").strip().strip("/").lower()
+        method = str(getattr(request, "method", "GET") or "GET").strip().upper()
+        if action == "page" and method == "GET":
             return {"success": True, "message": "", "data": await self._build_page(context)}
-        if action == "refresh":
+        if action == "refresh" and method == "POST":
             today = datetime.now().date().isoformat()
             previous = _latest_day_before(context, today)
             try:
@@ -734,6 +772,6 @@ class SiteDailyStatisticPlugin(PluginBase):
                 return {"success": False, "message": "未读取到已启用的 PT 站点快照，请先在站点管理中检查站点配置"}
             sites = self._fill_missing(sites, previous)
             _save_day(context, today, sites)
-            data = await self._build_page(context)
+            data = await self._build_page(context, allow_bootstrap=False)
             return {"success": True, "message": f"已实时刷新 {len(sites)} 个站点数据", "data": data}
         raise KeyError(f"未知操作：{action}")

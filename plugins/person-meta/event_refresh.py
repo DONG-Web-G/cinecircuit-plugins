@@ -103,7 +103,14 @@ def schedule_refresh(context: PluginContext, event: PluginEvent) -> dict[str, ob
             f"{event.type}:{event.data.get('provider_key', '')}:{completion_id}"
         )
     dedupe_key = sha256(dedupe_source.encode()).hexdigest()
-    delay = max(0, min(3600, int(context.config.get("scrape_delay", 60))))
+    raw_delay = context.config.get("scrape_delay")
+    if raw_delay is None or (isinstance(raw_delay, str) and not raw_delay.strip()):
+        delay = 60
+    else:
+        try:
+            delay = max(0, min(3600, int(raw_delay)))
+        except (TypeError, ValueError):
+            delay = 60
     payload = {**event.data, "_source_event": event.type}
     scheduled = context.jobs.schedule_event(
         REFRESH_EVENT,

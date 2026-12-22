@@ -74,6 +74,18 @@ def _hostname(url: Any) -> str:
         return ""
 
 
+def _normalize_domain(domain: Any) -> str:
+    """站点域名归一（如 kp.m-team.cc / *.m-team.io → m-team.cc）。"""
+    dom = str(domain or "").strip().lower()
+    if not dom:
+        return ""
+    if "://" in dom:
+        dom = _hostname(dom)
+    if dom == "m-team.io" or dom.endswith(".m-team.io") or dom == "m-team.cc" or dom.endswith(".m-team.cc"):
+        return "m-team.cc"
+    return dom
+
+
 class Site:
     """MP 站点对象（由 CC 的站点实例适配而来）。"""
 
@@ -105,11 +117,7 @@ def _row_to_site(row: Dict[str, Any]) -> Site:
     cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
     uid = str(row.get("uid") or "")
     base_url = str(cfg.get("base_url") or "").strip()
-    domain = _hostname(base_url) or str(row.get("domain") or "").strip().lower()
-    # 馒头站点配置里常是 kp.m-team.cc；魔流通道模板会拼成 https://api.{domain}/api，
-    # 必须归一成注册域 m-team.cc（api.kp.m-team.cc 根本不存在）。
-    if domain == "m-team.io" or domain.endswith(".m-team.io") or domain == "m-team.cc" or domain.endswith(".m-team.cc"):
-        domain = "m-team.cc"
+    domain = _normalize_domain(_hostname(base_url) or row.get("domain") or "")
     return Site(
         id=_site_id_for(uid),
         uid=uid,
@@ -156,7 +164,7 @@ class SiteOper:
         return None
 
     def get_by_domain(self, domain: str) -> Optional[Site]:
-        dom = str(domain or "").strip().lower()
+        dom = _normalize_domain(domain)
         if not dom:
             return None
         for site in self.list():
@@ -233,7 +241,7 @@ class SiteOper:
                 updated_time = updated_day = ""
             base_url = str(cfg.get("base_url") or "")
             rows.append({
-                "domain": _hostname(base_url) or str(row.get("domain") or ""),
+                "domain": _normalize_domain(_hostname(base_url) or row.get("domain") or ""),
                 "name": str(row.get("name") or ""),
                 "username": pick("username", "user_name") or "",
                 "userid": pick("user_id", "uid") or "",

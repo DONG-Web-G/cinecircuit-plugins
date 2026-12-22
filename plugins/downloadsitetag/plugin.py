@@ -51,7 +51,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "downloadsitetag"
-PLUGIN_VERSION = "1.1.1"
+PLUGIN_VERSION = "1.1.2"
 LAST_RUN_KEY = "last_run"
 # 任务入库后立即补打标签，不再等下一次每日定时任务。
 DOWNLOAD_ADDED_EVENT = "download.added"
@@ -813,7 +813,7 @@ class DownloadSiteTagPlugin(PluginBase):
         return len(unused)
 
     async def _process_qb(
-        self, cfg: Dict[str, Any], downloader: Dict[str, Any], history: Dict[str, Dict[str, Any]],
+        self, context: PluginContext, cfg: Dict[str, Any], downloader: Dict[str, Any], history: Dict[str, Dict[str, Any]],
         site_names: List[str], host_map: Dict[str, str], mappings: Dict[str, str],
         errors: List[str],
     ) -> Dict[str, Any]:
@@ -926,7 +926,7 @@ class DownloadSiteTagPlugin(PluginBase):
         return result
 
     async def _process_tr(
-        self, cfg: Dict[str, Any], downloader: Dict[str, Any], history: Dict[str, Dict[str, Any]],
+        self, context: PluginContext, cfg: Dict[str, Any], downloader: Dict[str, Any], history: Dict[str, Dict[str, Any]],
         site_names: List[str], host_map: Dict[str, str], mappings: Dict[str, str],
         errors: List[str],
     ) -> Dict[str, Any]:
@@ -1040,9 +1040,9 @@ class DownloadSiteTagPlugin(PluginBase):
         for downloader in downloaders:
             try:
                 if downloader.get("type") == "qbittorrent":
-                    stat = await self._process_qb(cfg, downloader, history, site_names, host_map, mappings, errors)
+                    stat = await self._process_qb(context, cfg, downloader, history, site_names, host_map, mappings, errors)
                 else:
-                    stat = await self._process_tr(cfg, downloader, history, site_names, host_map, mappings, errors)
+                    stat = await self._process_tr(context, cfg, downloader, history, site_names, host_map, mappings, errors)
             except Exception as error:  # noqa: BLE001
                 message = f"{downloader.get('name')}：{error}"
                 if len(errors) < 20:

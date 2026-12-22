@@ -201,7 +201,11 @@ def find_level(level_name: str, levels: Iterable[Dict[str, Any]]) -> Tuple[Optio
     levels = list(levels)
     for level in levels:
         names = [level.get("name"), *(level.get("nameAka") or [])]
-        if any(clean_level_name(name) == normalized or clean_level_name(name).find(normalized) >= 0 for name in names if name):
+        if any(clean_level_name(name) == normalized for name in names if name):
+            return level, level.get("groupType") or "user"
+    for level in levels:
+        names = [level.get("name"), *(level.get("nameAka") or [])]
+        if any(normalized in clean_level_name(name) for name in names if name):
             return level, level.get("groupType") or "user"
     group = guess_group(level_name)
     if group != "user":
@@ -303,10 +307,12 @@ def evaluate_requirement(
             continue
         current_ratio = _ratio(user, ratio_key)
         target_value = requirement[ratio_key]
-        targets = sorted(target_value) if isinstance(target_value, list) and len(target_value) == 2 else [target_value]
         try:
-            min_ratio = float(targets[0])
-            max_ratio = float(targets[1]) if len(targets) > 1 else None
+            if isinstance(target_value, list) and len(target_value) == 2:
+                min_ratio, max_ratio = sorted(float(item) for item in target_value)
+            else:
+                min_ratio = float(target_value)
+                max_ratio = None
         except (TypeError, ValueError):
             unknown.append(ratio_key)
             continue
@@ -327,7 +333,7 @@ def evaluate_requirement(
                     gaps[field_key] = max(float(gaps.get(field_key, 0)), upload_gap)
         if max_ratio is not None and current_ratio > max_ratio:
             gaps[ratio_key] = max_ratio
-            if uploaded is not None and downloaded is not None:
+            if max_ratio > 0 and uploaded is not None and downloaded is not None:
                 download_gap = uploaded / max_ratio - downloaded
                 if download_gap > 0:
                     field_key = "downloaded" if ratio_key == "ratio" else "trueDownloaded"
@@ -506,6 +512,7 @@ class RuleRepository:
                     retention_type="donor",
                 )
             return SiteLevelResult(rule_id, None, None, None, None, None, "上游规则已标记站点失效")
+        rule = self.resolve_rule(user, rule)
         levels = sorted(rule.get("levels") or [], key=lambda item: item.get("id", -1))
         ordinary_levels = [item for item in levels if (item.get("groupType") or "user") == "user"]
         raw_level_name = str(user.get("user_level") or "")

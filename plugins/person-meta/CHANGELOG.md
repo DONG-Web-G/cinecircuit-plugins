@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.1.10] - 2026-12-22
+
+- 修复 `remove_nozh`（删除非中文演员）因 `_checked_sources` 与 `_source_matched` 逻辑矛盾导致永不可达的问题。
+- 修复 `delay` 为空触发 `on_event` 异常、`on_event` 忽略 `enabled` 开关、`detail` 为 `None` 触发 `AttributeError`、剧集 `Series`/`tv` 类型不匹配以及非演员（导演/编剧）被误写 `Role` 的问题。
+- 修复单个媒体库拉取异常中断其余媒体库、并发 `TaskGroup` 误判同批失败状态及事件 `media_path`/`year` 解析遗漏问题。
+
 ## [1.1.9] - 2026-12-22
 
 - 审计修复（1.1.8 图片重试）：`ValueError`（图片格式/大小不合法等确定性错误）不再重试 3 次，立即计失败并放弃该图片；网络类异常仍按 1.5s/3s 退避有界重试。

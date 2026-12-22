@@ -170,14 +170,14 @@ class SettingsMixin:
         #   之前无条件赋值会把已填好的 Token 抹掉（「填完后来没了」的真凶）。
         #   真要清空 → 前端传 iyuu_clear=true。
         _new_iyuu = str(getattr(payload, "iyuu_token", "") or "").strip()
-        if bool(getattr(payload, "iyuu_clear", False)):
+        if _has("iyuu_clear") and bool(getattr(payload, "iyuu_clear", False)):
             self._iyuu_token = ""
             self.save_data(key="iyuu_token", value="")
-        elif _new_iyuu and not is_secret_blank(_new_iyuu):
+        elif _has("iyuu_token") and _new_iyuu and not is_secret_blank(_new_iyuu):
             # ★ 掩码哨兵 `***` 也当「不修改」：出口脱敏后前端可能原样存回，绝不能落成真值。
             self._iyuu_token = _new_iyuu
             self.save_data(key="iyuu_token", value=_new_iyuu)
-        raw_sites = getattr(payload, "iyuu_sites", None)
+        raw_sites = getattr(payload, "iyuu_sites", None) if _has("iyuu_sites") else None
         if isinstance(raw_sites, dict) and raw_sites:
             # ★ **逐字段合并**（不再整份替换）：出口只回 `***`/空 ⇒ 前端回传的也是掩码/空，
             #   整份替换会把站点密钥抹成 `***`。空 或 掩码 = 保留原值；显式 clear 才删。
@@ -201,11 +201,14 @@ class SettingsMixin:
                 if not cur:
                     merged.pop(dom, None)
             self._iyuu_sites = merged
-        slot_callbacks(self, "iyuu_sites")[1](value=dict(self._iyuu_sites))
-        if self._iyuu_client is None:
-            self._iyuu_client = self._build_iyuu_client(self._iyuu_token)
-        else:
-            self._iyuu_client.set_token(self._iyuu_token)
+            slot_callbacks(self, "iyuu_sites")[1](value=dict(self._iyuu_sites))
+        elif not _fs_explicit:
+            slot_callbacks(self, "iyuu_sites")[1](value=dict(self._iyuu_sites))
+        if _has("iyuu_token") or _has("iyuu_clear") or self._iyuu_client is None:
+            if self._iyuu_client is None:
+                self._iyuu_client = self._build_iyuu_client(self._iyuu_token)
+            else:
+                self._iyuu_client.set_token(self._iyuu_token)
         # 刷流种甄别与推荐(价值生命周期)
         def _rf(v: Any, d: float) -> float:
             try:
@@ -214,17 +217,35 @@ class SettingsMixin:
                 return d
 
         _prev_rec = dict(getattr(self, "_recommend_cfg", {}) or {})
-        self._recommend_cfg = {
-            "enabled": bool(getattr(payload, "recommend_enabled", True)),
-            "min_rating": _rf(getattr(payload, "recommend_min_rating", 7.5), 7.5),
-            "require_chart": bool(getattr(payload, "recommend_require_chart", True)),
-            "expire_days": _rf(getattr(payload, "recommend_expire_days", 7.0), 7.0),
-            "tag": str(getattr(payload, "recommend_tag", "") or "魔流-推荐").strip() or "魔流-推荐",
-            "auto_import": bool(getattr(payload, "recommend_auto_import", True)),
-            "notify": bool(getattr(payload, "recommend_notify", True)),
-            "temp_ttl_days": _rf(getattr(payload, "recommend_temp_ttl_days", 7.0), 7.0),
-            "disk_min_free_gb": _rf(getattr(payload, "recommend_disk_min_free_gb", 50.0), 50.0),
-        }
+        _rec = dict(_prev_rec)
+        if _has("recommend_enabled"):
+            _rec["enabled"] = bool(getattr(payload, "recommend_enabled", True))
+        if _has("recommend_min_rating"):
+            _rec["min_rating"] = _rf(getattr(payload, "recommend_min_rating", 7.5), 7.5)
+        if _has("recommend_require_chart"):
+            _rec["require_chart"] = bool(getattr(payload, "recommend_require_chart", True))
+        if _has("recommend_expire_days"):
+            _rec["expire_days"] = _rf(getattr(payload, "recommend_expire_days", 7.0), 7.0)
+        if _has("recommend_tag"):
+            _rec["tag"] = str(getattr(payload, "recommend_tag", "") or "魔流-推荐").strip() or "魔流-推荐"
+        if _has("recommend_auto_import"):
+            _rec["auto_import"] = bool(getattr(payload, "recommend_auto_import", True))
+        if _has("recommend_notify"):
+            _rec["notify"] = bool(getattr(payload, "recommend_notify", True))
+        if _has("recommend_temp_ttl_days"):
+            _rec["temp_ttl_days"] = _rf(getattr(payload, "recommend_temp_ttl_days", 7.0), 7.0)
+        if _has("recommend_disk_min_free_gb"):
+            _rec["disk_min_free_gb"] = _rf(getattr(payload, "recommend_disk_min_free_gb", 50.0), 50.0)
+        _rec.setdefault("enabled", True)
+        _rec.setdefault("min_rating", 7.5)
+        _rec.setdefault("require_chart", True)
+        _rec.setdefault("expire_days", 7.0)
+        _rec.setdefault("tag", "魔流-推荐")
+        _rec.setdefault("auto_import", True)
+        _rec.setdefault("notify", True)
+        _rec.setdefault("temp_ttl_days", 7.0)
+        _rec.setdefault("disk_min_free_gb", 50.0)
+        self._recommend_cfg = _rec
         # ★ 15.8.19：评分源 / 豆瓣服务 / 死种补源 —— 旧代码保存时不写回这几个键，而
         #   _save_config() → _current_config() 会按默认值整份回写 ⇒ 任何一次「保存」都会把
         #   「豆瓣优先」悄悄改回 tmdb、清空豆瓣服务地址、把 rescue 阈值打回默认。
@@ -270,44 +291,75 @@ class SettingsMixin:
         _rescue.setdefault("stall_hours", 6.0)
         _rescue.setdefault("max_candidates", 3)
         self._rescue_cfg = _rescue
-        # 跨站辅种：兄弟站流量兜底
-        self._cs_cfg = {
-            "guard": bool(getattr(payload, "crossseed_guard", True)),
-            "guard_pct": _rf(getattr(payload, "crossseed_guard_pct", 5.0), 5.0),
-            "guard_min_mb": _rf(getattr(payload, "crossseed_guard_min_mb", 50.0), 50.0),
-            "guard_interval_min": _rf(getattr(payload, "crossseed_guard_interval_min", 15.0), 15.0),
-            "keep_seed": bool(getattr(payload, "crossseed_guard_keep_seed", True)),
-            "seed_hours_default": _rf(getattr(payload, "crossseed_seed_hours_default", CROSSSEED_SEED_HOURS_DEFAULT), CROSSSEED_SEED_HOURS_DEFAULT),
-            "site_hours": _cs_parse_site_hours(
+        # 跨站辅种：兄弟站流量兜底（按 _has 守卫，局部保存不重置未提交项）
+        _cs = dict(getattr(self, "_cs_cfg", {}) or {})
+        if _has("crossseed_guard"):
+            _cs["guard"] = bool(getattr(payload, "crossseed_guard", True))
+        if _has("crossseed_guard_pct"):
+            _cs["guard_pct"] = _rf(getattr(payload, "crossseed_guard_pct", 5.0), 5.0)
+        if _has("crossseed_guard_min_mb"):
+            _cs["guard_min_mb"] = _rf(getattr(payload, "crossseed_guard_min_mb", 50.0), 50.0)
+        if _has("crossseed_guard_interval_min"):
+            _cs["guard_interval_min"] = _rf(getattr(payload, "crossseed_guard_interval_min", 15.0), 15.0)
+        if _has("crossseed_guard_keep_seed"):
+            _cs["keep_seed"] = bool(getattr(payload, "crossseed_guard_keep_seed", True))
+        if _has("crossseed_seed_hours_default"):
+            _cs["seed_hours_default"] = _rf(getattr(payload, "crossseed_seed_hours_default", CROSSSEED_SEED_HOURS_DEFAULT), CROSSSEED_SEED_HOURS_DEFAULT)
+        if _has("crossseed_site_hours"):
+            _cs["site_hours"] = _cs_parse_site_hours(
                 getattr(payload, "crossseed_site_hours", None) or CROSSSEED_SITE_HOURS_DEFAULT
-            ),
-            "reclaim": bool(getattr(payload, "crossseed_reclaim", False)),
-        }
-        self._rules_cfg = {
-            "auto_refresh": bool(getattr(payload, "rules_auto_refresh", True)),
-        }
+            )
+        if _has("crossseed_reclaim"):
+            _cs["reclaim"] = bool(getattr(payload, "crossseed_reclaim", False))
+        _cs.setdefault("guard", True)
+        _cs.setdefault("guard_pct", 5.0)
+        _cs.setdefault("guard_min_mb", 50.0)
+        _cs.setdefault("guard_interval_min", 15.0)
+        _cs.setdefault("keep_seed", True)
+        _cs.setdefault("seed_hours_default", CROSSSEED_SEED_HOURS_DEFAULT)
+        _cs.setdefault("site_hours", _cs_parse_site_hours(CROSSSEED_SITE_HOURS_DEFAULT))
+        _cs.setdefault("reclaim", False)
+        self._cs_cfg = _cs
+
+        _rules = dict(getattr(self, "_rules_cfg", {}) or {})
+        if _has("rules_auto_refresh"):
+            _rules["auto_refresh"] = bool(getattr(payload, "rules_auto_refresh", True))
+        _rules.setdefault("auto_refresh", True)
+        self._rules_cfg = _rules
+
         # ★ 全站辅种（本机驱动）：本机已有资源 → 去各站落户（零下载）
         try:
-            self._reseed_enabled = bool(getattr(payload, "reseed_enabled", False))
-            _rs_sites = getattr(payload, "reseed_sites", None)
-            self._reseed_sites = [str(x).strip() for x in (_rs_sites or []) if str(x).strip()]
-            self._reseed_daily = int(_rf(getattr(payload, "reseed_daily_per_site", 30.0), 30.0))
-            self._reseed_batch = int(_rf(getattr(payload, "reseed_batch", 10.0), 10.0))
-            self._reseed_min_size_gb = _rf(getattr(payload, "reseed_min_size_gb", 1.0), 1.0)
-            self._reseed_dry = bool(getattr(payload, "reseed_dry", True))
-            # ★ 19.10.63 直连搜索：IYUU 站点表里没有的站（PT时间 等）走「自己搜」路线。
-            #   这两项必须在这里落成运行时属性 —— 下面 `save_data(RESEED_CFG_KEY, {})`
-            #   会把 plugin-data 覆盖清空，覆盖项是临时开关，长期值只能靠设置面。
-            _rs_search = getattr(payload, "reseed_search_sites", None)
-            if isinstance(_rs_search, str):
-                _rs_search = [x.strip() for x in _rs_search.replace("，", ",").split(",")]
-            self._reseed_search_sites = [
-                str(x).strip().lower() for x in (_rs_search or []) if str(x).strip()
-            ]
-            self._reseed_search_kw = max(
-                0, int(_rf(getattr(payload, "reseed_search_kw", 0.0), 0.0)))
-            # ★ 设置面是权威：清掉历史遗留的 plugin-data 覆盖（旧 reseed_cfg 会盖住这里的值）
-            self.save_data(key=RESEED_CFG_KEY, value={})
+            _reseed_keys = (
+                "reseed_enabled", "reseed_sites", "reseed_daily_per_site",
+                "reseed_batch", "reseed_min_size_gb", "reseed_dry",
+                "reseed_search_sites", "reseed_search_kw",
+            )
+            if any(_has(_rk) for _rk in _reseed_keys):
+                if _has("reseed_enabled"):
+                    self._reseed_enabled = bool(getattr(payload, "reseed_enabled", False))
+                if _has("reseed_sites"):
+                    _rs_sites = getattr(payload, "reseed_sites", None)
+                    self._reseed_sites = [str(x).strip() for x in (_rs_sites or []) if str(x).strip()]
+                if _has("reseed_daily_per_site"):
+                    self._reseed_daily = int(_rf(getattr(payload, "reseed_daily_per_site", 30.0), 30.0))
+                if _has("reseed_batch"):
+                    self._reseed_batch = int(_rf(getattr(payload, "reseed_batch", 10.0), 10.0))
+                if _has("reseed_min_size_gb"):
+                    self._reseed_min_size_gb = _rf(getattr(payload, "reseed_min_size_gb", 1.0), 1.0)
+                if _has("reseed_dry"):
+                    self._reseed_dry = bool(getattr(payload, "reseed_dry", True))
+                if _has("reseed_search_sites"):
+                    _rs_search = getattr(payload, "reseed_search_sites", None)
+                    if isinstance(_rs_search, str):
+                        _rs_search = [x.strip() for x in _rs_search.replace("，", ",").split(",")]
+                    self._reseed_search_sites = [
+                        str(x).strip().lower() for x in (_rs_search or []) if str(x).strip()
+                    ]
+                if _has("reseed_search_kw"):
+                    self._reseed_search_kw = max(
+                        0, int(_rf(getattr(payload, "reseed_search_kw", 0.0), 0.0)))
+                # ★ 设置面是权威：清掉历史遗留的 plugin-data 覆盖（旧 reseed_cfg 会盖住这里的值）
+                self.save_data(key=RESEED_CFG_KEY, value={})
         except Exception:  # noqa: BLE001
             pass
         # ★ 11.13.0 H&R 安全垫 + 临近到期预警（设置面为权威）
@@ -326,30 +378,54 @@ class SettingsMixin:
                 self._hr_complete_ratio_v = min(1.0, max(0.0, _hcr))
         except Exception:  # noqa: BLE001
             pass
-        # ★ 认领（claim，7.14.0）：设置面为权威，同样清掉 plugin-data 覆盖
+        # ★ 认领（claim，7.14.0）：设置面为权威，同样按 _has 守卫，局部保存不抹现值
         try:
-            self._claim_enabled = bool(getattr(payload, "claim_enabled", False))
-            self._claim_dry = bool(getattr(payload, "claim_dry", True))
-            _cl_sites = getattr(payload, "claim_sites", None)
-            self._claim_sites = [str(x).strip().lower() for x in (_cl_sites or []) if str(x).strip()]
-            self._claim_daily = int(_rf(getattr(payload, "claim_daily_per_site", 20.0), 20.0))
-            self._claim_batch = int(_rf(getattr(payload, "claim_batch", 5.0), 5.0))
-            self._claim_interval_sec = _rf(getattr(payload, "claim_interval_sec", 8.0), 8.0)
-            self._claim_min_age_days = _rf(getattr(payload, "claim_min_age_days", 0.0), 0.0)
-            self._claim_require_seeders = int(_rf(getattr(payload, "claim_require_seeders", 0.0), 0.0))
-            self._claim_min_size_gb = _rf(getattr(payload, "claim_min_size_gb", 0.0), 0.0)
-            self._claim_exclude_zero_bonus = bool(getattr(payload, "claim_exclude_zero_bonus", True))
-            self.save_data(key=CLAIM_CFG_KEY, value={})
+            _claim_keys = (
+                "claim_enabled", "claim_dry", "claim_sites", "claim_daily_per_site",
+                "claim_batch", "claim_interval_sec", "claim_min_age_days",
+                "claim_require_seeders", "claim_min_size_gb", "claim_exclude_zero_bonus",
+            )
+            if any(_has(_ck) for _ck in _claim_keys):
+                if _has("claim_enabled"):
+                    self._claim_enabled = bool(getattr(payload, "claim_enabled", False))
+                if _has("claim_dry"):
+                    self._claim_dry = bool(getattr(payload, "claim_dry", True))
+                if _has("claim_sites"):
+                    _cl_sites = getattr(payload, "claim_sites", None)
+                    self._claim_sites = [str(x).strip().lower() for x in (_cl_sites or []) if str(x).strip()]
+                if _has("claim_daily_per_site"):
+                    self._claim_daily = int(_rf(getattr(payload, "claim_daily_per_site", 20.0), 20.0))
+                if _has("claim_batch"):
+                    self._claim_batch = int(_rf(getattr(payload, "claim_batch", 5.0), 5.0))
+                if _has("claim_interval_sec"):
+                    self._claim_interval_sec = _rf(getattr(payload, "claim_interval_sec", 8.0), 8.0)
+                if _has("claim_min_age_days"):
+                    self._claim_min_age_days = _rf(getattr(payload, "claim_min_age_days", 0.0), 0.0)
+                if _has("claim_require_seeders"):
+                    self._claim_require_seeders = int(_rf(getattr(payload, "claim_require_seeders", 0.0), 0.0))
+                if _has("claim_min_size_gb"):
+                    self._claim_min_size_gb = _rf(getattr(payload, "claim_min_size_gb", 0.0), 0.0)
+                if _has("claim_exclude_zero_bonus"):
+                    self._claim_exclude_zero_bonus = bool(getattr(payload, "claim_exclude_zero_bonus", True))
+                self.save_data(key=CLAIM_CFG_KEY, value={})
         except Exception:  # noqa: BLE001
             pass
-        # 标签模型（3.13.0）
-        _sr = getattr(payload, "sort_rules", None)
-        self._tags_cfg = {
-            "enabled": bool(getattr(payload, "tag_model_enabled", True)),
-            "show_qb_tags": bool(getattr(payload, "show_qb_tags", True)),
-            "new_timeout": max(0.0, _rf(getattr(payload, "tag_silent_new_timeout_hours", 24.0), 24.0)) * 3600.0,
-            "rules": [dict(r) for r in _sr if isinstance(r, dict)] if isinstance(_sr, list) and _sr else [dict(r) for r in DEFAULT_SORT_RULES],
-        }
+        # 标签模型（3.13.0，按 _has 守卫）
+        _tags = dict(getattr(self, "_tags_cfg", {}) or {})
+        if _has("tag_model_enabled"):
+            _tags["enabled"] = bool(getattr(payload, "tag_model_enabled", True))
+        if _has("show_qb_tags"):
+            _tags["show_qb_tags"] = bool(getattr(payload, "show_qb_tags", True))
+        if _has("tag_silent_new_timeout_hours"):
+            _tags["new_timeout"] = max(0.0, _rf(getattr(payload, "tag_silent_new_timeout_hours", 24.0), 24.0)) * 3600.0
+        if _has("sort_rules"):
+            _sr = getattr(payload, "sort_rules", None)
+            _tags["rules"] = [dict(r) for r in _sr if isinstance(r, dict)] if isinstance(_sr, list) and _sr else [dict(r) for r in DEFAULT_SORT_RULES]
+        _tags.setdefault("enabled", True)
+        _tags.setdefault("show_qb_tags", True)
+        _tags.setdefault("new_timeout", 24.0 * 3600.0)
+        _tags.setdefault("rules", [dict(r) for r in DEFAULT_SORT_RULES])
+        self._tags_cfg = _tags
         # 元数据兜底(多源识别 + 补 NFO)
         # ★ 任务 105 / API-01：按 model_fields_set 合并 —— 旧代码每次整份重建，
         #   局部保存（只带少数键）会把用户调过的 fallback_* 全部打回默认值；
@@ -387,77 +463,159 @@ class SettingsMixin:
         self._fallback_cfg = _fb
         if getattr(self, "_fallback_engine", None) is not None:
             self._fallback_engine.set_cfg(dict(self._fallback_cfg))
-        # 站点实时数据 + 流量监控
-        self._live_cfg = {
-            "enabled": bool(getattr(payload, "live_enabled", True)),
-            "interval": _rf(getattr(payload, "live_interval_minutes", LIVE_INTERVAL_MINUTES), float(LIVE_INTERVAL_MINUTES)),
-            "download_alert_mb": _rf(getattr(payload, "live_download_alert_mb", LIVE_DOWNLOAD_ALERT_MB), LIVE_DOWNLOAD_ALERT_MB),
-            "ratio_target": _rf(getattr(payload, "live_ratio_target", LIVE_RATIO_TARGET), LIVE_RATIO_TARGET),
-            "auto_stop": bool(getattr(payload, "live_auto_stop", False)),
-            "kill_unfree": bool(getattr(payload, "live_kill_unfree", True)),
-            "kill_delete_files": bool(getattr(payload, "live_kill_delete_files", True)),
-            "promo_guard": bool(getattr(payload, "promo_guard", True)),
-            "notify": bool(getattr(payload, "live_notify", True)),
-            "exam_enabled": bool(getattr(payload, "exam_enabled", False)),
-            "exam_include_pass": bool(getattr(payload, "exam_include_pass", False)),
-            "exam_sites": [str(x) for x in (getattr(payload, "exam_sites", None) or []) if str(x or "").strip()],
-        }
+        # 站点实时数据 + 流量监控（按 _has 守卫）
+        _live = dict(getattr(self, "_live_cfg", {}) or {})
+        if _has("live_enabled"):
+            _live["enabled"] = bool(getattr(payload, "live_enabled", True))
+        if _has("live_interval_minutes"):
+            _live["interval"] = _rf(getattr(payload, "live_interval_minutes", LIVE_INTERVAL_MINUTES), float(LIVE_INTERVAL_MINUTES))
+        if _has("live_download_alert_mb"):
+            _live["download_alert_mb"] = _rf(getattr(payload, "live_download_alert_mb", LIVE_DOWNLOAD_ALERT_MB), LIVE_DOWNLOAD_ALERT_MB)
+        if _has("live_ratio_target"):
+            _live["ratio_target"] = _rf(getattr(payload, "live_ratio_target", LIVE_RATIO_TARGET), LIVE_RATIO_TARGET)
+        if _has("live_auto_stop"):
+            _live["auto_stop"] = bool(getattr(payload, "live_auto_stop", False))
+        if _has("live_kill_unfree"):
+            _live["kill_unfree"] = bool(getattr(payload, "live_kill_unfree", True))
+        if _has("live_kill_delete_files"):
+            _live["kill_delete_files"] = bool(getattr(payload, "live_kill_delete_files", True))
+        if _has("promo_guard"):
+            _live["promo_guard"] = bool(getattr(payload, "promo_guard", True))
+        if _has("live_notify"):
+            _live["notify"] = bool(getattr(payload, "live_notify", True))
+        if _has("exam_enabled"):
+            _live["exam_enabled"] = bool(getattr(payload, "exam_enabled", False))
+        if _has("exam_include_pass"):
+            _live["exam_include_pass"] = bool(getattr(payload, "exam_include_pass", False))
+        if _has("exam_sites"):
+            _live["exam_sites"] = [str(x) for x in (getattr(payload, "exam_sites", None) or []) if str(x or "").strip()]
+        _live.setdefault("enabled", True)
+        _live.setdefault("interval", float(LIVE_INTERVAL_MINUTES))
+        _live.setdefault("download_alert_mb", LIVE_DOWNLOAD_ALERT_MB)
+        _live.setdefault("ratio_target", LIVE_RATIO_TARGET)
+        _live.setdefault("auto_stop", False)
+        _live.setdefault("kill_unfree", True)
+        _live.setdefault("kill_delete_files", True)
+        _live.setdefault("promo_guard", True)
+        _live.setdefault("notify", True)
+        _live.setdefault("exam_enabled", False)
+        _live.setdefault("exam_include_pass", False)
+        _live.setdefault("exam_sites", [])
+        self._live_cfg = _live
         if getattr(self, "_live", None) is not None:
             self._live.ttl = max(60.0, float(self._live_cfg.get("interval") or LIVE_INTERVAL_MINUTES) * 60.0)
             self._live.exam_enabled = bool(self._live_cfg.get("exam_enabled", False))
-        # 站点签到 / 模拟登录(借鉴「站点自动签到」插件:多选站点 + GET attendance.php)
-        self._signin_cfg = {
-            "enabled": bool(getattr(payload, "signin_enabled", False)),
-            "sites": [str(x) for x in (getattr(payload, "signin_sites", None) or []) if str(x or "").strip()],
-            "login_sites": [str(x) for x in (getattr(payload, "signin_login_sites", None) or []) if str(x or "").strip()],
-            "retry_keyword": str(getattr(payload, "signin_retry_keyword", "") or SIGNIN_RETRY_KEYWORD),
-            "queue": max(1, int(_rf(getattr(payload, "signin_queue", SIGNIN_QUEUE), SIGNIN_QUEUE))),
-            "notify": bool(getattr(payload, "signin_notify", True)),
-            "interval": max(10.0, _rf(getattr(payload, "signin_interval_minutes", SIGNIN_INTERVAL_MINUTES), float(SIGNIN_INTERVAL_MINUTES))),
-            "window_start": int(_rf(getattr(payload, "signin_window_start", 9), 9)),
-            "window_end": int(_rf(getattr(payload, "signin_window_end", 23), 23)),
-        }
+        # 站点签到 / 模拟登录（按 _has 守卫）
+        _signin = dict(getattr(self, "_signin_cfg", {}) or {})
+        if _has("signin_enabled"):
+            _signin["enabled"] = bool(getattr(payload, "signin_enabled", False))
+        if _has("signin_sites"):
+            _signin["sites"] = [str(x) for x in (getattr(payload, "signin_sites", None) or []) if str(x or "").strip()]
+        if _has("signin_login_sites"):
+            _signin["login_sites"] = [str(x) for x in (getattr(payload, "signin_login_sites", None) or []) if str(x or "").strip()]
+        if _has("signin_retry_keyword"):
+            _signin["retry_keyword"] = str(getattr(payload, "signin_retry_keyword", "") or SIGNIN_RETRY_KEYWORD)
+        if _has("signin_queue"):
+            _signin["queue"] = max(1, int(_rf(getattr(payload, "signin_queue", SIGNIN_QUEUE), SIGNIN_QUEUE)))
+        if _has("signin_notify"):
+            _signin["notify"] = bool(getattr(payload, "signin_notify", True))
+        if _has("signin_interval_minutes"):
+            _signin["interval"] = max(10.0, _rf(getattr(payload, "signin_interval_minutes", SIGNIN_INTERVAL_MINUTES), float(SIGNIN_INTERVAL_MINUTES)))
+        if _has("signin_window_start"):
+            _signin["window_start"] = int(_rf(getattr(payload, "signin_window_start", 9), 9))
+        if _has("signin_window_end"):
+            _signin["window_end"] = int(_rf(getattr(payload, "signin_window_end", 23), 23))
+        _signin.setdefault("enabled", False)
+        _signin.setdefault("sites", [])
+        _signin.setdefault("login_sites", [])
+        _signin.setdefault("retry_keyword", SIGNIN_RETRY_KEYWORD)
+        _signin.setdefault("queue", SIGNIN_QUEUE)
+        _signin.setdefault("notify", True)
+        _signin.setdefault("interval", float(SIGNIN_INTERVAL_MINUTES))
+        _signin.setdefault("window_start", 9)
+        _signin.setdefault("window_end", 23)
+        self._signin_cfg = _signin
         if getattr(self, "_signin", None) is None:
             self._signin = SigninEngine(self)
-        # 云盘归档(token 空 = 保持原值;避免前端未带该字段时把 token 抹掉)
-        _new_token = str(getattr(payload, "cloud_openlist_token", "") or "").strip()
-        if _new_token:
-            self.save_data(key="cloud_token", value=_new_token)
-        _c_paths = getattr(payload, "cloud_paths", None)
-        _c_excl = getattr(payload, "cloud_exclude_paths", None)
-        _c_tags = getattr(payload, "cloud_exclude_tags", None)
-        self._cloud_cfg = {
-            "enabled": bool(getattr(payload, "cloud_enabled", False)),
-            "url": str(getattr(payload, "cloud_openlist_url", "") or "http://192.168.0.61:12022").strip(),
-            "token": _new_token or str(self._cloud_cfg.get("token") or ""),
-            "source_mount": str(getattr(payload, "cloud_source_mount", "") or "/quark").strip() or "/quark",
-            "strm_mount": str(getattr(payload, "cloud_strm_mount", "") or "/movie").strip() or "/movie",
-            "library_root": "/movie",
-            "paths": [str(p).strip() for p in (_c_paths or []) if str(p or "").strip()]
-            if isinstance(_c_paths, (list, tuple)) else list(self._cloud_cfg.get("paths") or []),
-            "target_template": str(getattr(payload, "cloud_target_template", "") or CLOUD_TARGET_TEMPLATE).strip(),
-            "interval": max(5.0, _rf(getattr(payload, "cloud_interval_minutes", CLOUD_INTERVAL_MINUTES), float(CLOUD_INTERVAL_MINUTES))),
-            "scan_max": max(1, int(_rf(getattr(payload, "cloud_scan_max", CLOUD_SCAN_MAX), float(CLOUD_SCAN_MAX)))),
-            "min_size_gb": max(0.0, _rf(getattr(payload, "cloud_min_size_gb", 2.0), 2.0)),
-            "max_size_gb": max(0.0, _rf(getattr(payload, "cloud_max_size_gb", 200.0), 200.0)),
-            "min_age_days": max(0.0, _rf(getattr(payload, "cloud_min_age_days", 30.0), 30.0)),
-            "exclude_paths": [str(p).strip() for p in (_c_excl or []) if str(p or "").strip()]
-            if isinstance(_c_excl, (list, tuple)) else list(self._cloud_cfg.get("exclude_paths") or []),
-            "exclude_tags": [str(t).strip() for t in (_c_tags or []) if str(t or "").strip()]
-            if isinstance(_c_tags, (list, tuple)) else list(self._cloud_cfg.get("exclude_tags") or []),
-            "upload_limit_mbps": max(0.0, _rf(getattr(payload, "cloud_upload_limit_mbps", 0.0), 0.0)),
-            "verify": str(getattr(payload, "cloud_verify", "size") or "size").strip() or "size",
-            "dry_run": bool(getattr(payload, "cloud_dry_run", True)),
-            "delete_local": bool(getattr(payload, "cloud_delete_local", False)),
-            "remove_torrent": bool(getattr(payload, "cloud_remove_torrent", False)),
-            "notify": bool(getattr(payload, "cloud_notify", True)),
-        }
+        # 云盘归档(按 _has 守卫; token 空或掩码 = 保持原值)
+        _cloud = dict(getattr(self, "_cloud_cfg", {}) or {})
+        if _has("cloud_openlist_token"):
+            _new_token = str(getattr(payload, "cloud_openlist_token", "") or "").strip()
+            if _new_token and not is_secret_blank(_new_token):
+                self.save_data(key="cloud_token", value=_new_token)
+                _cloud["token"] = _new_token
+        if _has("cloud_enabled"):
+            _cloud["enabled"] = bool(getattr(payload, "cloud_enabled", False))
+        if _has("cloud_openlist_url"):
+            _cloud["url"] = str(getattr(payload, "cloud_openlist_url", "") or "http://192.168.0.61:12022").strip()
+        if _has("cloud_source_mount"):
+            _cloud["source_mount"] = str(getattr(payload, "cloud_source_mount", "") or "/quark").strip() or "/quark"
+        if _has("cloud_strm_mount"):
+            _cloud["strm_mount"] = str(getattr(payload, "cloud_strm_mount", "") or "/movie").strip() or "/movie"
+        if _has("cloud_paths"):
+            _c_paths = getattr(payload, "cloud_paths", None)
+            if isinstance(_c_paths, (list, tuple)):
+                _cloud["paths"] = [str(p).strip() for p in _c_paths if str(p or "").strip()]
+        if _has("cloud_target_template"):
+            _cloud["target_template"] = str(getattr(payload, "cloud_target_template", "") or CLOUD_TARGET_TEMPLATE).strip()
+        if _has("cloud_interval_minutes"):
+            _cloud["interval"] = max(5.0, _rf(getattr(payload, "cloud_interval_minutes", CLOUD_INTERVAL_MINUTES), float(CLOUD_INTERVAL_MINUTES)))
+        if _has("cloud_scan_max"):
+            _cloud["scan_max"] = max(1, int(_rf(getattr(payload, "cloud_scan_max", CLOUD_SCAN_MAX), float(CLOUD_SCAN_MAX))))
+        if _has("cloud_min_size_gb"):
+            _cloud["min_size_gb"] = max(0.0, _rf(getattr(payload, "cloud_min_size_gb", 2.0), 2.0))
+        if _has("cloud_max_size_gb"):
+            _cloud["max_size_gb"] = max(0.0, _rf(getattr(payload, "cloud_max_size_gb", 200.0), 200.0))
+        if _has("cloud_min_age_days"):
+            _cloud["min_age_days"] = max(0.0, _rf(getattr(payload, "cloud_min_age_days", 30.0), 30.0))
+        if _has("cloud_exclude_paths"):
+            _c_excl = getattr(payload, "cloud_exclude_paths", None)
+            if isinstance(_c_excl, (list, tuple)):
+                _cloud["exclude_paths"] = [str(p).strip() for p in _c_excl if str(p or "").strip()]
+        if _has("cloud_exclude_tags"):
+            _c_tags = getattr(payload, "cloud_exclude_tags", None)
+            if isinstance(_c_tags, (list, tuple)):
+                _cloud["exclude_tags"] = [str(t).strip() for t in _c_tags if str(t or "").strip()]
+        if _has("cloud_upload_limit_mbps"):
+            _cloud["upload_limit_mbps"] = max(0.0, _rf(getattr(payload, "cloud_upload_limit_mbps", 0.0), 0.0))
+        if _has("cloud_verify"):
+            _cloud["verify"] = str(getattr(payload, "cloud_verify", "size") or "size").strip() or "size"
+        if _has("cloud_dry_run"):
+            _cloud["dry_run"] = bool(getattr(payload, "cloud_dry_run", True))
+        if _has("cloud_delete_local"):
+            _cloud["delete_local"] = bool(getattr(payload, "cloud_delete_local", False))
+        if _has("cloud_remove_torrent"):
+            _cloud["remove_torrent"] = bool(getattr(payload, "cloud_remove_torrent", False))
+        if _has("cloud_notify"):
+            _cloud["notify"] = bool(getattr(payload, "cloud_notify", True))
+        _cloud.setdefault("enabled", False)
+        _cloud.setdefault("url", "http://192.168.0.61:12022")
+        _cloud.setdefault("token", "")
+        _cloud.setdefault("source_mount", "/quark")
+        _cloud.setdefault("strm_mount", "/movie")
+        _cloud.setdefault("library_root", "/movie")
+        _cloud.setdefault("paths", [])
+        _cloud.setdefault("target_template", CLOUD_TARGET_TEMPLATE)
+        _cloud.setdefault("interval", float(CLOUD_INTERVAL_MINUTES))
+        _cloud.setdefault("scan_max", CLOUD_SCAN_MAX)
+        _cloud.setdefault("min_size_gb", 2.0)
+        _cloud.setdefault("max_size_gb", 200.0)
+        _cloud.setdefault("min_age_days", 30.0)
+        _cloud.setdefault("exclude_paths", [])
+        _cloud.setdefault("exclude_tags", [])
+        _cloud.setdefault("upload_limit_mbps", 0.0)
+        _cloud.setdefault("verify", "size")
+        _cloud.setdefault("dry_run", True)
+        _cloud.setdefault("delete_local", False)
+        _cloud.setdefault("remove_torrent", False)
+        _cloud.setdefault("notify", True)
+        self._cloud_cfg = _cloud
         if getattr(self, "_cloud_engine", None) is not None:
             self._cloud_engine.set_cfg(dict(self._cloud_cfg))
         # ★ 19.16.95：「9kg」板块开关。payload 里没有这个字段（旧前端）→ **保持原值**，
         #   不能用默认 True 覆盖 —— 那等于用户关掉之后，随便谁保存一次设置又被打开。
         _r9 = getattr(payload, "rss9kg_enabled", None)
-        if _r9 is not None:
+        if _has("rss9kg_enabled") and _r9 is not None:
             self._rss9kg_enabled = bool(_r9)
         self._save_config()
         self._apply_runtime_settings()

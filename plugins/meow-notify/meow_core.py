@@ -210,6 +210,7 @@ class MeoWMsgSelf(_PluginBase):
     _pull_interval = REPLY_PULL_START_INTERVAL
     # AI 正在处理一条手机回复：暂停拉取，避免同一条回复被重复取走
     _handling = False
+    _generation = 0
 
     # ── 网络 ────────────────────────────────────────────────────────
     @staticmethod
@@ -220,29 +221,26 @@ class MeoWMsgSelf(_PluginBase):
         return urlopen(request, timeout=timeout)
 
     @classmethod
-    def _post_json(cls, url: str, key: str, body: dict, timeout: int = 20):
+    def _post_json(
+        cls,
+        url: str,
+        key: str,
+        body: dict,
+        timeout: int = 20,
+        *,
+        retry: bool = False,
+    ):
         """复用 CineCircuit RequestUtils 发送 JSON（自带代理与 TLS 兼容处理）。
 
         urllib 在本机对 MeoW 的 TLS 握手会超时，因此统一走宿主的 HTTP 适配器。
         返回 (status, headers, data)；网络异常返回 (None, {}, {})。
+        推送类请求默认不重试（retry=False），避免读超时导致手机收到重复通知；
+        拉取回复等幂等端点显式传 retry=True。
         """
-        try:
-            response = RequestUtils(
-                timeout=timeout, verify=True, content_type="application/json"
-            ).post_res(
-                url,
-                json=body,
-                headers={
-                    "Authorization": "Bearer " + key,
-                    "Accept": "application/json",
-                },
-                allow_redirects=False,
-                raise_exception=True,
-            )
-        except Exception:  # noqa: BLE001
-            # 连续快速请求可能被服务端断开连接，短暂停顿后重试一次
+        attempts = 2 if retry else 1
+        response = None
+        for attempt in range(attempts):
             try:
-                time.sleep(0.6)
                 response = RequestUtils(
                     timeout=timeout, verify=True, content_type="application/json"
                 ).post_res(
@@ -255,7 +253,11 @@ class MeoWMsgSelf(_PluginBase):
                     allow_redirects=False,
                     raise_exception=True,
                 )
+                break
             except Exception:  # noqa: BLE001
+                if attempt + 1 < attempts:
+                    time.sleep(0.6)
+                    continue
                 return None, {}, {}
         if response is None:
             return None, {}, {}
@@ -281,9 +283,7 @@ class MeoWMsgSelf(_PluginBase):
         self._include_directed = bool(config.get("include_directed"))
 
         mode = clean(config.get("render_mode")) or "rich"
-        # 模板正文是「字段：值」格式；auto 对纯文本不会转表格，统一按富文本优先处理，
-        # 避免旧表单把配置写回 auto 后退化成纯文本。
-        self._render_mode = "rich" if mode in ("", "auto", "rich") else (mode if mode in RENDER_MODES else "rich")
+        self._render_mode = mode if mode in RENDER_MODES else "rich"
 
         layout = clean(config.get("layout_mode")) or "auto"
         self._layout_mode = layout if layout in ("auto", "portrait", "landscape") else "auto"
@@ -303,8 +303,7 @@ class MeoWMsgSelf(_PluginBase):
         except (TypeError, ValueError):
             self._html_height = 0
 
-        # 通知图标统一使用 CC 图标（忽略运行时缓存中的旧地址）
-        self._icon_url = CC_ICON
+        self._icon_url = web_url(config.get("icon_url")) or CC_ICON
 
         # ── AI 可回复配置（本版新增）────────────────────────────────
         self._api_key = clean(config.get("api_key"))
@@ -338,10 +337,10 @@ class MeoWMsgSelf(_PluginBase):
             else:
                 self._test_notice()
 
-    def _test_notice(self) -> None:
+    def _test_notice(self) -> Response:
         """用同一条消息验证锁屏摘要、详情表格和原生纯文本模式。"""
         self._test_scheduled = False
-        self._deliver(
+        return self._deliver(
             {
                 "title": "CineCircuit 图文排版测试",
                 "rich_message_format": "html",
@@ -1457,6 +1456,7 @@ class MeoWMsgSelf(_PluginBase):
         *,
         session_id: str | None = None,
         options: list[dict[str, str]] | None = None,
+        update_context: bool = True,
     ) -> Optional[Response]:
         """沿用上游 build_notice 生成同一套排版，再走 Agent 可回复通道发送。"""
         if not self._ai_available():
@@ -1467,28 +1467,39 @@ class MeoWMsgSelf(_PluginBase):
         notice = self._build_notice(data, category)
         if notice is None:
             return None
-        payload, params = notice.payload(tier="full")
         task_id = self._task_id or str(uuid4())
-        body = dict(payload)
-        body["taskId"] = task_id
-        body["category"] = self._reply_category
-        if options:
-            body["replyOptions"] = {"questionId": str(uuid4()), "options": options[:8]}
-        target = url + ("?" + urlencode(params) if params else "")
-        status, headers, result = self._post_json(target, self._api_key, body, timeout=20)
-        if result.get("status") == 413 and notice.mini_html:
-            # 完整卡片带图被判超长：去掉图片按完整模板重发，优先保住正文排版
-            plain = self._build_notice(data, category, with_images=False)
-            if plain is not None and plain.html:
-                payload, params = plain.payload(tier="full")
-                body = dict(payload)
-                body["taskId"] = task_id
-                body["category"] = self._reply_category
-                if options:
-                    body["replyOptions"] = {"questionId": str(uuid4()), "options": options[:8]}
-                target = url + ("?" + urlencode(params) if params else "")
-                notice = plain
-                status, headers, result = self._post_json(target, self._api_key, body, timeout=20)
+
+        def _send_tier(target_notice: Notice, tier_name: str):
+            payload, params = target_notice.payload(tier=tier_name)
+            body = dict(payload)
+            body["taskId"] = task_id
+            body["category"] = self._reply_category
+            if options:
+                body["replyOptions"] = {"questionId": str(uuid4()), "options": options[:8]}
+            target = url + ("?" + urlencode(params) if params else "")
+            return self._post_json(target, self._api_key, body, timeout=20, retry=False)
+
+        current = notice
+        used_tier = "full"
+        status: int | None = None
+        headers: Any = {}
+        result: dict[str, Any] = {}
+        for tier in notice.delivery_tiers():
+            used_tier = tier
+            status, headers, result = _send_tier(current, tier)
+            is_413 = status == 413 or result.get("status") == 413
+            if is_413 and tier == "full" and current is notice and notice.mini_html:
+                # 完整卡片带图被判超长：先去掉图片按完整模板重发，优先保住正文排版
+                plain = self._build_notice(data, category, with_images=False)
+                if plain is not None and plain.html and len(plain.html) < len(notice.html):
+                    current = plain
+                    status, headers, result = _send_tier(current, "full")
+                    is_413 = status == 413 or result.get("status") == 413
+                    if is_413:
+                        current = notice
+            if not is_413:
+                break
+
         if status is None:
             logger.warning("MeoW 可回复发送失败（网络未确认）")
             return Response(success=False, message="MeoW 未确认，请先查看 App")
@@ -1500,15 +1511,16 @@ class MeoWMsgSelf(_PluginBase):
                 # 这样多轮对话里 AI 始终知道自己在回答哪条通知。
                 reuse = self._task_id == task_id and bool(self._task_context)
                 context = dict(self._task_context or {})
-                context["session_id"] = session_id or self._default_session
-                context["options"] = {i.get("id"): i.get("label") for i in (options or [])}
-                if not reuse:
-                    context["title"] = notice.title
-                    context["text"] = notice.text
-                # 始终记录「最近一条可回复通知」，AI 回复标题据此生成，
-                # 这样长期复用的任务不会一直挂着第一条入口消息的标题。
-                context["last_title"] = notice.title
-                context["last_text"] = notice.text
+                context["session_id"] = session_id or context.get("session_id") or self._default_session
+                if update_context:
+                    context["options"] = {i.get("id"): i.get("label") for i in (options or [])}
+                    if not reuse:
+                        context["title"] = current.title
+                        context["text"] = current.text
+                    # 始终记录「最近一条可回复通知」，AI 回复标题据此生成，
+                    # 这样长期复用的任务不会一直挂着第一条入口消息的标题。
+                    context["last_title"] = current.title
+                    context["last_text"] = current.text
                 self._task_id = task_id
                 self._task_context = context
                 self._task_last_active = time.time()
@@ -1518,7 +1530,7 @@ class MeoWMsgSelf(_PluginBase):
             if enabled:
                 self._start_worker()
             try:
-                self._record_delivery(notice, True, "OK")
+                self._record_delivery(current, True, "OK", tier=used_tier)
             except Exception:  # noqa: BLE001
                 pass
             return Response(
@@ -1527,7 +1539,9 @@ class MeoWMsgSelf(_PluginBase):
             )
         reason = str(result.get("msg") or f"HTTP {status}")
         try:
-            self._record_delivery(notice, False, reason, uncertain=status is None or status >= 500)
+            self._record_delivery(
+                current, False, reason, tier=used_tier, uncertain=status is None or status >= 500
+            )
         except Exception:  # noqa: BLE001
             pass
         return Response(success=False, message=f"MeoW {reason}")
@@ -1539,7 +1553,10 @@ class MeoWMsgSelf(_PluginBase):
         url = f"{self._manage_server}/agent/replies/pull"
         try:
             status, _headers, data = self._post_json(
-                url, self._api_key, {"nickname": self._nickname, "taskId": task_id}
+                url,
+                self._api_key,
+                {"nickname": self._nickname, "taskId": task_id},
+                retry=True,
             )
         except (OSError, HTTPException, ValueError) as error:
             logger.debug(f"MeoW 拉取回复失败：{type(error).__name__}")
@@ -1588,6 +1605,8 @@ class MeoWMsgSelf(_PluginBase):
 
     def _stop_worker(self) -> None:
         with self._history_lock:
+            self._generation += 1
+            self._handling = False
             if self._stop_event:
                 self._stop_event.set()
             self._worker = None
@@ -1770,9 +1789,10 @@ class MeoWMsgSelf(_PluginBase):
         )
         logger.info(f"MeoW 收到手机回复，送入 AI 会话 {session_id}")
         # 标记为处理中：拉取线程暂停，避免同一条回复被重复取走
-        self._handling = True
         with self._history_lock:
+            self._handling = True
             self._task_last_active = time.time()
+            generation = self._generation
         self._save_task()
         # 订阅/搜索/下载类指令 AI 要跑好几分钟，这里先立刻回一条「已收到」，
         # 免得手机上长时间没有反馈，看起来像「不回复」。
@@ -1785,25 +1805,39 @@ class MeoWMsgSelf(_PluginBase):
                 },
                 self._reply_category,
                 session_id=session_id,
+                update_context=False,
             )
         except Exception as error:  # noqa: BLE001
             logger.debug(f"MeoW 回执发送失败：{type(error).__name__}")
         # 真正调用 AI 放到后台线程，长任务不阻塞拉取与插件其它功能
         threading.Thread(
             target=self._answer_reply,
-            args=(session_id, prompt),
+            args=(session_id, prompt, generation),
             name="MeoWReplyAnswer",
             daemon=True,
         ).start()
 
-    def _answer_reply(self, session_id: str, prompt: str) -> None:
+    def _answer_reply(
+        self, session_id: str, prompt: str, generation: int | None = None
+    ) -> None:
         """后台执行 AI 回答并推回手机：长任务跑几分钟也不会卡住拉取线程。"""
+        def _is_stale() -> bool:
+            if not self._enabled:
+                return True
+            if generation is not None and generation != self._generation:
+                return True
+            return False
+
         try:
+            if _is_stale():
+                return
             try:
                 answer = self._run_agent(session_id, prompt)
             except Exception as error:  # noqa: BLE001
                 logger.error(f"MeoW AI 处理失败：{type(error).__name__}")
                 answer = f"AI 处理失败：{error}"
+            if _is_stale():
+                return
             if not answer:
                 answer = "AI 没有返回内容，请稍后再试。"
             # 去掉 Markdown 链接语法与行内标记，避免手机上出现乱码
@@ -1821,6 +1855,8 @@ class MeoWMsgSelf(_PluginBase):
                 f"【AI 回复】\n{plain}\n\n"
                 "———\n直接回复这条消息，可继续向 AI 提问。"
             )
+            if _is_stale():
+                return
             self._deliver_agent(
                 {"title": "AI 回复", "text": reply_body},
                 self._reply_category,
@@ -1829,11 +1865,16 @@ class MeoWMsgSelf(_PluginBase):
         except Exception as error:  # noqa: BLE001
             logger.error(f"MeoW 回复推送失败：{type(error).__name__}")
         finally:
-            # 不关闭任务：AI 回复同样带同一 taskId 发回，既续期也支持继续追问
-            self._handling = False
+            # 仅当前代际且仍启用时才更新状态与落盘，避免停用/重载后的竞态回写
+            should_save = False
             with self._history_lock:
-                self._task_last_active = time.time()
-            self._save_task()
+                if generation is None or generation == self._generation:
+                    self._handling = False
+                    if self._enabled:
+                        self._task_last_active = time.time()
+                        should_save = True
+            if should_save:
+                self._save_task()
 
     def api_ai_test(self) -> Response:
         """验证内部令牌可正常调用 CineCircuit AI。"""

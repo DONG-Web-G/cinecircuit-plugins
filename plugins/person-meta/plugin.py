@@ -52,6 +52,15 @@ _SPACE = re.compile(r"\s+")
 _TYPE_CONDITIONS = {"all": "all", "name": "missing_name", "role": "missing_role"}
 
 
+def _parse_delay(value: Any, default: int) -> int:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    try:
+        return max(0, min(3600, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 def _normalized_config(raw: Any) -> dict[str, Any]:
     """Map MoviePilot PersonMeta config keys onto the enrichment engine."""
 
@@ -64,8 +73,9 @@ def _normalized_config(raw: Any) -> dict[str, Any]:
     if "mediaservers" in config:
         config["selected_servers"] = config.get("mediaservers") or []
     if "delay" in config:
-        config["scrape_delay"] = config.get("delay")
-    config.setdefault("scrape_delay", 30)
+        config["scrape_delay"] = _parse_delay(config.get("delay"), 30)
+    else:
+        config["scrape_delay"] = _parse_delay(config.get("scrape_delay"), 30)
     if "remove_nozh" in config:
         config["remove_unresolved"] = bool(config.get("remove_nozh"))
     config["update_biography"] = True
@@ -116,9 +126,11 @@ class PersonMetaPlugin(PluginBase):
         return result
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> dict[str, Any]:
+        normalized = _normalized_config(context.config)
+        if not bool(normalized.get("enabled", False)):
+            return {"status": "skipped", "reason": "disabled"}
         if event.type not in self.manifest.events:
             return {"status": "skipped", "reason": "unsupported_event"}
-        normalized = _normalized_config(context.config)
         normalized_context = _with_config(context, normalized)
         if event.type in SOURCE_EVENTS:
             if (
@@ -192,11 +204,13 @@ class PersonMetaPlugin(PluginBase):
             raw_identity = value.get("identity")
             identity = raw_identity if isinstance(raw_identity, dict) else {}
             target = dict(identity)
-            path = str(value.get("relative_media_path") or "")
-            if not str(target.get("title") or "").strip():
+            path = str(value.get("relative_media_path") or value.get("media_path") or "")
+            if not str(target.get("title") or "").strip() or not str(target.get("year") or "").strip():
                 title, year = self._identity_from_path(path)
-                target["title"] = title
-                target.setdefault("year", year)
+                if not str(target.get("title") or "").strip():
+                    target["title"] = title
+                if not str(target.get("year") or "").strip():
+                    target["year"] = year
             raw_external_ids = target.get("external_ids")
             external_ids = raw_external_ids if isinstance(raw_external_ids, dict) else {}
             if target.get("tmdb_id"):
@@ -307,13 +321,22 @@ class PersonMetaPlugin(PluginBase):
     ) -> None:
         start = 0
         while True:
-            page = await context.media_servers.metadata_items(
-                server_id,
-                library_id,
-                start=start,
-                limit=200,
-                include_types=("Movie", "Series"),
-            )
+            try:
+                page = await context.media_servers.metadata_items(
+                    server_id,
+                    library_id,
+                    start=start,
+                    limit=200,
+                    include_types=("Movie", "Series"),
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:
+                state.failures += 1
+                context.logger.warning(
+                    "媒体库读取失败：%s / %s - %s", server_id, library_id, error
+                )
+                return
             items = list(page.get("items") or [])
             selected = [
                 item
@@ -387,7 +410,7 @@ class PersonMetaPlugin(PluginBase):
             )
         except Exception as error:
             state.failures += 1
-            state.retry_media.add(str(media.get("id")))
+            state.retry_media.add(self._media_retry_key(media))
             context.logger.warning(
                 "媒体人物列表写入失败：%s / %s", media.get("name"), type(error).__name__
             )
@@ -427,7 +450,7 @@ class PersonMetaPlugin(PluginBase):
             profile = await self._profile(context, state, server_id, person, cast, media)
             localized_name = self._localized_name(profile) if eligible else ""
             await self._update_profile_item(
-                context, state, server_id, person, profile, localized_name
+                context, state, server_id, person, profile, localized_name, media=media
             )
         identity_person, matched = self._match_person_role(context, state, person, profile, cast, localized_roles)
         localized_role = self._localized_role(
@@ -461,9 +484,11 @@ class PersonMetaPlugin(PluginBase):
         return str(context.config.get("condition") or "missing_any") != "missing_role"
 
     def _want_role(self, context: Any, person: dict) -> bool:
-        return str(
-            context.config.get("condition") or "missing_any"
-        ) != "missing_name" and self._eligible(context, person)
+        return (
+            str(person.get("Type") or "").casefold() == "actor"
+            and str(context.config.get("condition") or "missing_any") != "missing_name"
+            and self._eligible(context, person)
+        )
 
     def _role_only(
         self, context: Any, state: _RunState, person: dict, cast: list, roles: dict
@@ -503,7 +528,7 @@ class PersonMetaPlugin(PluginBase):
             return
         if (
             str(person.get("Type") or "").casefold() != "actor"
-            or str(media.get("id")) in state.retry_media
+            or self._media_retry_key(media) in state.retry_media
         ):
             return
         matched = bool(self._identity_cast(person, cast)) or any(
@@ -537,13 +562,18 @@ class PersonMetaPlugin(PluginBase):
         key = self._media_key(media)
         if state is not None and key in state.casts:
             return self._role_map(state.casts[key])
-        failures = state.request_failures if state is not None else 0
-        cast = await self._read_cast(context, media)
+        cast = await self._read_cast(context, media, state)
         if state is not None:
-            if state.request_failures > failures:
-                state.retry_media.add(str(media.get("id")))
             state.casts[key] = cast
         return self._role_map(cast)
+
+    @staticmethod
+    def _media_retry_key(media: dict[str, Any] | None) -> str:
+        if not isinstance(media, dict):
+            return ""
+        if media.get("id") is not None and str(media.get("id")).strip():
+            return str(media.get("id"))
+        return f"obj:{id(media)}"
 
     @staticmethod
     def _media_key(media: dict[str, Any]) -> str:
@@ -558,7 +588,10 @@ class PersonMetaPlugin(PluginBase):
         )
 
     async def _read_cast(
-        self, context: PluginContext, media: dict[str, Any]
+        self,
+        context: PluginContext,
+        media: dict[str, Any],
+        state: _RunState | None = None,
     ) -> list[dict[str, Any]]:
         item_type = str(media.get("media_type") or media.get("type") or "").casefold()
         media_type = "tv" if item_type == "series" else "movie"
@@ -599,15 +632,19 @@ class PersonMetaPlugin(PluginBase):
                     "year": str(media.get("year") or "")[:4],
                 },
             )
+            return self._cast_rows(detail)
         except Exception as error:
+            if state is not None:
+                state.retry_media.add(self._media_retry_key(media))
             context.logger.warning(
                 "豆瓣角色信息读取失败：%s / %s", media.get("name"), type(error).__name__
             )
             return []
-        return self._cast_rows(detail)
 
     @staticmethod
     def _cast_rows(detail):
+        if not isinstance(detail, dict):
+            return []
         return [
             row for row in detail.get("cast") or detail.get("actors") or [] if isinstance(row, dict)
         ] + [
@@ -695,7 +732,7 @@ class PersonMetaPlugin(PluginBase):
             if last_error is not None:
                 state.failures += 1
                 if media is not None:
-                    state.retry_media.add(str(media.get("id")))
+                    state.retry_media.add(self._media_retry_key(media))
                 detail = str(last_error).strip()
                 context.logger.warning(
                     "人物现有资料读取失败：%s - %s%s",
@@ -720,7 +757,7 @@ class PersonMetaPlugin(PluginBase):
     @staticmethod
     def _source_lookup_failed(context, state, media, name, source, error):
         if state is not None and media is not None:
-            state.retry_media.add(str(media.get("id")))
+            state.retry_media.add(PersonMetaPlugin._media_retry_key(media))
         context.logger.debug("人物来源查询失败：%s / %s - %s", name, source, error)
 
 
@@ -747,25 +784,35 @@ class PersonMetaPlugin(PluginBase):
                 actor: dict[str, Any] = {}
                 if source == "douban":
                     actor = await self._matching_cast(context, name, merged, cast, state, media, known_ids.get("douban"))
-                    if not self._compatible(merged, actor):
-                        lookup_complete = False
-                        continue
-                    source_matched = source_matched or bool(actor)
-                    merged = self._merge_profiles([merged, actor])
-                    if not self._missing_fields(context, merged, include_name=include_name):
-                        break
+                    if actor:
+                        if not self._compatible(merged, actor):
+                            lookup_complete = False
+                            continue
+                        source_matched = True
+                        merged = self._merge_profiles([merged, actor])
+                        if not self._missing_fields(context, merged, include_name=include_name):
+                            checked.add(source)
+                            break
                 payload = await self._actor_payload(context, source, name, metadata, actor)
                 if not payload:
-                    # Preserve the person when no identity lookup was possible.
-                    lookup_complete = False
+                    checked.add(source)
                     continue
-                source_matched = True
                 if source == "douban":
                     payload = {**payload, "include_fallback": False}
                 detail = await context.media.person_detail(source, payload)
+                if not detail or not isinstance(detail, dict):
+                    checked.add(source)
+                    continue
+                if detail.get("error") or detail.get("ok") is False or detail.get("success") is False:
+                    lookup_complete = False
+                    continue
+                if not any(v for k, v in detail.items() if k not in {"source_key", "source"}):
+                    checked.add(source)
+                    continue
                 if not self._same_source_person(merged, detail, source, payload):
                     lookup_complete = False
                     continue
+                source_matched = True
                 merged = self._merge_profiles([merged, detail])
                 checked.add(source)
             except Exception as error:
@@ -805,7 +852,7 @@ class PersonMetaPlugin(PluginBase):
         key = self._media_key(media) if media is not None else ""
         if state is not None and media is not None:
             if key not in state.casts:
-                state.casts[key] = await self._read_cast(context, media)
+                state.casts[key] = await self._read_cast(context, media, state)
             cast = state.casts[key]
         indexes = state.cast_indexes if state is not None and key else {}
         if key not in indexes:
@@ -868,6 +915,8 @@ class PersonMetaPlugin(PluginBase):
         person: dict[str, Any],
         profile: dict[str, Any],
         localized_name: str,
+        *,
+        media: dict[str, Any] | None = None,
     ) -> None:
         person_id = str(person.get("Id") or "")
         key = f"{server_id}:{person_id}"
@@ -882,10 +931,14 @@ class PersonMetaPlugin(PluginBase):
                 state.updated_names += int("Name" in changes)
                 state.updated_biographies += int("Overview" in changes)
             if not profile["_existing"].get("profile"):
-                await self._update_profile_image(context, state, server_id, person_id, profile)
+                await self._update_profile_image(
+                    context, state, server_id, person_id, profile, media=media
+                )
             state.updated_people.add(key)
         except Exception as error:
             state.failures += 1
+            if media is not None:
+                state.retry_media.add(self._media_retry_key(media))
             context.logger.debug("人物资料写入失败：%s - %s", person.get("Name"), error)
 
     async def _update_profile_image(
@@ -895,6 +948,8 @@ class PersonMetaPlugin(PluginBase):
         server_id: str,
         person_id: str,
         profile: dict[str, Any],
+        *,
+        media: dict[str, Any] | None = None,
     ) -> None:
         image_url = str(profile.get("profile") or profile.get("poster") or "").strip()
         if not image_url:
@@ -928,6 +983,8 @@ class PersonMetaPlugin(PluginBase):
                 if attempt < 2:
                     await asyncio.sleep(1.5 * (attempt + 1))
         state.failures += 1
+        if media is not None:
+            state.retry_media.add(self._media_retry_key(media))
         context.logger.warning(
             "人物图片下载/写入失败（已重试 2 次）：%s - %s",
             person_id, last_error,
@@ -1077,7 +1134,13 @@ class PersonMetaPlugin(PluginBase):
             matches_id = bool(source and work_id and provider_ids.get(source) == work_id)
             if not matches_id and work.get("year") and media.get("year") and str(work["year"]) != str(media["year"]):
                 continue
-            if work.get("media_type") and media.get("media_type") and work["media_type"] != media["media_type"]:
+            work_type = str(work.get("media_type") or "").strip().casefold()
+            media_type = str(media.get("media_type") or media.get("type") or "").strip().casefold()
+            if work_type == "series":
+                work_type = "tv"
+            if media_type == "series":
+                media_type = "tv"
+            if work_type and media_type and work_type != media_type:
                 continue
             if not matches_id and not media_names.intersection(work_names):
                 continue

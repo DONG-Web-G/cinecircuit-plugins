@@ -836,19 +836,26 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
     completed = progress >= 99.999 or bool(task.get("completed")) or "seed" in lowered and "pending" not in lowered
     if task.get("errored"):
         qb_state = "error"
+        tr_status = "stopped"
     elif completed:
         qb_state = "uploading"
+        tr_status = "seeding"
     elif task.get("paused") or "paused" in lowered or "stopped" in lowered:
         qb_state = "pausedDL"
+        tr_status = "stopped"
     elif "queued" in lowered or "pending" in lowered:
         qb_state = "queueddl"
+        tr_status = "download pending"
     else:
         qb_state = "downloading"
+        tr_status = "downloading"
     size = int(task.get("size") or 0)
     downloaded = int(task.get("downloaded") or 0)
     if downloaded <= 0 and progress > 0 and size > 0:
         downloaded = int(size * progress / 100)
     completed_on = int(task.get("completed_on") or 0) if completed else 0
+    seeding_time = max(0, int(time.time()) - completed_on) if completed_on > 0 else 0
+    dltime = int(task.get("dltime") or 0)
     tags = task.get("tags") or ""
     if isinstance(tags, (list, tuple, set)):
         tags = ",".join(str(item) for item in tags)
@@ -864,14 +871,15 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
         "downloaded": downloaded,
         "uploaded": uploaded,
         "ratio": ratio,
-        "dltime": int(task.get("dltime") or 0),
+        "dltime": dltime,
         "completion_on": completed_on,
-        "seeding_time": max(0, int(time.time()) - completed_on) if completed_on > 0 else 0,
+        "seeding_time": seeding_time,
         "added_on": added_on,
         "added_on_str": "",
         "tags": tags,
         "tracker": str(task.get("tracker_url") or ""),
         "trackers": [],
+        "tracker_stats": [],
         "_cc_state": cc_state,
         "progress": progress,
         # Transmission SDK 兼容字段（from_tr 使用）
@@ -883,7 +891,11 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
         "uploadRatio": ratio,
         "leftUntilDone": max(0, size - downloaded),
         "percentDone": progress / 100.0,
-        "status": 0 if task.get("paused") else (6 if completed else 4),
+        "status": tr_status,
+        "seconds_seeding": seeding_time,
+        "secondsSeeding": seeding_time,
+        "seconds_downloading": dltime,
+        "secondsDownloading": dltime,
         "error": 1 if task.get("errored") else 0,
         "rateDownload": int(task.get("download_speed") or 0),
         "rateUpload": int(task.get("upload_speed") or 0),
@@ -895,7 +907,9 @@ def _task_to_qb_like(task: Dict[str, Any]) -> Dict[str, Any]:
         "fields": {"size_when_done": size},
     }
     if task.get("tracker_responses"):
-        raw["trackers"] = [{"tier": 0, "msg": str(item)} for item in task.get("tracker_responses") or []]
+        responses = [str(item) for item in (task.get("tracker_responses") or [])]
+        raw["trackers"] = [{"tier": 0, "msg": msg} for msg in responses]
+        raw["tracker_stats"] = [{"tier": 0, "last_announce_result": msg} for msg in responses]
     return raw
 
 
@@ -1138,12 +1152,9 @@ class DownloaderHelper:
         result: Dict[str, _DownloaderServiceProxy] = {}
         for item in self._downloaders():
             proxy = _DownloaderServiceProxy(self, item)
-            uid = str(item.get("uid") or "")
-            if uid:
-                result[uid] = proxy
-            name = str(item.get("name") or "")
-            if name and name not in result:
-                result[name] = proxy
+            key = str(item.get("uid") or item.get("name") or "")
+            if key:
+                result[key] = proxy
         return result
 
     def get_service(self, name: Any = None, **kwargs: Any) -> Optional[_DownloaderServiceProxy]:
@@ -1157,9 +1168,7 @@ class DownloaderHelper:
             if str(item.get("uid") or "") == target or str(item.get("name") or "") == target:
                 return _DownloaderServiceProxy(self, item)
         # 未指定下载器或名称未命中（CC 任务可能只带 uid/类型）时回退首个可用下载器
-        if not name or target.lower() in {"default", "unknown", "none"}:
-            for key in ("active", ""):
-                pass
+        if target.lower() in {"default", "unknown", "none"}:
             items = self._downloaders()
             if items:
                 return _DownloaderServiceProxy(self, items[0])

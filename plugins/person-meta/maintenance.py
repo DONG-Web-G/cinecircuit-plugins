@@ -244,14 +244,18 @@ async def process_checkpoint(
     title = str(media.get("name") or media.get("id") or "未知作品")
     maintenance.progress(key, title)
     started = time.monotonic()
-    previous_failures = state.failures
+    media_key = (
+        plugin._media_retry_key(media)
+        if hasattr(plugin, "_media_retry_key")
+        else str(media.get("id"))
+    )
     operation = "media:" + digest([server, media.get("id")])
 
     log_checkpoint_event(context, operation, "running", f"演职员资料：{title}", {})
     try:
         outcome = await plugin._process_media(context, state, server, media) or {}
         status = outcome.get("status", "completed")
-        if str(media.get("id")) in state.retry_media or state.failures != previous_failures:
+        if media_key in state.retry_media:
             status = "partial"
         if status == "completed":
             maintenance.completed.add(key)

@@ -14,10 +14,12 @@ export function install(sdk) {
       const onChange = (ev) => { mobile.value = !!ev.matches; };
       if (mq.addEventListener) mq.addEventListener("change", onChange);
       else if (mq.addListener) mq.addListener(onChange);
-      onUnmounted(() => {
-        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
-        else if (mq.removeListener) mq.removeListener(onChange);
-      });
+      if (typeof onUnmounted === "function") {
+        onUnmounted(() => {
+          if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+          else if (mq.removeListener) mq.removeListener(onChange);
+        });
+      }
     }
     return mobile;
   }
@@ -222,46 +224,90 @@ export function install(sdk) {
       const message = ref("");
       const payload = ref({});
       let pollTimer = null;
+      let pollResolve = null;
+      let disposed = false;
 
       const summary = computed(() => payload.value.summary || {});
       const sites = computed(() => Array.isArray(payload.value.sites) ? payload.value.sites : []);
       const prescription = computed(() => payload.value.prescription || { total: {}, details: [] });
       const dataRefreshing = computed(() => !!payload.value.refreshing);
 
+      function cancelPoll() {
+        if (pollTimer) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+        if (pollResolve) {
+          const resolve = pollResolve;
+          pollResolve = null;
+          resolve();
+        }
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => {
+          if (disposed) {
+            resolve();
+            return;
+          }
+          pollResolve = resolve;
+          pollTimer = setTimeout(() => {
+            pollTimer = null;
+            pollResolve = null;
+            resolve();
+          }, ms);
+        });
+      }
+
       async function load(silent) {
+        if (disposed) return;
         if (!silent) loading.value = true;
         try {
           const res = await api("page", { method: "GET" });
+          if (disposed) return;
           payload.value = (res && res.data) || {};
           refreshing.value = !!payload.value.refreshing;
           error.value = payload.value.last_error || "";
         } catch (e) {
-          if (!silent) error.value = String((e && e.message) || e || "加载失败");
+          if (!disposed && !silent) error.value = String((e && e.message) || e || "加载失败");
         } finally {
-          if (!silent) loading.value = false;
+          if (!disposed && !silent) loading.value = false;
         }
       }
 
       async function doRefresh() {
-        if (refreshing.value) return;
+        if (refreshing.value || disposed) return;
         refreshing.value = true;
+        error.value = "";
         message.value = "已提交刷新任务…";
         try {
           const res = await api("refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          if (disposed) return;
+          if (res && res.success === false) {
+            message.value = "";
+            error.value = res.message || "刷新失败";
+            return;
+          }
           message.value = (res && res.message) || "已开始刷新";
           const started = Date.now();
           for (let i = 0; i < 70; i++) {
-            await new Promise((r) => setTimeout(r, 1500));
+            await sleep(1500);
+            if (disposed) return;
             await load(true);
+            if (disposed) return;
             if (!refreshing.value) break;
             if (Date.now() - started > 105000) break;
           }
-          message.value = "" + new Date().toLocaleTimeString() + " 已更新";
+          if (!disposed) {
+            message.value = "" + new Date().toLocaleTimeString() + " 已更新";
+          }
         } catch (e) {
-          message.value = "";
-          error.value = String((e && e.message) || e || "刷新失败");
+          if (!disposed) {
+            message.value = "";
+            error.value = String((e && e.message) || e || "刷新失败");
+          }
         } finally {
-          refreshing.value = false;
+          if (!disposed) refreshing.value = false;
         }
       }
 
@@ -291,6 +337,12 @@ export function install(sdk) {
       }
 
       onMounted(() => { ensureStyle(); load(false); });
+      if (typeof onUnmounted === "function") {
+        onUnmounted(() => {
+          disposed = true;
+          cancelPoll();
+        });
+      }
 
       function renderCards() {
         const s = summary.value;
@@ -335,7 +387,7 @@ export function install(sdk) {
                     h("span", { class: "ni-pill" }, "总可购买: " + (total.can_buy || 0)),
                     total.failed ? h("span", { class: "ni-pill ni-error" }, "失败: " + total.failed) : null,
                     h(RC("VBtn"), { size: "x-small", variant: "tonal", prependIcon: "mdi-content-copy", onClick: copyPrescription }, { default: () => ["复制药单"] }),
-                    h(RC("VBtn"), { size: "x-small", variant: "tonal", prependIcon: "mdi-refresh", loading: refreshing.value, disabled: refreshing.value, onClick: load }, { default: () => ["重新加载"] }),
+                    h(RC("VBtn"), { size: "x-small", variant: "tonal", prependIcon: "mdi-refresh", loading: refreshing.value, disabled: refreshing.value, onClick: () => load(false) }, { default: () => ["重新加载"] }),
                   ]),
                   h("div", { class: "ni-table-wrap" }, [
                     h("table", { class: "ni-table ni-table--presc", style: { minWidth: "420px" } }, [

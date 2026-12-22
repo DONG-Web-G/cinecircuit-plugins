@@ -233,12 +233,13 @@ export function install(sdk) {
         list.forEach((r) => window.open(r.site_url, "_blank", "noopener,noreferrer"));
       }
       function statusLabel(row) {
-        if (row.status === "retained" && !row.stale) return "已保号";
+        if (row.stale) return "数据陈旧";
         if (row.status === "retained") return "已保号";
         if (row.status === "unretained") return "未保号";
         return "无法判断";
       }
       function statusColor(row) {
+        if (row.stale) return "grey";
         if (row.status === "retained") return "success";
         if (row.status === "unretained") return "warning";
         return "grey";

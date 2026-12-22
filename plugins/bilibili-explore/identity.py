@@ -69,9 +69,11 @@ async def read_candidate(context, candidate, row, kind, semaphore, *, unique=Fal
 
 
 async def canonical(context, row, kind):
-    seasonal = await resolve_season(context, row, year_of(row), same_title, include_orders=False)
-    if seasonal:
-        return seasonal
+    allow_tv = "tv" in media_types(kind)
+    if allow_tv:
+        seasonal = await resolve_season(context, row, year_of(row), same_title, include_orders=False)
+        if seasonal:
+            return seasonal
     title = title_context(row)["title"]
     if not title:
         return None
@@ -92,11 +94,13 @@ async def canonical(context, row, kind):
     confirmed = [item for item in matches if item]
     if not title_context(row)["season"] and (recent := _latest_confirmed(confirmed)):
         return recent
-    if title_context(row)["season"] and len(confirmed) == 1:
+    if title_context(row)["season"] and len(confirmed) == 1 and confirmed[0].get("media_type") == "tv":
         confirmed[0] = {**confirmed[0], "requested_season": 1}
     if len(confirmed) == 1:
         return confirmed[0]
-    return await resolve_season(context, row, year_of(row), same_title, skip_direct=True)
+    if allow_tv:
+        return await resolve_season(context, row, year_of(row), same_title, skip_direct=True)
+    return None
 
 
 def _latest_confirmed(confirmed):
@@ -124,9 +128,10 @@ async def resolve(context, row, kind):
         return None
     try:
         title = title_context(row)
-        options = {"episode_evidence": {"season": title["season"], "allow_undated_season": True}} if title["season"] else {}
+        use_season = kind != "movie" and bool(title["season"])
+        options = {"episode_evidence": {"season": title["season"], "allow_undated_season": True}} if use_season else {}
         match = await assist(
-            source="tmdb", title=title["series_title"] if title["season"] else title["title"], media_type="movie" if kind == "movie" else "tv",
+            source="tmdb", title=title["series_title"] if use_season else title["title"], media_type="movie" if kind == "movie" else "tv",
             year=year_of(row), overview=str(row.get("overview") or ""),
             allow_single_candidate=True,
             **options,

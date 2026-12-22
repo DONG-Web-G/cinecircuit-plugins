@@ -3,7 +3,7 @@
 // clear-with-confirmation + test send + reply test) and the overview widget.
 export function install(sdk) {
   const { defineComponent, h, ref, computed, onMounted, onUnmounted } = sdk.vue;
-  const tokens = sdk.ui.tokens;
+  const tokens = (sdk.ui && sdk.ui.tokens) || {};
   const ui = sdk.ui.components;
   const PLUGIN_ID = "meow-notify";
   const BASE = "/plugins/" + PLUGIN_ID + "/api/";
@@ -16,10 +16,12 @@ export function install(sdk) {
       const onChange = (ev) => { mobile.value = !!ev.matches; };
       if (mq.addEventListener) mq.addEventListener("change", onChange);
       else if (mq.addListener) mq.addListener(onChange);
-      onUnmounted(() => {
-        if (mq.removeEventListener) mq.removeEventListener("change", onChange);
-        else if (mq.removeListener) mq.removeListener(onChange);
-      });
+      if (typeof onUnmounted === "function") {
+        onUnmounted(() => {
+          if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+          else if (mq.removeListener) mq.removeListener(onChange);
+        });
+      }
     }
     return mobile;
   }
@@ -153,7 +155,7 @@ export function install(sdk) {
       };
 
       onMounted(() => state.start());
-      onUnmounted(() => state.stop());
+      if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
 
       return () => {
         const snap = state.snapshot.value;
@@ -368,7 +370,7 @@ export function install(sdk) {
       const mobile = useMobile(640);
       const state = useSnapshot(30000);
       onMounted(() => state.start());
-      onUnmounted(() => state.stop());
+      if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
       return () => {
         const snap = state.snapshot.value;
         if (!snap) {
@@ -438,7 +440,7 @@ export function install(sdk) {
       const mobile = useMobile(640);
       const state = useSnapshot(30000);
       onMounted(() => state.start());
-      onUnmounted(() => state.stop());
+      if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
       const metricCard = (label, value) => h("div", {
         style: {
           minWidth: 0, padding: mobile.value ? "10px 10px" : "15px 16px", borderRadius: "12px",

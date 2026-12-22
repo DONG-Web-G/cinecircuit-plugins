@@ -125,152 +125,166 @@ def _own_fake_modules() -> Dict[str, types.ModuleType]:
 
 
 def _drop_own_fake_modules() -> None:
-    """只移除仍然是「本插件注册的那个对象」的伪模块。
-
-    所有插件共用同一个扩展进程，其它插件（如魔流）也会注册同名 ``app.*`` 伪模块。
-    如果某名字此刻已被别的插件替换，就不能 pop，否则会把对方的模块整体删掉，
-    导致对方随后 ``from app.xxx import ...`` 报 ``No module named``。
-    """
-    for name, module in _own_fake_modules().items():
-        if sys.modules.get(name) is module:
-            sys.modules.pop(name, None)
+    """只移除仅由本插件创建的伪模块，不删除与其它插件（如魔流）共享的模块或子模块。"""
+    own = _own_fake_modules()
+    for name in sorted(own.keys(), key=len, reverse=True):
+        module = own[name]
+        current = sys.modules.get(name)
+        if current is not module:
+            continue
+        owners = getattr(module, "_cc_compat_owners", None)
+        if isinstance(owners, set):
+            owners.discard("sae")
+            if owners:
+                continue
+        prefix = name + "."
+        if any(k.startswith(prefix) for k in sys.modules):
+            continue
+        sys.modules.pop(name, None)
+        parent_name, _, leaf = name.rpartition(".")
+        if parent_name and leaf:
+            parent_mod = sys.modules.get(parent_name)
+            if parent_mod is not None and getattr(parent_mod, leaf, None) is module:
+                try:
+                    delattr(parent_mod, leaf)
+                except Exception:
+                    pass
 
 
 def install() -> None:
-    """注册 MoviePilot app.* 兼容模块到 sys.modules（每次插件加载重新绑定当前 compat 实现）。"""
+    """注册 MoviePilot app.* 兼容模块到 sys.modules（就地合并属性，不覆盖其它插件的子模块/属性）。"""
     import app as app_pkg
-
-    previous = _own_fake_modules()
-    _drop_own_fake_modules()
-    for attr in ("plugins", "sdk", "schemas", "chain", "application"):
-        value = getattr(app_pkg, attr, None)
-        # 仅清理本兼容层上次注册的伪模块属性，不触碰真实宿主包或其它插件的伪模块
-        if isinstance(value, types.ModuleType) and previous.get("app." + attr) is value:
-            try:
-                delattr(app_pkg, attr)
-            except Exception:
-                pass
-    try:
-        import app.db as app_db
-
-        if getattr(app_db, "oper", None) is previous.get("app.db.oper"):
-            delattr(app_db, "oper")
-    except Exception:
-        pass
 
     installed: Dict[str, types.ModuleType] = {}
 
-    def register(name: str, mod: types.ModuleType, parent: types.ModuleType | None = None, attr: str = "") -> None:
-        sys.modules[name] = mod
+    def register(
+        name: str,
+        attrs: Dict[str, Any] | None = None,
+        parent: types.ModuleType | None = None,
+        attr: str = "",
+        pkg: bool = False,
+    ) -> types.ModuleType:
+        mod = sys.modules.get(name)
+        if mod is None:
+            mod = types.ModuleType(name)
+            if pkg:
+                mod.__path__ = []  # type: ignore[attr-defined]
+            sys.modules[name] = mod
+        elif pkg and not hasattr(mod, "__path__"):
+            mod.__path__ = []  # type: ignore[attr-defined]
+        owners = getattr(mod, "_cc_compat_owners", None)
+        if not isinstance(owners, set):
+            owners = set()
+            setattr(mod, "_cc_compat_owners", owners)
+        owners.add("sae")
+        if attrs:
+            for k, v in attrs.items():
+                setattr(mod, k, v)
         installed[name] = mod
         if parent is not None:
             setattr(parent, attr or name.rsplit(".", 1)[-1], mod)
+        return mod
 
     # app.plugins
-    plugins = _module("app.plugins", _PluginBase=base._PluginBase)
-    register("app.plugins", plugins, app_pkg, "plugins")
+    register("app.plugins", {"_PluginBase": base._PluginBase}, app_pkg, "plugins", pkg=True)
 
     # app.sdk
-    sdk = _module("app.sdk")
-    sdk.__path__ = []  # type: ignore[attr-defined]
-    register("app.sdk", sdk, app_pkg, "sdk")
-    register("app.sdk.config", _module("app.sdk.config", settings=base.settings), sdk, "config")
-    register("app.sdk.events", _module("app.sdk.events", eventmanager=base.eventmanager), sdk, "events")
-    register("app.sdk.logging", _module("app.sdk.logging", logger=base.logger), sdk, "logging")
+    sdk = register("app.sdk", None, app_pkg, "sdk", pkg=True)
+    register("app.sdk.config", {"settings": base.settings}, sdk, "config")
+    register("app.sdk.events", {"eventmanager": base.eventmanager}, sdk, "events")
+    register("app.sdk.logging", {"logger": base.logger}, sdk, "logging")
     register(
         "app.sdk.media",
-        _module(
-            "app.sdk.media",
-            MediaInfo=core.MediaInfo,
-            MetaInfo=core.MetaInfo,
-            TorrentInfo=core.TorrentInfo,
-            torrent_resource_identity=core.torrent_resource_identity,
-        ),
+        {
+            "MediaInfo": core.MediaInfo,
+            "MetaInfo": core.MetaInfo,
+            "TorrentInfo": core.TorrentInfo,
+            "torrent_resource_identity": core.torrent_resource_identity,
+        },
         sdk,
         "media",
     )
-    register("app.sdk.services", _module("app.sdk.services", DownloaderHelper=chain.DownloaderHelper), sdk, "services")
-    register("app.sdk.utilities", _module("app.sdk.utilities", StringUtils=base.StringUtils), sdk, "utilities")
+    register("app.sdk.services", {"DownloaderHelper": chain.DownloaderHelper}, sdk, "services")
+    register("app.sdk.utilities", {"StringUtils": base.StringUtils}, sdk, "utilities")
     register(
         "app.sdk.notification",
-        _module(
-            "app.sdk.notification",
-            ContentType=core.ContentType,
-            NotificationBlock=core.NotificationBlock,
-            NotificationContent=core.NotificationContent,
-            NotificationField=core.NotificationField,
-            NotificationLink=core.NotificationLink,
-            PluginNotificationSample=core.PluginNotificationSample,
-            PluginNotificationType=core.PluginNotificationType,
-        ),
+        {
+            "ContentType": core.ContentType,
+            "NotificationBlock": core.NotificationBlock,
+            "NotificationContent": core.NotificationContent,
+            "NotificationField": core.NotificationField,
+            "NotificationLink": core.NotificationLink,
+            "PluginNotificationSample": core.PluginNotificationSample,
+            "PluginNotificationType": core.PluginNotificationType,
+        },
         sdk,
         "notification",
     )
 
     # app.schemas
-    schemas = _module(
+    schemas = register(
         "app.schemas",
-        NotificationType=core.NotificationType,
-        Response=core.Response,
-        FileItem=core.FileItem,
+        {
+            "NotificationType": core.NotificationType,
+            "Response": core.Response,
+            "FileItem": core.FileItem,
+        },
+        app_pkg,
+        "schemas",
+        pkg=True,
     )
-    schemas.__path__ = []  # type: ignore[attr-defined]
-    register("app.schemas", schemas, app_pkg, "schemas")
-    schemas_types = _module(
+    register(
         "app.schemas.types",
-        MediaType=core.MediaType,
-        MediaSource=core.MediaSource,
-        EventType=core.EventType,
-        ChainEventType=core.ChainEventType,
-        SystemConfigKey=core.SystemConfigKey,
-        NotificationType=core.NotificationType,
+        {
+            "MediaType": core.MediaType,
+            "MediaSource": core.MediaSource,
+            "EventType": core.EventType,
+            "ChainEventType": core.ChainEventType,
+            "SystemConfigKey": core.SystemConfigKey,
+            "NotificationType": core.NotificationType,
+        },
+        schemas,
+        "types",
     )
-    register("app.schemas.types", schemas_types, schemas, "types")
-    schemas_event = _module(
+    register(
         "app.schemas.event",
-        SubscribeEpisodesRefreshEventData=core.SubscribeEpisodesRefreshEventData,
-        SubscribeCompletionCheckEventData=core.SubscribeCompletionCheckEventData,
+        {
+            "SubscribeEpisodesRefreshEventData": core.SubscribeEpisodesRefreshEventData,
+            "SubscribeCompletionCheckEventData": core.SubscribeCompletionCheckEventData,
+        },
+        schemas,
+        "event",
     )
-    register("app.schemas.event", schemas_event, schemas, "event")
 
     # app.chain
-    app_chain = _module("app.chain")
-    app_chain.__path__ = []  # type: ignore[attr-defined]
-    register("app.chain", app_chain, app_pkg, "chain")
-    register("app.chain.storage", _module("app.chain.storage", StorageChain=chain.StorageChain), app_chain, "storage")
-    register("app.chain.subscribe", _module("app.chain.subscribe", SubscribeChain=chain.SubscribeChain), app_chain, "subscribe")
-    register("app.chain.tmdb", _module("app.chain.tmdb", TmdbChain=chain.TmdbChain), app_chain, "tmdb")
-    register("app.chain.torrents", _module("app.chain.torrents", TorrentsChain=chain.TorrentsChain), app_chain, "torrents")
-    register("app.chain.download", _module("app.chain.download", DownloadChain=chain.DownloadChain), app_chain, "download")
+    app_chain = register("app.chain", None, app_pkg, "chain", pkg=True)
+    register("app.chain.storage", {"StorageChain": chain.StorageChain}, app_chain, "storage")
+    register("app.chain.subscribe", {"SubscribeChain": chain.SubscribeChain}, app_chain, "subscribe")
+    register("app.chain.tmdb", {"TmdbChain": chain.TmdbChain}, app_chain, "tmdb")
+    register("app.chain.torrents", {"TorrentsChain": chain.TorrentsChain}, app_chain, "torrents")
+    register("app.chain.download", {"DownloadChain": chain.DownloadChain}, app_chain, "download")
 
     # app.db.oper
     try:
         import app.db as app_db
 
-        db_oper = _module("app.db.oper")
-        db_oper.__path__ = []  # type: ignore[attr-defined]
-        register("app.db.oper", db_oper, app_db, "oper")
-        register(
-            "app.db.oper.subscribe",
-            _module("app.db.oper.subscribe", SubscribeOper=oper.SubscribeOper),
-            db_oper,
-            "subscribe",
-        )
+        db_oper = register("app.db.oper", None, app_db, "oper", pkg=True)
+        register("app.db.oper.subscribe", {"SubscribeOper": oper.SubscribeOper}, db_oper, "subscribe")
         register(
             "app.db.oper.subscribehistory",
-            _module("app.db.oper.subscribehistory", SubscribeHistoryOper=oper.SubscribeHistoryOper),
+            {"SubscribeHistoryOper": oper.SubscribeHistoryOper},
             db_oper,
             "subscribehistory",
         )
         register(
             "app.db.oper.downloadhistory",
-            _module("app.db.oper.downloadhistory", DownloadHistoryOper=oper.DownloadHistoryOper),
+            {"DownloadHistoryOper": oper.DownloadHistoryOper},
             db_oper,
             "downloadhistory",
         )
         register(
             "app.db.oper.transferhistory",
-            _module("app.db.oper.transferhistory", TransferHistoryOper=oper.TransferHistoryOper),
+            {"TransferHistoryOper": oper.TransferHistoryOper},
             db_oper,
             "transferhistory",
         )
@@ -278,43 +292,33 @@ def install() -> None:
         pass
 
     # app.application
-    application = _module("app.application")
-    application.__path__ = []  # type: ignore[attr-defined]
-    register("app.application", application, app_pkg, "application")
-    app_subscription = _module("app.application.subscription")
-    app_subscription.__path__ = []  # type: ignore[attr-defined]
-    register("app.application.subscription", app_subscription, application, "subscription")
+    application = register("app.application", None, app_pkg, "application", pkg=True)
+    app_subscription = register("app.application.subscription", None, application, "subscription", pkg=True)
     register(
         "app.application.subscription.write",
-        _module("app.application.subscription.write", add_subscribe=_add_subscribe),
+        {"add_subscribe": _add_subscribe},
         app_subscription,
         "write",
     )
     register(
         "app.application.subscription.mutation",
-        _module("app.application.subscription.mutation", SubscriptionActor=_SubscriptionActor),
+        {"SubscriptionActor": _SubscriptionActor},
         app_subscription,
         "mutation",
     )
 
     # 第三方依赖垫片
-    apscheduler = _module("apscheduler")
-    apscheduler.__path__ = []  # type: ignore[attr-defined]
-    register("apscheduler", apscheduler)
-    triggers = _module("apscheduler.triggers")
-    triggers.__path__ = []  # type: ignore[attr-defined]
-    register("apscheduler.triggers", triggers, apscheduler, "triggers")
-    register("apscheduler.triggers.cron", _module("apscheduler.triggers.cron", CronTrigger=_CronTrigger), triggers, "cron")
-    ruamel = _module("ruamel")
-    ruamel.__path__ = []  # type: ignore[attr-defined]
-    register("ruamel", ruamel)
-    register("ruamel.yaml", _module("ruamel.yaml", YAML=_YAML), ruamel, "yaml")
+    apscheduler = register("apscheduler", None, pkg=True)
+    triggers = register("apscheduler.triggers", None, apscheduler, "triggers", pkg=True)
+    register("apscheduler.triggers.cron", {"CronTrigger": _CronTrigger}, triggers, "cron")
+    ruamel = register("ruamel", None, pkg=True)
+    register("ruamel.yaml", {"YAML": _YAML}, ruamel, "yaml")
 
     setattr(app_pkg, "_sae_fake_modules", installed)
 
 
 def uninstall() -> None:
-    """卸载/停用时移除本插件注册的伪模块；已被其它插件替换的同名模块保持不动。"""
+    """卸载/停用时移除仅属于本插件的伪模块；与其它插件共享的同名模块保持不动。"""
     import app as app_pkg
 
     _drop_own_fake_modules()
