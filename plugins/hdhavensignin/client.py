@@ -12,8 +12,9 @@
 from __future__ import annotations
 
 import json
+import re
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
 from .browser_session import BrowserProfile, SimulatedBrowser, detect_cf_challenge
@@ -23,6 +24,7 @@ from .common import (
     DEFAULT_HEADERS,
     LOGGER,
     PLUGIN_VERSION,
+    has_cf_clearance_cookie,
     REQUEST_TIMEOUT_SECONDS,
 )
 
@@ -82,6 +84,8 @@ class HDHavenClient:
         self.cf_solved = False
         self.cf_clearance = False
         self.cf_clearance_until: Optional[float] = None
+        self.cf_solve_attempts = 0  # 未持有有效 clearance 时的过盾尝试次数（上限 3）
+        self.cf_refresh_attempts = 0  # 已持有未过期 clearance 仍被挑战时的刷新次数（上限 1）
         self._profile = browser_profile or BrowserProfile()
         self._sim: Optional[SimulatedBrowser] = (
             SimulatedBrowser(
@@ -128,7 +132,8 @@ class HDHavenClient:
             return
         try:
             self._sim.set_cookie(self._cookie_header())
-            self._sim.warmup("/login")
+            _status, headers, _text = self._sim.warmup("/login")
+            self._absorb_cookies(headers)
         except Exception as exc:
             LOGGER.debug("栖影仿真浏览器预热失败（忽略）：%s", exc)
 
@@ -196,15 +201,22 @@ class HDHavenClient:
         return status, headers, text
 
     def _should_solve_cf(self, status: int, headers: Dict[str, str], text: str) -> bool:
+        """是否对本次响应尝试过盾（带次数上限，避免死循环）。
+
+        - 未持有有效 clearance：最多过盾 3 次；
+        - 已持有未过期 clearance 仍被挑战（可能是 clearance 与出口 IP/UA 不匹配）：
+          允许刷新 1 次，之后不再反复过盾（避免死循环与无意义导航）。
+        """
         if self.cf_auto_disabled:
-            return False
-        if self.cf_solved:
             return False
         if not _is_cloudflare_challenge(status, headers, text):
             return False
-        # 只对「没拿到有效 clearance」的挑战做兜底；已有未过期的 clearance 可能是服务端
-        # 因其它原因返回的 403/503 页面，避免无意义地反复导航。
-        return not (self.cf_clearance_until and time.time() < self.cf_clearance_until)
+        if self._has_valid_clearance():
+            return self.cf_refresh_attempts < 1
+        return self.cf_solve_attempts < 3
+
+    def _has_valid_clearance(self) -> bool:
+        return bool(self.cf_clearance_until and time.time() < self.cf_clearance_until)
 
     def _solve_cf_challenge(self, status: int = 0, text: str = "") -> bool:
         """过 Cloudflare 盾：导航一次拿 cf_clearance 合并进会话，成功返回 True。
@@ -212,12 +224,13 @@ class HDHavenClient:
         优先级：真实浏览器（Playwright 完成 JS 挑战 / Turnstile）→ HTTP 仿真首页导航。
         拿到 clearance 后会把 Cookie 合并进 ``self._session_cookies``，下次请求自动携带。
         """
-        if self.cf_solved:
-            return self.cf_clearance
         hint = detect_cf_challenge(status, {}, text) if (status or text) else ""
         LOGGER.info("[栖影签到] 检测到 Cloudflare 挑战%s，尝试过盾…", f"（{hint}）" if hint else "")
+        if self._has_valid_clearance():
+            self.cf_refresh_attempts += 1
+        else:
+            self.cf_solve_attempts += 1
         cookie_in = self._cookie_header()
-        new_cookie = ""
         has_cf = False
         used_real = False
         if self.cf_solver is not None:
@@ -243,23 +256,27 @@ class HDHavenClient:
                     self._merge_cookie_string(got_cookie)
                 merged = self._cookie_header()
                 if sim_ok:
-                    if "cf_clearance=" in merged:
+                    if has_cf_clearance_cookie(merged):
                         has_cf = True
-                        new_cookie = merged
                     LOGGER.info("[栖影签到] HTTP 仿真过盾结果：%s", msg)
                 else:
                     LOGGER.info("[栖影签到] HTTP 仿真过盾失败：%s", msg)
             except Exception as exc:
                 LOGGER.debug("[栖影签到] HTTP 仿真过盾异常：%s", exc)
-        self.cf_clearance = bool("cf_clearance=" in self._cookie_header())
+        self.cf_clearance = has_cf_clearance_cookie(self._cookie_header())
         self.cf_solved = bool(has_cf or self.cf_clearance or sim_ok)
         if self.cf_clearance:
+            # 只有拿到新的 cf_clearance 才重新计算有效期
             self.cf_clearance_until = time.time() + 20 * 60
+        elif not self.cf_solved:
+            # 过盾失败且没有有效 clearance：清掉旧的过期时间，下次请求仍可重新尝试
+            self.cf_clearance_until = None
         LOGGER.info(
-            "[栖影签到] 过盾%s | cf_clearance=%s | 真实浏览器=%s",
+            "[栖影签到] 过盾%s | cf_clearance=%s | 真实浏览器=%s | 第 %s 次",
             "成功" if self.cf_solved else "失败",
             self.cf_clearance,
             used_real,
+            self.cf_solve_attempts,
         )
         return self.cf_solved
 
@@ -311,29 +328,72 @@ class HDHavenClient:
         self._absorb_cookies({str(k).lower(): str(v) for k, v in response.headers.items()})
         return response.status_code, dict(response.headers), response.text or ""
 
-    def _absorb_cookies(self, headers: Dict[str, str]) -> None:
-        """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。
+    @staticmethod
+    def _parse_set_cookie(raw: Any) -> List[Tuple[str, str, str]]:
+        """解析响应头 Set-Cookie，返回 [(name, value, 属性小写)]。
 
-        注意：``Set-Cookie: xxx=; Max-Age=0`` / ``Expires=Thu, 01 Jan 1970`` 表示
-        删除该 Cookie（栖影未登录访问首页时会下发 ``hdh_session=; Expires=1970``），
-        不能把它当成有效值写入会话。
+        注意：``Expires=Thu, 01 Jan 1970 00:00:00 GMT`` 本身含有逗号，不能直接用
+        ``split(",")`` 拆多条 Set-Cookie（会把 1970 删除标记拆坏）。这里按「下一段以
+        ``name=`` 开头」判断新 Cookie 边界；``server``/``cf-ray``/``cf-cache-status``
+        等 HTTP 头使用「: 」分隔，不会被误当成新 Cookie。
         """
-        raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
+        if not raw:
+            return []
         if isinstance(raw, (list, tuple)):
-            raw = ",".join(str(x) for x in raw)
-        for part in str(raw).split(","):
+            parts = [str(x) for x in raw]
+        else:
+            text = str(raw)
+            parts = []
+            current = ""
+            for chunk in text.split(","):
+                stripped = chunk.strip()
+                if current and re.match(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]+=", stripped):
+                    parts.append(current)
+                    current = chunk
+                elif current:
+                    current += "," + chunk
+                else:
+                    current = chunk
+            if current:
+                parts.append(current)
+        parsed: List[Tuple[str, str, str]] = []
+        for part in parts:
             attrs = part.split(";")
             segment = attrs[0].strip()
-            if segment and "=" in segment:
-                k, v = segment.split("=", 1)
-                k = k.strip()
-                if not k:
-                    continue
-                lowered = part.lower()
-                if not v.strip() and ("max-age=0" in lowered or "expires=thu, 01 jan 1970" in lowered):
-                    self._session_cookies.pop(k, None)
-                    continue
-                self._session_cookies[k] = v.strip()
+            if not segment or "=" not in segment:
+                continue
+            k, v = segment.split("=", 1)
+            k = k.strip()
+            if not k:
+                continue
+            attrs_lower = ";".join(attrs[1:]).lower()
+            parsed.append((k, v.strip(), attrs_lower))
+        return parsed
+
+    @staticmethod
+    def _is_cookie_deletion(name: str, value: str, attrs_lower: str) -> bool:
+        """判断 Set-Cookie 是否在删除该 Cookie（空值 + Max-Age=0 / 1970 Expires）。"""
+        if value:
+            return False
+        if "max-age=0" in attrs_lower:
+            return True
+        expires = ""
+        for piece in attrs_lower.split(";"):
+            piece = piece.strip()
+            if piece.startswith("expires="):
+                expires = piece[len("expires="):].strip()
+                break
+        return expires in {"thu, 01 jan 1970 00:00:00 gmt", "thu, 01 jan 1970 00:00:00 +0000"}
+
+    def _absorb_cookies(self, headers: Dict[str, str]) -> None:
+        """把响应头 Set-Cookie 合并进会话 Cookie（浏览器同款行为）。"""
+        for k, v, attrs_lower in self._parse_set_cookie(
+            headers.get("set-cookie") or headers.get("Set-Cookie") or ""
+        ):
+            if self._is_cookie_deletion(k, v, attrs_lower):
+                self._session_cookies.pop(k, None)
+                continue
+            self._session_cookies[k] = v
 
     @staticmethod
     def _parse_json(text: str) -> Optional[Dict[str, Any]]:
@@ -426,16 +486,16 @@ class HDHavenClient:
             LOGGER.debug("栖影登录成功但未在响应头里找到 hdh_session Cookie")
         return self._session_cookie
 
-    @staticmethod
-    def _extract_session_cookie(headers: Dict[str, str], session_cookie: str = "") -> str:
-        raw = headers.get("set-cookie") or headers.get("Set-Cookie") or ""
-        if isinstance(raw, (list, tuple)):
-            raw = ",".join(str(x) for x in raw)
-        pairs = []
-        for part in str(raw).split(","):
-            segment = part.split(";", 1)[0].strip()
-            if segment and "=" in segment:
-                pairs.append(segment)
+    @classmethod
+    def _extract_session_cookie(cls, headers: Dict[str, str], session_cookie: str = "") -> str:
+        """从 Set-Cookie 里取出会话 Cookie（与 _absorb_cookies 同一套解析，兼容 Expires 逗号）。"""
+        pairs: List[str] = []
+        for k, v, attrs_lower in cls._parse_set_cookie(
+            headers.get("set-cookie") or headers.get("Set-Cookie") or ""
+        ):
+            if cls._is_cookie_deletion(k, v, attrs_lower):
+                continue
+            pairs.append(f"{k}={v}")
         if pairs:
             return "; ".join(pairs)
         return session_cookie

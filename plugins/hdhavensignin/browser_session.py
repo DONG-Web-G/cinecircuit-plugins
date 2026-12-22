@@ -14,7 +14,7 @@ import random
 import time
 from typing import Any, Dict, Optional, Tuple
 
-from .common import LOGGER
+from .common import LOGGER, has_cf_clearance_cookie
 
 
 def detect_cf_challenge(status_code: int, headers: Optional[Dict[str, str]] = None, text: str = "") -> str:
@@ -291,16 +291,24 @@ class SimulatedBrowser:
                 return str(value)
         return ""
 
+    def _redirect_path(self, status: int, headers: Dict[str, str]) -> str:
+        """返回同源安全站内重定向路径（仅 / 开头）；跨域跳转返回空串（不跟随）。"""
+        if status not in (301, 302, 303, 307, 308):
+            return ""
+        location = self._header(headers, "location").strip()
+        if not location:
+            return ""
+        if location.startswith(self.base_url):
+            location = location[len(self.base_url):]
+        if not location:
+            location = "/"
+        if not location.startswith("/") or location.startswith("//"):
+            return ""
+        return location
+
     def _is_redirect_to_login(self, status: int, headers: Dict[str, str]) -> bool:
         """未登录访问首页时站点会 30x 跳转到 /login；导航到登录页即可。"""
-        if status not in (301, 302, 303, 307, 308):
-            return False
-        location = ""
-        for k, v in (headers or {}).items():
-            if str(k).lower() == "location":
-                location = str(v)
-                break
-        return "/login" in location.lower()
+        return "/login" in self._redirect_path(status, headers).lower()
 
     def fetch_clearance(
         self, base_url: str = "", timeout: float = 40.0, rounds: int = 3
@@ -326,18 +334,29 @@ class SimulatedBrowser:
                     "GET", "/", is_document=True, referer_path="/"
                 )
                 status = int(status or 0)
-                # 未登录时的 30x 跳转（Google 式）跟随到登录页；这也是一次正常的
-                # 浏览器导航，登录页同样会下发 Cloudflare cookie / 触发挑战。
-                if self._is_redirect_to_login(status, headers):
-                    follow = self._header(headers, "location") or "/login?next=/"
-                    path = follow[len(self.base_url):] if follow.startswith(self.base_url) else follow
+                # 未登录时的 30x 跳转（如首页 -> /login）跟随到站内路径；这也是一次
+                # 正常的浏览器导航，登录页同样会下发 Cloudflare cookie / 触发挑战。
+                # 只跟随同源站内路径，防止被重定向到外部站点。
+                for _hop in range(2):
+                    redirect_path = self._redirect_path(status, headers)
+                    if not redirect_path:
+                        break
+                    if redirect_path.lower().startswith("/login"):
+                        # 已在登录页（含 /login?next=...），这是目标页；直接请求它即可
+                        target = redirect_path
+                    elif redirect_path == "/":
+                        break
+                    else:
+                        target = redirect_path if len(redirect_path) <= 120 else "/login?next=/"
                     status, headers, text = self.request(
                         "GET",
-                        path if path.startswith("/") else "/login",
+                        target,
                         is_document=True,
                         referer_path="/",
                     )
                     status = int(status or 0)
+                    if target.lower().startswith("/login"):
+                        break
                 last_status = status
             except Exception as exc:
                 last_hint = f"{type(exc).__name__}: {exc}"
@@ -345,7 +364,7 @@ class SimulatedBrowser:
                     break
                 time.sleep(1.5)
                 continue
-            if "cf_clearance=" in self.cookie_header():
+            if has_cf_clearance_cookie(self.cookie_header()):
                 LOGGER.info(
                     "[栖影仿真浏览器] Cloudflare 过盾成功：已获取 cf_clearance（HTTP %s）",
                     last_status,

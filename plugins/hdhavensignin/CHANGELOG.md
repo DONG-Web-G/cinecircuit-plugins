@@ -2,6 +2,21 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.2.2] - 2026-12-22
+
+- 代码审查修复（Cloudflare 过盾相关）：
+  - `_goto_robust` 修复：`wait_until="commit"` 下 301/302/303/304/307/308 重定向被误判为导航失败并重试的问题（302 跳转后页面已正常加载，误判会把正常页面搞丢）。
+  - `Set-Cookie` 解析修复：`Expires=Thu, 01 Jan 1970 00:00:00 GMT` 中的逗号不再被 `split(",")` 拆坏；多条 Set-Cookie 正确拆分；删除标记（空值 + `Max-Age=0`/1970）不再写入会话。
+  - 挑战判定增强：识别中文挑战标题（请稍候 / 正在检查您的浏览器 / 安全验证 / 人机验证等）与 `#__NEXT_DATA__`；只有挑战标题/壳元素/Turnstile 无 token 且页面无业务内容才算挑战，正常页面上的静态 Turnstile 组件不再误判。
+  - 「被拦截」页（1020/1035 Access Denied / 您已被屏蔽）此前被当作「没有挑战」继续往下走，现明确判定为挑战并给出准确失败提示；`_solve_cf_challenge` 遇到拦截页直接判失败。
+  - Turnstile 点击增强：兼容 Playwright 真实 `ElementHandle`（`el.click()` 不存在时退回 `frame.click()`/`page.click()`），支持 `#challenge-stage` 与确认按钮。
+  - 过盾重试有上限：无有效 clearance 时最多 3 次，持有未过期 clearance 仍被挑战时最多刷新 1 次，避免死循环。
+  - `cf_clearance` 判断统一为「存在非空值」：`cf_clearance=; Max-Age=0` 或空值不再当作有效 clearance。
+  - `warmup()` 吸收首页 Set-Cookie 到会话；`_extract_session_cookie` 与 `_absorb_cookies` 共用同一套 Set-Cookie 解析。
+  - `browser_clearance` / `run_browser_checkin` 去掉硬编码 `hdhaven.com`，按配置的站点域名过滤 Cookie（含子域）。
+  - 浏览器登录成功判定收紧：只认「退出登录 / 个人中心」等明确标志（不再把登录页的「签到/积分」页脚文字当成功），并识别密码错误等失败提示。
+  - 过盾失败时不再错误延长旧的 `cf_clearance` 有效期（20 分钟）。
+
 ## [1.2.1] - 2026-12-22
 
 - 修复栖影未登录访问首页时返回 307 跳转 `/login` 被误判为过盾失败的问题：仿真浏览器过盾会跟随到登录页继续检测/等待 `cf_clearance`。

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOGGER = logging.getLogger("cinecircuit.plugins.hdhavensignin")
 
-PLUGIN_VERSION = "1.2.1"
+PLUGIN_VERSION = "1.2.2"
 PLUGIN_ID = "hdhavensignin"
 DEFAULT_BASE_URL = "https://hdhaven.com"
 DEFAULT_CRON = "30 8 * * *"
@@ -44,6 +44,21 @@ DEFAULT_HEADERS: Dict[str, str] = {
 
 # 已签到接口响应中可能出现的提示关键字
 ALREADY_CHECKED_IN_HINTS = ("今日已签到", "已经签到", "已签到", "今日已签到过")
+
+
+def has_cf_clearance_cookie(cookie_text: Any) -> bool:
+    """判断 Cookie 字符串里是否存在**非空**的 cf_clearance 值。
+
+    注意：``Set-Cookie: cf_clearance=; Max-Age=0``（删除）或空值不是有效 clearance，
+    不能用 ``"cf_clearance=" in cookie`` 简单判断。
+    """
+    for part in str(cookie_text or "").split(";"):
+        if "=" not in part:
+            continue
+        key, value = part.split("=", 1)
+        if key.strip().lower() == "cf_clearance" and value.strip():
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ 基础类型转换

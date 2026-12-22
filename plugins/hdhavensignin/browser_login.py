@@ -147,32 +147,71 @@ def mint_turnstile_token(site_key: str, base_url: str, timeout: int = 45) -> str
 #   3. 等待自动通过，并有界点击 Turnstile（iframe checkbox → 坐标点击 → 组件容器）；
 #   4. 用结构化页面快照（标题/挑战元素/是否已登录）判断是否真正通过，而不是只看 URL。
 
+# 挑战页标题/阻断文案（中英文）：
+CF_CHALLENGE_TITLE_PATTERNS = (
+    "just a moment",
+    "attention required",
+    "checking your browser",
+    "verify you are human",
+    "cf-chl",
+    "请稍候",
+    "正在检查您的浏览器",
+    "安全验证",
+    "安全检查",
+    "请完成安全验证",
+    "人机验证",
+    "无法访问此网站",
+    "验证您是人类",
+)
+CF_BLOCKED_PATTERNS = (
+    "access denied",
+    "you have been blocked",
+    "unable to access",
+    "sorry, you have been blocked",
+    "cf-error-details",
+    "error 1020",
+    "error 1035",
+    "您已被屏蔽",
+    "访问被拒绝",
+)
+
 CF_STATE_JS = r"""() => {
     const visible = el => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
     };
-    const widgets = [...document.querySelectorAll('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], #cf-challenge-running, #cf-please-wait, #challenge-spinner')];
-    const activeWidget = widgets.some(visible);
-    const titleChallenge = /just a moment|attention required|checking your browser|请稍候|正在检查您的浏览器|安全验证|安全检查/i.test(document.title || '');
+    // 挑战壳元素（5 秒盾 / 运行中提示）与 Turnstile 组件分开统计：
+    // Turnstile 静态组件存在于正常业务页面（如登录页）时不算挑战本身。
+    const shells = [...document.querySelectorAll('#challenge-stage, #challenge-running, #challenge-spinner, #cf-challenge-running, #cf-please-wait, #challenge-error-text, #cf-error-details')];
+    const running = !!document.querySelector('#cf-challenge-running, #cf-please-wait, #challenge-spinner, #challenge-stage');
+    const shellVisible = shells.some(visible);
+    const turnstileWidgets = [...document.querySelectorAll('.cf-turnstile, iframe[src*="challenges.cloudflare.com"]')];
+    const turnstileVisible = turnstileWidgets.some(visible);
     const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"], #cf-token')];
     const tokenReady = tokens.some(el => !!(el.value || '').trim());
-    const running = !!document.querySelector('#cf-challenge-running, #cf-please-wait, #challenge-spinner');
-    const html = (document.documentElement?.innerHTML || '').slice(0, 5000).toLowerCase();
-    const blockedPage = /access denied|you have been blocked|cf-error-details|error 1020|error 1035/.test(html)
-        || /access denied|you have been blocked/.test((document.body?.innerText || '').slice(0, 2000).toLowerCase());
+    const title = document.title || '';
+    const titleChallenge = /just a moment|attention required|checking your browser|verify you are human|请稍候|正在检查您的浏览器|安全验证|安全检查|请完成安全验证|人机验证|验证您是人类/i.test(title);
+    const bodyText = (document.body?.innerText || '').slice(0, 3000);
+    const textChallenge = /just a moment|checking your browser|verify you are human|正在检查您的浏览器|请完成安全验证|验证您是人类|人机验证/i.test(bodyText);
+    const html = (document.documentElement?.innerHTML || '').slice(0, 6000).toLowerCase();
+    const blockedPage = /access denied|you have been blocked|cf-error-details|error 1020|error 1035|您已被屏蔽|访问被拒绝/.test(html)
+        || /access denied|you have been blocked|您已被屏蔽|访问被拒绝/.test(bodyText.toLowerCase());
     const loginForm = !!document.querySelector('#username, input[name="username"], input[type="password"]');
+    const nextData = !!document.querySelector('#__next, #__next_data, script#__NEXT_DATA__');
     return {
-        title: document.title || '',
+        title: title,
         url: location.href || '',
-        activeWidget: activeWidget,
-        widgetCount: widgets.length,
-        titleChallenge: titleChallenge,
-        tokenRequired: tokens.length > 0 || widgetCount > 0,
-        tokenReady: tokenReady,
+        shellVisible: shellVisible,
         running: running,
+        turnstileVisible: turnstileVisible,
+        turnstileWidgets: turnstileWidgets.length,
+        tokenPresent: tokens.length > 0,
+        tokenReady: tokenReady,
+        titleChallenge: titleChallenge,
+        textChallenge: textChallenge,
         blockedPage: blockedPage,
         loginForm: loginForm,
+        nextData: nextData,
     };
 }"""
 
@@ -186,16 +225,27 @@ def _cf_state(page: Any) -> Dict[str, Any]:
 
 
 def _has_cf_challenge(page: Any) -> bool:
-    """页面当前是否仍处于 Cloudflare 挑战/阻断状态。"""
+    """页面当前是否仍处于 Cloudflare 挑战状态。
+
+    注意：
+    - ``blockedPage``（1020/1035 等「被拦截」页）无法靠等待/点击通过，必须明确
+      报告为「被拦截」而不是当作「没有挑战」继续往下走；
+    - 静态 Turnstile 组件存在于正常页面（登录页自带）时不算挑战：只有挑战标题、
+      挑战壳元素、或 Turnstile 没有拿到 token 且页面本身没有业务内容时才判挑战。
+    """
     try:
         state = _cf_state(page)
     except Exception:
         return False
     if state.get("blockedPage"):
-        return False
-    if state.get("titleChallenge") or state.get("running"):
         return True
-    if state.get("activeWidget") and not state.get("tokenReady"):
+    if state.get("titleChallenge") or state.get("running") or state.get("shellVisible"):
+        return True
+    if state.get("textChallenge"):
+        return True
+    # 正常业务页面（有登录表单/Next 数据）即使渲染了 Turnstile 组件也不算被拦截
+    page_loaded = bool(state.get("loginForm") or state.get("nextData"))
+    if state.get("turnstileVisible") and not state.get("tokenReady") and not page_loaded:
         return True
     return False
 
@@ -223,22 +273,27 @@ def _goto_robust(page: Any, url: str, rounds: int = 3, timeout_ms: int = 25000) 
 
     参考 AudiencesKeeper._goto_robust：HTTP 错误或超时不会因同域而算成功，
     但 403/503 且页面出现挑战提示时允许继续等待验证。
+
+    注意：``wait_until="commit"`` 下 ``response.status`` 是**第一个**响应的状态码，
+    301/302/303/304/307/308 都是正常重定向（页面最终会加载出来），不能当成失败；
+    302 跳转失败重试反而会把正常页面搞丢。
     """
     last_err = "未取得页面响应"
     for i in range(rounds):
         try:
             response = page.goto(url, wait_until="commit", timeout=timeout_ms)
             try:
-                page.wait_for_load_state("domcontentloaded", timeout=12000)
+                page.wait_for_load_state("domcontentloaded", timeout=15000)
             except Exception:
                 pass
             page.wait_for_timeout(1200)
             status = response.status if response else 0
-            if 200 <= status < 300:
-                return True, f"导航完成（第 {i + 1} 次尝试）"
-            if status in (403, 503) and _has_cf_challenge(page):
-                return True, "已进入 Cloudflare 挑战页，等待验证"
-            last_err = f"HTTP {status}" if status else "未取得页面响应"
+            if 200 <= status < 400 or status == 0:
+                # 200-3xx 正常/重定向，或拿不到响应对象（如 SPA 客户端跳转）都视为导航完成
+                return True, f"导航完成（第 {i + 1} 次尝试，HTTP {status}）"
+            if status in (403, 429, 503) and _has_cf_challenge(page):
+                return True, f"已进入 Cloudflare 挑战页（HTTP {status}），等待验证"
+            last_err = f"HTTP {status}"
         except Exception as exc:
             last_err = f"导航异常（{type(exc).__name__}）"
         if i + 1 < rounds:
@@ -255,8 +310,15 @@ def _solve_cf_challenge(page: Any, timeout_s: int = 45) -> bool:
     last_click = 0.0
     clicks = 0
     while time.monotonic() < deadline:
+        state = _cf_state(page)
+        if state.get("blockedPage"):
+            # 1020/1035 等被拦截页无法靠等待/点击通过
+            return False
         if not _has_cf_challenge(page):
             page.wait_for_timeout(800)
+            state = _cf_state(page)
+            if state.get("blockedPage"):
+                return False
             if not _has_cf_challenge(page):
                 return True
         now = time.monotonic()
@@ -265,22 +327,47 @@ def _solve_cf_challenge(page: Any, timeout_s: int = 45) -> bool:
                 clicks += 1
                 last_click = now
         page.wait_for_timeout(1200)
-    return not _has_cf_challenge(page)
+    state = _cf_state(page)
+    return not _has_cf_challenge(page) and not state.get("blockedPage")
 
 
 def _click_turnstile_if_present(page: Any) -> bool:
-    """尝试点击 Turnstile 复选框：iframe 内 checkbox → 坐标点击 → 组件容器。"""
-    # 策略 1：frame 内真实 checkbox / label
+    """尝试点击 Turnstile 复选框 / 挑战确认按钮。
+
+    策略顺序（与 AudiencesKeeper 一致，按可靠性从高到低）：
+    1. Turnstile iframe 内的真实 checkbox / label / 提交按钮（支持 ``#challenge-stage`` 托管挑战）；
+    2. 按真实鼠标坐标点击组件左侧复选框区域；
+    3. 页面上的「验证 / Verify / 确认」按钮（托管挑战的交互页）。
+    注意：Playwright 同步 API 的 ``ElementHandle`` 没有 ``.click()``（应调用 frame/page /
+    locator 的 click），跨实现（假 page/真实 Playwright）统一走 try/except。
+    """
+    # 策略 1：frame 内真实 checkbox / label / 提交按钮
     try:
-        for frame in page.frames:
-            if "challenges.cloudflare.com" not in (frame.url or ""):
+        for frame in list(page.frames or []):
+            url = str(getattr(frame, "url", "") or "")
+            if "challenges.cloudflare.com" not in url:
                 continue
-            for selector in ("input[type=checkbox]", "label", ".ctp-checkbox-label"):
+            for selector in (
+                "input[type=checkbox]",
+                "label",
+                ".ctp-checkbox-label",
+                "#challenge-stage",
+                "button[type=submit]",
+                "button:has-text('Verify')",
+                "button:has-text('验证')",
+            ):
                 try:
                     el = frame.query_selector(selector)
-                    if el is not None:
-                        el.click(force=True)
-                        return True
+                    if el is None:
+                        continue
+                    try:
+                        el.click(force=True)  # 假 page / 兼容 moe 实现
+                    except Exception:
+                        try:
+                            frame.click(selector, timeout=1500)
+                        except Exception:
+                            page.click(selector, timeout=1500)
+                    return True
                 except Exception:
                     continue
     except Exception:
@@ -304,6 +391,13 @@ def _click_turnstile_if_present(page: Any) -> bool:
             return True
     except Exception:
         pass
+    # 策略 3：托管挑战页上的确认按钮
+    for selector in ("#challenge-stage button", "button[type=submit]", "button:has-text('验证')"):
+        try:
+            page.click(selector, timeout=1200)
+            return True
+        except Exception:
+            continue
     return False
 
 
@@ -327,7 +421,16 @@ def browser_clearance(
         from playwright.sync_api import sync_playwright  # type: ignore
     except Exception as exc:
         return {"ok": False, "error": f"宿主环境没有安装 playwright：{exc}"}
-    deadline_total = time.monotonic() + max(20, int(timeout or 60))
+    # 站点主机名从 base_url 推导（配置了自定义站点地址时不再硬编码 hdhaven.com）
+    try:
+        from urllib.parse import urlparse as _urlparse
+
+        parsed = _urlparse(base_url)
+        site_host = (parsed.hostname or "").lower()
+        cookie_domain = "." + site_host if site_host and not site_host.startswith(".") else site_host
+    except Exception:
+        site_host = "hdhaven.com"
+        cookie_domain = ".hdhaven.com"
     try:
         with sync_playwright() as pw:
             launch_kwargs: Dict[str, Any] = {"headless": True}
@@ -346,19 +449,14 @@ def browser_clearance(
                 )
                 if cookie:
                     try:
-                        from urllib.parse import urlparse as _urlparse
-
-                        parsed = _urlparse(base_url)
-                        host = parsed.hostname or "hdhaven.com"
-                        domain = "." + host if not host.startswith(".") else host
                         items = []
                         for part in str(cookie).split(";"):
                             if "=" in part:
                                 k, v = part.split("=", 1)
-                                if k.strip():
+                                if k.strip() and site_host:
                                     items.append({
                                         "name": k.strip(), "value": v.strip(),
-                                        "domain": domain, "path": "/",
+                                        "domain": cookie_domain, "path": "/",
                                         "secure": parsed.scheme == "https",
                                     })
                         if items:
@@ -374,9 +472,12 @@ def browser_clearance(
                     cf_ok = _solve_cf_challenge(page, timeout_s=min(45, max(15, int(timeout * 0.6))))
                     if not cf_ok:
                         state_txt = _turnstile_state_text(page)
+                        state_now = _cf_state(page)
+                        blocked = bool(state_now.get("blockedPage"))
                         return {
                             "ok": False,
-                            "error": "浏览器未能通过 Cloudflare 盾"
+                            "error": ("浏览器被 Cloudflare 拦截（Access Denied / 1020）" if blocked
+                                      else "浏览器未能通过 Cloudflare 盾")
                             + (f"（{state_txt[:60]}）" if state_txt else "（等待超时）"),
                         }
                 cookies = context.cookies()
@@ -385,10 +486,11 @@ def browser_clearance(
                 for item in cookies:
                     name = str(item.get("name") or "")
                     value = str(item.get("value") or "")
-                    domain = str(item.get("domain") or "").lstrip(".").lower()
+                    item_domain = str(item.get("domain") or "").lstrip(".").lower()
                     if not name:
                         continue
-                    if domain and "hdhaven.com" not in domain:
+                    # 只保留本站域名（含子域）的 Cookie，避免把第三方（如 challenges.cloudflare.com）带进会话
+                    if item_domain and site_host and not (item_domain == site_host or item_domain.endswith("." + site_host)):
                         continue
                     parts.append(f"{name}={value}")
                     if name == "cf_clearance" and value:
@@ -517,7 +619,7 @@ def run_browser_checkin(
                         from urllib.parse import urlparse as _urlparse
 
                         _parsed = _urlparse(base_url)
-                        _host = _parsed.hostname or "hdhaven.com"
+                        _host = (_parsed.hostname or "hdhaven.com").lower()
                         _domain = "." + _host if not _host.startswith(".") else _host
                         _cookies = []
                         for _item in str(cookie).split(";"):
@@ -550,11 +652,14 @@ def run_browser_checkin(
                     cf_ok = _solve_cf_challenge(page, timeout_s=min(45, max(15, int(timeout * 0.5))))
                     if not cf_ok:
                         state_txt = _turnstile_state_text(page)
+                        state_now = _cf_state(page)
+                        blocked = bool(state_now.get("blockedPage"))
                         return _fail(
                             "cloudflare",
-                            "浏览器未能通过 Cloudflare 盾"
+                            ("浏览器被 Cloudflare 拦截（Access Denied / 1020，出口 IP 可能被限制）" if blocked
+                             else "浏览器未能通过 Cloudflare 盾")
                             + (f"（{state_txt[:60]}）" if state_txt else "（等待超时）")
-                            + "，出口 IP 可能被限制或需要人工验证",
+                            + ("，出口 IP 可能被限制或需要人工验证" if not blocked else ""),
                         )
                     page.wait_for_timeout(1000)
                     if not cookie:
@@ -612,9 +717,10 @@ def run_browser_checkin(
                     if _has_cf_challenge(page):
                         if not _solve_cf_challenge(page, timeout_s=35):
                             return _fail("cloudflare", "提交登录后 Cloudflare 挑战未通过")
-                    # 等登录完成：页面跳走 或 出现登录成功提示 / 用户名元素
+                    # 等登录完成：页面跳走 或 出现登录成功提示
                     login_deadline = min(deadline_total, time.monotonic() + 25)
                     logged = False
+                    error_text = ""
                     while time.monotonic() < login_deadline:
                         try:
                             cur_url = page.url
@@ -628,12 +734,21 @@ def run_browser_checkin(
                             txt = page.inner_text("body")[:500]
                         except Exception:
                             pass
-                        if any(w in txt for w in ("退出登录", "个人中心", "签到", "积分")):
+                        # 出现登录失败提示时无法成功，直接给出原因，不把「登录」按钮文字当成功
+                        if any(w in txt for w in ("密码错误", "账号或密码", "登录失败", "验证失败", "请重试")):
+                            error_text = txt[:100]
+                            break
+                        # 注意：登录页本身就有「登录」按钮文字，早期版本的「签到/积分」关键字又
+                        # 会误匹配页脚；这里只认明确的已登录标志。
+                        if any(w in txt for w in ("退出登录", "个人中心")):
                             logged = True
                             break
                         page.wait_for_timeout(800)
                     if not logged:
-                        return _fail("login", "浏览器登录未成功（可能账号密码错误或被风控拦截）")
+                        reason = "浏览器登录未成功（可能账号密码错误或被风控拦截）"
+                        if error_text:
+                            reason += f"：{error_text}"
+                        return _fail("login", reason)
 
                 # 用页面上下文发请求（带浏览器 Cookie），与真实浏览器访问一致
                 def _page_fetch(path: str, method: str = "GET", payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -745,10 +860,16 @@ def run_browser_checkin(
                         }
 
                 cookies = context.cookies()
+                try:
+                    from urllib.parse import urlparse as _urlparse2
+                    _site_host = (_urlparse2(base_url).hostname or "hdhaven.com").lower()
+                except Exception:
+                    _site_host = "hdhaven.com"
                 cookie_header = "; ".join(
                     f"{c.get('name')}={c.get('value')}"
                     for c in cookies
-                    if "hdhaven.com" in str(c.get("domain") or "") or not c.get("domain")
+                    if (not c.get("domain"))
+                    or (_site_host in str(c.get("domain") or "").lower())
                 )
                 return {
                     "ok": True,

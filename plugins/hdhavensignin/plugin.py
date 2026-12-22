@@ -37,6 +37,7 @@ from .common import (
     epoch,
     format_local_time,
     get_system_proxy,
+    has_cf_clearance_cookie,
     local_now,
     resolve_base_url,
     local_timezone,
@@ -57,6 +58,13 @@ except Exception:  # pragma: no cover
 
 _COMPRESS_THRESHOLD_BYTES = 180_000
 API_ACTION_TIMEOUTS = {"page": 15, "checkin": 120, "refresh": 60, "test": 60}
+
+
+def _new_simulated_browser(*args: Any, **kwargs: Any) -> Any:
+    """创建仿真浏览器（通过模块属性查找，便于测试替换 browser_session.SimulatedBrowser）。"""
+    from . import browser_session as _bs
+
+    return _bs.SimulatedBrowser(*args, **kwargs)
 
 
 def _pack_state(value: Any) -> Any:
@@ -278,7 +286,7 @@ class HdhavenSigninPlugin(PluginBase):
         """给页面展示 Cloudflare 盾状态。"""
         cf_state = self._get(state, "cf_state", {}) or {}
         cookie_now = cfg["cookie"] or self._get(state, "session_cookie", "") or ""
-        has_cf_clearance = "cf_clearance=" in str(cookie_now)
+        has_cf_clearance = has_cf_clearance_cookie(cookie_now)
         return {
             "enabled": True,
             "realBrowserAvailable": self._real_browser_available(),
@@ -461,11 +469,14 @@ class HdhavenSigninPlugin(PluginBase):
                 else:
                     LOGGER.info("[栖影签到] 使用已保存的会话 Cookie 直接签到")
                 # 过盾成功后把 cf_clearance 一并并入会话 Cookie，后续请求继续复用
-                if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
-                    merged_cookie = client._cookie_header()
-                    if merged_cookie and "cf_clearance=" in merged_cookie:
-                        self._set(state, "session_cookie", merged_cookie)
-                    self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
+                if getattr(client, "cf_solved", False) or getattr(client, "cf_clearance", False):
+                    if getattr(client, "cf_clearance", False):
+                        merged_cookie = client._cookie_header()
+                        if merged_cookie and has_cf_clearance_cookie(merged_cookie):
+                            self._set(state, "session_cookie", merged_cookie)
+                        self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
+                    else:
+                        self._record_cf_state(state, True, "签到请求遇到 Cloudflare 挑战，导航正常（未触发挑战）")
                 try:
                     outcome = await asyncio.to_thread(client.checkin, cfg["signin_mode"])
                 except HDHavenError as exc:
@@ -592,8 +603,7 @@ class HdhavenSigninPlugin(PluginBase):
             # SimulatedBrowser 访问首页过盾。
             if sim is None and cfg.get("emulate_browser", True):
                 try:
-                    from .browser_session import SimulatedBrowser as _Sim
-                    sim = _Sim(
+                    sim = _new_simulated_browser(
                         base_url=cfg["base_url"],
                         proxy_url=proxy_url,
                         profile=BrowserProfile(),
@@ -606,13 +616,13 @@ class HdhavenSigninPlugin(PluginBase):
                 ok, msg = await asyncio.to_thread(sim.fetch_clearance, cfg["base_url"], 30)
                 sim_message = str(msg or "")
                 sim_cookie = str(getattr(sim, "cookie_header", lambda: "")() or "")
-                if "cf_clearance=" in sim_cookie:
+                if has_cf_clearance_cookie(sim_cookie):
                     try:
                         client._merge_cookie_string(sim_cookie)
                     except Exception:
                         pass
                 merged = client._cookie_header()
-                if "cf_clearance=" in merged and merged != current_cookie:
+                if has_cf_clearance_cookie(merged) and merged != current_cookie:
                     self._set(state, "session_cookie", merged)
                     text = "已通过 Cloudflare 盾（HTTP 仿真，cf_clearance 已更新）"
                     self._record_cf_state(state, True, text)
@@ -647,7 +657,7 @@ class HdhavenSigninPlugin(PluginBase):
                 cookie_str = str(outcome.get("cookie") or "")
                 if cookie_str:
                     self._set(state, "session_cookie", cookie_str)
-                    has_cf = bool(outcome.get("has_cf_clearance")) or "cf_clearance=" in cookie_str
+                    has_cf = bool(outcome.get("has_cf_clearance")) or has_cf_clearance_cookie(cookie_str)
                     msg = (
                         f"已通过 Cloudflare 盾（cf_clearance 已更新，Cookie 长度 {len(cookie_str)}）"
                         if has_cf
@@ -718,7 +728,7 @@ class HdhavenSigninPlugin(PluginBase):
             try:
                 if getattr(client, "cf_solved", False) and getattr(client, "cf_clearance", False):
                     merged_cookie = client._cookie_header()
-                    if merged_cookie and "cf_clearance=" in merged_cookie:
+                    if merged_cookie and has_cf_clearance_cookie(merged_cookie):
                         self._set(state, "session_cookie", merged_cookie)
                     self._record_cf_state(state, True, "刷新账号信息遇到 Cloudflare 挑战，已过盾并取得 cf_clearance")
                 account = await asyncio.to_thread(client.get_account_info)
