@@ -406,6 +406,15 @@ class HDHavenClient:
                 code="browser_required",
                 status_code=403,
             )
+        if status == 403 and "SESSION_VERIFY_REQUIRED" in text:
+            raise HDHavenError(
+                "栖影要求重新验证当前网络环境（SESSION_VERIFY_REQUIRED）：Cookie 已登录，"
+                "但当前出口 IP 与登录时不同（代理/网络变化），站点要求完成一次人机验证。"
+                "请在与插件相同的网络/代理下用浏览器打开 https://hdhaven.com/verify-session "
+                "完成人机验证后，重新复制浏览器里的 Cookie 粘贴到配置。",
+                code="session_verify_required",
+                status_code=403,
+            )
         data = self._parse_json(text)
         if data is None:
             message = text.strip()[:200] if text.strip() else f"HTTP {status}"
@@ -476,6 +485,15 @@ class HDHavenClient:
             raise HDHavenError(
                 "栖影网页接口限制程序访问（BROWSER_REQUIRED），请到站点个人中心 OPENAPI 授权页面查看",
                 code="browser_required",
+                status_code=403,
+            )
+        if status == 403 and "SESSION_VERIFY_REQUIRED" in text:
+            raise HDHavenError(
+                "栖影要求重新验证当前网络环境（SESSION_VERIFY_REQUIRED）：Cookie 已登录，"
+                "但当前出口 IP 与登录时不同（代理/网络变化），站点要求完成一次人机验证。"
+                "请在与插件相同的网络/代理下用浏览器打开 https://hdhaven.com/verify-session "
+                "完成人机验证后，重新复制浏览器里的 Cookie 粘贴到配置。",
+                code="session_verify_required",
                 status_code=403,
             )
         if status == 401:

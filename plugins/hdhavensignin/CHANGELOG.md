@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.3.1] - 2026-12-22
+
+- 识别站点「网络环境变化需二次验证」响应（HTTP 403 `SESSION_VERIFY_REQUIRED`，文案「网络环境已变化，请完成人机验证后继续」）：
+  - `get_account_info`（`/api/auth/me`）与 `checkin` 均给出明确可操作提示：Cookie 仍有效但当前出口（代理/网络）与登录时不同，站点要求完成一次 Turnstile 二次验证（`/verify-session`）；
+  - 提示用户在同一出口的浏览器打开 `https://hdhaven.com/verify-session` 完成验证后重新复制 Cookie，或改用 OPENAPI 授权。
+
 ## [1.3.0] - 2026-12-22
 
 - **改为纯 Cookie 登录**：删除账号密码登录（配置项 `username` / `password` 已移除），只保留「会话 Cookie」配置（必填，含 `hdh_session`）。
