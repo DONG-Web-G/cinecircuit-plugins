@@ -973,7 +973,7 @@
       "manifest": {
         "id": "downloadsitetag",
         "name": "下载任务分类与标签",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "description": "自动给下载任务分类与打站点标签、剧集名称标签",
         "icon": "mdi-tag-text-outline",
         "api_version": 1,
@@ -1146,8 +1146,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.1.0-ad7a97c00fe01968.zip",
-      "sha256": "ad7a97c00fe01968fd1da8e9a695b034b2958cbb60eb114b754087331b67c58c",
+      "package_url": "packages/downloadsitetag-1.1.1-bf2fe90c129393bc.zip",
+      "sha256": "bf2fe90c129393bcd5446e3f181e0536b2e971c8ba4c760f0f21b9ead0733ae3",
       "documentation": {
         "readme": "plugins/downloadsitetag/README.md",
         "changelog": "plugins/downloadsitetag/CHANGELOG.md"
@@ -1447,7 +1447,7 @@
       "manifest": {
         "id": "media-library-scraper",
         "name": "媒体库刮削",
-        "version": "1.2.7",
+        "version": "1.2.8",
         "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
         "icon": "mdi-movie-search-outline",
         "api_version": 1,
@@ -1560,8 +1560,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/media-library-scraper-1.2.7-64ccdc06b4aa6342.zip",
-      "sha256": "64ccdc06b4aa6342587341b943a1fe9d7e9fb3a73f3ab8534cf6fc463c5e5fcb",
+      "package_url": "packages/media-library-scraper-1.2.8-9fda2178292f434b.zip",
+      "sha256": "9fda2178292f434b6822727d62e8cb4854790bd9d252c0ccb7d3cba1df0eb915",
       "documentation": {
         "readme": "plugins/media-library-scraper/README.md",
         "changelog": "plugins/media-library-scraper/CHANGELOG.md"
@@ -1655,7 +1655,7 @@
       "manifest": {
         "id": "person-meta",
         "name": "演职人员刮削",
-        "version": "1.1.8",
+        "version": "1.1.9",
         "description": "刮削演职人员图片以及中文名称。",
         "icon": "mdi-account-star-outline",
         "api_version": 1,
@@ -1765,8 +1765,8 @@
         "frontend_module": "",
         "navigation": {}
       },
-      "package_url": "packages/person-meta-1.1.8-d989da28696c8d6a.zip",
-      "sha256": "d989da28696c8d6a3fe9fcdb81e4393aa32ea3a7cd1ca64abebf4efce5da26da",
+      "package_url": "packages/person-meta-1.1.9-0a262252c9184969.zip",
+      "sha256": "0a262252c9184969e40561397f44ab2f2d5559845c044414733ca68021f372d6",
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"

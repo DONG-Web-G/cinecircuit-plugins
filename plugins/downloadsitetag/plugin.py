@@ -51,7 +51,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "downloadsitetag"
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.1.1"
 LAST_RUN_KEY = "last_run"
 # 任务入库后立即补打标签，不再等下一次每日定时任务。
 DOWNLOAD_ADDED_EVENT = "download.added"
@@ -483,16 +483,31 @@ class DownloadSiteTagPlugin(PluginBase):
             r"(?i)\b(?:2160p|1080p|720p|480p|BluRay|Blu-ray|WEB[- .]?DL|HDTV|REMUX|H\.?264|H\.?265|HEVC|x264|x265)\b",
             text,
         )
-        cut = None
-        for m in (season_episode, year_match, quality_match):
-            if m is not None and (cut is None or m.start() < cut):
-                cut = m.start()
+        # 年份/季集标记若出现在位置 0，往往是标题本身的一部分（如「2001太空漫游」「1984」），
+        # 不能当作分隔符把标题切空。此时跳过该标记、在后面的文本里找真正的年份。
+        def _is_title_part(match) -> bool:
+            return match is not None and match.start() == 0
+
+        season_pos = season_episode.start() if (season_episode and not _is_title_part(season_episode)) else None
+        year_pos = year_match.start() if (year_match and not _is_title_part(year_match)) else None
+        quality_pos = quality_match.start() if (quality_match and not _is_title_part(quality_match)) else None
+        if year_pos is None and year_match is not None and _is_title_part(year_match):
+            # 位置 0 的年份是标题的一部分：在它之后继续找真正的年份（如 2001太空漫游.1968）
+            tail = year_match.end()
+            more = re.search(r"(?<!\d)((?:19|20)\d{2})(?!\d)", text[tail:])
+            if more:
+                year_pos = tail + more.start()
+                year_match = more
+            else:
+                year_match = None
+        positions = [p for p in (season_pos, year_pos, quality_pos) if p is not None]
+        cut = min(positions) if positions else None
         title = text[:cut] if cut is not None else text
         title = re.sub(r"[._]+", " ", title).strip(" -_[]【】()（）·")
         if not title:
             return "", "", ""
-        year = year_match.group(1) if year_match else ""
-        media_type = "tv" if season_episode else ("movie" if year else "")
+        year = year_match.group(1) if (year_match and year_pos is not None) else ""
+        media_type = "tv" if season_pos is not None else ("movie" if year else "")
         return title, year, media_type
 
     async def _recognize_media_title(
@@ -515,18 +530,26 @@ class DownloadSiteTagPlugin(PluginBase):
         cache_key = "media-title:" + hashlib.sha256(
             json.dumps([title_text, year, mtype], ensure_ascii=False).encode("utf-8")
         ).hexdigest()[:32]
+        store = None
         try:
             store = _state(context)
-            cache = store.get("media_title_cache") or {}
         except Exception:  # noqa: BLE001
-            cache = {}
-        if not isinstance(cache, dict):
-            cache = {}
-        entry = cache.get(cache_key)
+            store = None
+        entry = None
+        if store is not None:
+            try:
+                entry = store.get(cache_key)
+            except Exception:  # noqa: BLE001
+                entry = None
+        if not isinstance(entry, dict):
+            entry = None
         if entry is None:
             resolved: Dict[str, Any] = {}
             try:
-                query_type = mtype or "movie"
+                # CC 的 tmdb 搜索是 /3/search/multi（电影+电视剧一起返回）。
+                # 种子名能解析出类型就按类型过滤；解析不出来（mtype 为空）时不过滤类型，
+                # 否则会把真正的 tv/movie 条目过滤掉。
+                query_type = mtype
                 result = await context.media.search(title_text, source="tmdb", count=5)
                 rows = []
                 if isinstance(result, dict):
@@ -549,24 +572,44 @@ class DownloadSiteTagPlugin(PluginBase):
                     chosen = row
                     break
                 if chosen:
-                    resolved = {
-                        "title": str(chosen.get("title") or "").strip(),
-                        "names": [str(x) for x in (chosen.get("aliases") or chosen.get("names") or []) if str(x).strip()],
-                    }
+                    # CC 的 tmdb 搜索条目（tmdb_mapping.normalize_item）没有 aliases/names 字段，
+                    # 原名在 original_title 里；一并收集去重（title 自身不需要重复收录）。
+                    title_value = str(chosen.get("title") or "").strip()
+                    alias_candidates: List[str] = []
+                    for field in ("original_title", "original_name", "aliases", "names"):
+                        value = chosen.get(field)
+                        if isinstance(value, (list, tuple)):
+                            alias_candidates.extend(str(x).strip() for x in value if str(x).strip())
+                        elif value:
+                            alias_candidates.append(str(value).strip())
+                    names: List[str] = []
+                    for name in alias_candidates:
+                        if name and name != title_value and name not in names:
+                            names.append(name)
+                    resolved = {"title": title_value, "names": names}
             except Exception as error:  # noqa: BLE001
                 context.logger.debug("无历史种子识别剧名失败：%s - %s", torrent_name[:60], error)
                 return None
             if not resolved.get("title"):
                 return None
-            cache[cache_key] = resolved
-            try:
-                # 缓存不超过 2000 条，超出裁剪
-                if len(cache) > 2000:
-                    for key in list(cache.keys())[: len(cache) - 2000]:
-                        cache.pop(key, None)
-                store.set("media_title_cache", cache)
-            except Exception:  # noqa: BLE001
-                pass
+            # 一条缓存一个 state key，使用宿主 set_cache 的总量预算（避免单值 256KiB 上限），
+            # 宿主不支持 set_cache 时退化为普通 set（单条很小，不会超限）。
+            if store is not None:
+                try:
+                    write_cache = getattr(store, "set_cache", None)
+                    if callable(write_cache):
+                        write_cache(
+                            cache_key,
+                            resolved,
+                            prefix="media-title:",
+                            max_entries=2000,
+                            max_bytes=4 * 1024 * 1024,
+                            ttl_seconds=30 * 86400,
+                        )
+                    else:
+                        store.set(cache_key, resolved, ttl_seconds=30 * 86400)
+                except Exception:  # noqa: BLE001
+                    pass
             entry = resolved
         if not isinstance(entry, dict) or not entry.get("title"):
             return None
@@ -817,7 +860,14 @@ class DownloadSiteTagPlugin(PluginBase):
                     elif not site_name:
                         trackers = await self._qb_trackers(client, torrent_hash)
                         site_name = self._site_from_trackers(trackers, mappings, host_map)
-                        if not site_name and not media.get("tmdbid") and not media.get("media_type") and not media.get("title"):
+                        can_recognize = bool(cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"))
+                        if (
+                            not site_name
+                            and not media.get("tmdbid")
+                            and not media.get("media_type")
+                            and not media.get("title")
+                            and not can_recognize
+                        ):
                             continue
                     media_title = media.get("title")
                     if not media_title and cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"):
@@ -921,7 +971,14 @@ class DownloadSiteTagPlugin(PluginBase):
                         site_name = None
                     elif not site_name:
                         site_name = self._site_from_trackers(self._tr_trackers(torrent), mappings, host_map)
-                        if not site_name and not media.get("tmdbid") and not media.get("media_type") and not media.get("title"):
+                        can_recognize = bool(cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"))
+                        if (
+                            not site_name
+                            and not media.get("tmdbid")
+                            and not media.get("media_type")
+                            and not media.get("title")
+                            and not can_recognize
+                        ):
                             continue
                     media_title = media.get("title")
                     if not media_title and cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"):

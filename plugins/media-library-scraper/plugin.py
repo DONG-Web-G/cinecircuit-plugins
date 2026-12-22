@@ -214,8 +214,31 @@ def _normalize_media_dir_text(value: str) -> str:
     return text
 
 
+_SEASON_DIR_PATTERNS = (
+    re.compile(r"(?i)^season[ ._-]*(\d{1,3})$"),
+    re.compile(r"^第\s*(\d{1,3})\s*季$"),
+    re.compile(r"^\d{1,3}$"),
+)
+
+
+def _season_dir_number(part: str) -> int | None:
+    """目录名是否 Season 目录（Season 1 / S1 / 第1季 / 1），返回季号。"""
+    text = str(part or "").strip()
+    for pattern in _SEASON_DIR_PATTERNS:
+        matched = pattern.match(text)
+        if matched:
+            try:
+                return int(matched.group(1))
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
 def _season_dir_key(path_str: str) -> str:
-    """把整理记录/目标路径规整为「媒体目录 + 季号」键，用于跨来源比对。"""
+    """把整理记录/目标路径规整为「媒体目录 + 季号」键，用于跨来源比对。
+
+    无法确定季号时返回空字符串（不默认成 S01），避免把电影路径误配到 S01 的整理记录。
+    """
     raw = str(path_str or "").replace("\\", "/").strip("/")
     if not raw:
         return ""
@@ -238,28 +261,35 @@ def _season_dir_key(path_str: str) -> str:
             if m3:
                 season = int(m3.group(1))
                 break
+            m4 = re.search(r"^第\s*(\d{1,3})\s*季$", part.strip())
+            if m4:
+                season = int(m4.group(1))
+                break
             if re.fullmatch(r"\d{1,3}", part.strip()):
                 season = int(part.strip())
                 break
     if season is None:
-        season = 1
+        return ""
     # 媒体目录 = 季目录的上一级；若没有季目录则取文件名去掉集数
     dirs = list(parts[:-1])
-    if dirs and re.search(r"(?i)^season[ ._-]*\d{1,3}$|^\d{1,3}$", dirs[-1].strip()):
+    if dirs and _season_dir_number(dirs[-1]) is not None:
         dirs = dirs[:-1]
     media_dir = dirs[-1] if dirs else ""
     return f"{_normalize_media_dir_text(media_dir)}|S{int(season):02d}"
 
 
-def _load_organizer_episode_groups() -> dict[str, str]:
-    """读取整理记录，返回 {"媒体目录|Sxx" → episode_group_id}（最近优先）。
+def _load_organizer_episode_groups() -> dict[str, dict[str, str]]:
+    """读取整理记录，返回 {"媒体目录|Sxx" → {"group", "source_key", "source_id"}}（最近优先）。
 
-    同一条路径形态下，最近一次带剧集组的整理记录优先；同一键只保留首次命中
-    （查询已按时间倒序）。"""
+    宿主 `metadata_service._merge_identity_hint` 只在
+    `merged.source_key == "tmdb" and merged.media_type == "tv"` 时才保留
+    `episode_group_id`，因此这里必须连同 tmdb source_id 一起带回去；
+    否则宿主会把 episode_group_id 丢弃。
+    """
     db_path = _config_db_path()
     if db_path is None:
         return {}
-    result: dict[str, str] = {}
+    result: dict[str, dict[str, str]] = {}
     try:
         con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=2)
         try:
@@ -283,30 +313,38 @@ def _load_organizer_episode_groups() -> dict[str, str]:
         group = str(summary.get("episode_group_id") or "").strip()
         if not group:
             continue
+        source_key = str(summary.get("source_key") or "").strip().casefold()
+        source_id = str(summary.get("source_id") or "").strip()
+        if not source_id:
+            continue
         key = _season_dir_key(str(destination or ""))
         if key and key not in result:
-            result[key] = group
+            result[key] = {"group": group, "source_key": source_key or "tmdb", "source_id": source_id}
     return result
 
 
 class _OrganizerGroupIndex:
-    """整理记录里「媒体目录 + 季号 → 剧集组」索引（每次运行构建一次）。"""
+    """整理记录里「媒体目录 + 季号 → 剧集组 + tmdb 身份」索引（每次运行构建一次）。"""
 
-    def __init__(self, raw: dict[str, str] | None = None) -> None:
+    def __init__(self, raw: dict[str, dict[str, str]] | None = None) -> None:
         self._raw = raw or {}
 
     @classmethod
     def load(cls) -> "_OrganizerGroupIndex":
         return cls(_load_organizer_episode_groups())
 
-    def group_for_path(self, target: Path) -> str:
-        """按刮削目标路径查该季的 episode_group_id；没有则返回空字符串。"""
+    def lookup(self, target: Path) -> dict[str, str]:
+        """按刮削目标路径查该季的 {group, source_key, source_id}；查不到返回空 dict。"""
         if not self._raw:
-            return ""
+            return {}
         key = _season_dir_key(str(target))
         if not key:
-            return ""
-        return self._raw.get(key) or ""
+            return {}
+        return dict(self._raw.get(key) or {})
+
+    def group_for_path(self, target: Path) -> str:
+        """按刮削目标路径查该季的 episode_group_id；没有则返回空字符串。"""
+        return str(self.lookup(target).get("group") or "")
 
     def debug_snapshot(self) -> dict[str, int]:
         return {"entries": len(self._raw)}
@@ -382,11 +420,14 @@ class MediaLibraryScraperPlugin(PluginBase):
         seen: set[str] = set()
         path_diagnostics: list[dict[str, Any]] = []
         # 整理记录里的「季 → 剧集组」索引（upstream LibraryScraper 3.1.3）。
-        group_index = _OrganizerGroupIndex.load()
-        if group_index.debug_snapshot().get("entries"):
-            context.logger.info(
-                "整理记录剧集组索引：%s 条", group_index.debug_snapshot().get("entries")
-            )
+        try:
+            group_index = _OrganizerGroupIndex.load()
+            _entries = group_index.debug_snapshot().get("entries") or 0
+            if _entries:
+                context.logger.info("整理记录剧集组索引：%s 条", _entries)
+        except Exception:  # noqa: BLE001
+            group_index = _OrganizerGroupIndex({})
+            context.logger.warning("读取整理记录剧集组索引失败，已跳过剧集组沿用")
 
         for target_text, media_type in entries:
             target = Path(target_text)
@@ -478,9 +519,15 @@ class MediaLibraryScraperPlugin(PluginBase):
                     request["identity_hint"] = {"media_type": media_type}
                 # 电视剧沿用整理记录里的剧集组（upstream LibraryScraper 3.1.3）：
                 # 让季集 NFO 与图片编排和入库时的季集顺序一致。
-                episode_group = group_index.group_for_path(resolved)
-                if episode_group:
-                    request.setdefault("identity_hint", {})["episode_group_id"] = episode_group
+                # 宿主只在 source_key=tmdb 且 media_type=tv 时保留 episode_group_id，
+                # 所以要把整理记录里的 tmdb source_id 一并带上。
+                group_entry = group_index.lookup(resolved)
+                if group_entry.get("group"):
+                    hint = request.setdefault("identity_hint", {})
+                    hint["episode_group_id"] = group_entry["group"]
+                    hint["source_key"] = group_entry.get("source_key") or "tmdb"
+                    hint["source_id"] = group_entry.get("source_id") or ""
+                    hint.setdefault("media_type", "tv")
                 try:
                     await context.workflows.submit("scrape", request)
                     queued += 1

@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.2.8] - 2026-12-22
+
+- 审计修复（1.2.7 剧集组沿用）：
+  - **修复关键缺陷：`identity_hint` 漏传 tmdb `source_id`**——宿主 `_merge_identity_hint` 仅在 `source_key=tmdb and media_type=tv` 时保留 `episode_group_id`，缺少 source_id 会被丢弃导致功能无效；现连同整理记录的 `source_key/source_id` 一并提交。
+  - `_season_dir_key` 无法判定季号时不再默认 S01（避免把电影路径误配到 S01 整理记录），改为返回空键。
+  - 季目录识别支持中文「第 N 季」格式。
+  - 索引加载加异常保护，读取失败降级为不沿用剧集组。
+  - 索引过滤 `source_id` 为空的整理记录。
+
 ## [1.2.7] - 2026-12-22
 
 - 对齐 MoviePilot `jxxghp/libraryscraper` v3.1.3（2026-12-21）：**电视剧刮削沿用整理记录中的剧集组**——整理记录（`organizer_history.media_summary`）里保存了每季入库时选的剧集组（`episode_group_id`），提交刮削任务时通过 `identity_hint.episode_group_id` 传给宿主，让季集 NFO 与图片编排和入库时的季集顺序一致（CineCircuit 宿主 `metadata_service._merge_identity_hint` 会在 tmdb+tv 下保留该字段）。

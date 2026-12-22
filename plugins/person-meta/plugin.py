@@ -919,6 +919,10 @@ class PersonMetaPlugin(PluginBase):
                 state.updated_images += 1
                 state.changed_people.add(f"{server_id}:{person_id}")
                 return
+            except ValueError as error:
+                # 格式/大小不合法是确定性错误，不重试
+                last_error = error
+                break
             except Exception as error:  # noqa: BLE001
                 last_error = error
                 if attempt < 2:
