@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理。
 
+## [1.2.7] - 2026-12-22
+
+- 对齐 MoviePilot `jxxghp/libraryscraper` v3.1.3（2026-12-21）：**电视剧刮削沿用整理记录中的剧集组**——整理记录（`organizer_history.media_summary`）里保存了每季入库时选的剧集组（`episode_group_id`），提交刮削任务时通过 `identity_hint.episode_group_id` 传给宿主，让季集 NFO 与图片编排和入库时的季集顺序一致（CineCircuit 宿主 `metadata_service._merge_identity_hint` 会在 tmdb+tv 下保留该字段）。
+  - 实现方式：只读 `/config/cc.db` 的 `organizer_history`（与 savept / seed-upload-after-seed / magicflow 等插件做法一致），按「媒体目录 + 季号」建立索引；没有整理记录或 cc.db 不可读时自动降级为不传该字段。
+  - 同一季有多条整理记录时，取最近一次带剧集组的记录。
+
 ## [1.2.6] - 2026-12-21
 
 - 新增逐路径诊断统计（`path_diagnostics`）：分别记录每个削刮路径的存在性、媒体文件数、入队/重复/失败/跳过数，运行结果一目了然

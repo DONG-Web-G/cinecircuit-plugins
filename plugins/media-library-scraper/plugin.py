@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
 import os
+import re
+import sqlite3
 import time
 from pathlib import Path
 from typing import Any
@@ -8,6 +11,21 @@ from typing import Any
 from app.modules.plugins.contracts import PluginBase, PluginContext
 
 from .manifest import manifest
+
+
+# ------------------------------------------------------------------ 整理记录的剧集组（对齐 upstream LibraryScraper 3.1.3）
+#
+# CineCircuit 整理记录（organizer_history.media_summary）里保存了「这一季入库时选的剧集组
+# （episode_group_id）」与季号。刮削插件在提交刮削任务时把该季的剧集组放进 identity_hint，
+# 宿主的 metadata_service._merge_identity_hint 会保留 tmdb+tv 的 episode_group_id，
+# 使刮削出的季集 NFO / 图片编排与入库时的剧集组一致。
+#
+# 插件网关 context.organizer.history() 不返回 media_summary，因此这里直接只读 /config/cc.db
+# （与 savept / seed-upload-after-seed / magicflow 等插件的既有做法一致）。
+_SEASON_RANGE_RE = re.compile(r"^S(\d{1,3})(?:\s*-\s*S?(\d{1,3}))?$", re.IGNORECASE)
+_EPISODE_TOKEN_RE = re.compile(r"(?i)S(\d{1,2})E\d{1,3}")
+_MAX_SEASON_SPAN = 50
+_ORGANIZER_GROUP_INDEX_LIMIT = 4000
 
 
 def _required_field_errors(config: object) -> list[str]:
@@ -147,6 +165,153 @@ def _is_duplicate_error(error: Exception) -> bool:
     return text.endswith("duplicate") or "重复" in text or text.endswith("already_exists")
 
 
+def _config_db_path() -> Path | None:
+    config_dir = os.getenv("CONFIG_DIR") or "/config"
+    path = Path(config_dir) / "cc.db"
+    try:
+        return path if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _parse_season_range(value: Any) -> list[int]:
+    """把整理记录的季范围（S01 / S01-S03 / 1）展开为季号列表。"""
+    text = str(value or "").strip()
+    if not text:
+        return []
+    matched = _SEASON_RANGE_RE.match(text)
+    if matched:
+        begin = int(matched.group(1))
+        end = int(matched.group(2) or begin)
+        if end < begin or end - begin + 1 > _MAX_SEASON_SPAN:
+            return []
+        return list(range(begin, end + 1))
+    if text.isdigit() and len(text) <= 3:
+        return [int(text)]
+    return []
+
+
+def _target_season_from_path(path: Path) -> int | None:
+    """按刮削目标路径识别所属季号（取季目录名或文件名里的 SxxExx）。"""
+    name = path.stem if path.suffix else path.name
+    matched = _EPISODE_TOKEN_RE.search(name)
+    if matched:
+        return int(matched.group(1))
+    for part in reversed(path.parts[:-1]):
+        season_meta = _SEASON_RANGE_RE.match(part.strip())
+        if season_meta and season_meta.group(2) is None:
+            return int(season_meta.group(1))
+        season_word = re.search(r"(?i)^season\s*(\d{1,3})$", part.strip())
+        if season_word:
+            return int(season_word.group(1))
+    return None
+
+
+def _normalize_media_dir_text(value: str) -> str:
+    """把目录名规整为可比较文本（去空白/括号/大小写、去掉年份后缀等）。"""
+    text = re.sub(r"\s+", " ", str(value or "").strip())
+    text = text.casefold()
+    return text
+
+
+def _season_dir_key(path_str: str) -> str:
+    """把整理记录/目标路径规整为「媒体目录 + 季号」键，用于跨来源比对。"""
+    raw = str(path_str or "").replace("\\", "/").strip("/")
+    if not raw:
+        return ""
+    parts = [part for part in raw.split("/") if part]
+    if not parts:
+        return ""
+    # 取文件名（路径最后一段）
+    last = parts[-1]
+    season = None
+    m = _EPISODE_TOKEN_RE.search(last)
+    if m:
+        season = int(m.group(1))
+    else:
+        m2 = re.search(r"(?i)S(\d{1,2})(?:E\d{1,3})?", last)
+        if m2:
+            season = int(m2.group(1))
+    if season is None:
+        for part in reversed(parts[:-1]):
+            m3 = re.search(r"(?i)^season[ ._-]*(\d{1,3})$", part.strip())
+            if m3:
+                season = int(m3.group(1))
+                break
+            if re.fullmatch(r"\d{1,3}", part.strip()):
+                season = int(part.strip())
+                break
+    if season is None:
+        season = 1
+    # 媒体目录 = 季目录的上一级；若没有季目录则取文件名去掉集数
+    dirs = list(parts[:-1])
+    if dirs and re.search(r"(?i)^season[ ._-]*\d{1,3}$|^\d{1,3}$", dirs[-1].strip()):
+        dirs = dirs[:-1]
+    media_dir = dirs[-1] if dirs else ""
+    return f"{_normalize_media_dir_text(media_dir)}|S{int(season):02d}"
+
+
+def _load_organizer_episode_groups() -> dict[str, str]:
+    """读取整理记录，返回 {"媒体目录|Sxx" → episode_group_id}（最近优先）。
+
+    同一条路径形态下，最近一次带剧集组的整理记录优先；同一键只保留首次命中
+    （查询已按时间倒序）。"""
+    db_path = _config_db_path()
+    if db_path is None:
+        return {}
+    result: dict[str, str] = {}
+    try:
+        con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = con.execute(
+                "select destination, media_summary from organizer_history "
+                "where status='success' and media_summary like '%episode_group_id%' "
+                "order by created_at desc, id desc limit ?",
+                (_ORGANIZER_GROUP_INDEX_LIMIT,),
+            ).fetchall()
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return {}
+    for destination, raw_summary in rows:
+        try:
+            summary = json.loads(raw_summary or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(summary, dict):
+            continue
+        group = str(summary.get("episode_group_id") or "").strip()
+        if not group:
+            continue
+        key = _season_dir_key(str(destination or ""))
+        if key and key not in result:
+            result[key] = group
+    return result
+
+
+class _OrganizerGroupIndex:
+    """整理记录里「媒体目录 + 季号 → 剧集组」索引（每次运行构建一次）。"""
+
+    def __init__(self, raw: dict[str, str] | None = None) -> None:
+        self._raw = raw or {}
+
+    @classmethod
+    def load(cls) -> "_OrganizerGroupIndex":
+        return cls(_load_organizer_episode_groups())
+
+    def group_for_path(self, target: Path) -> str:
+        """按刮削目标路径查该季的 episode_group_id；没有则返回空字符串。"""
+        if not self._raw:
+            return ""
+        key = _season_dir_key(str(target))
+        if not key:
+            return ""
+        return self._raw.get(key) or ""
+
+    def debug_snapshot(self) -> dict[str, int]:
+        return {"entries": len(self._raw)}
+
+
 class MediaLibraryScraperPlugin(PluginBase):
     """定时对媒体库进行刮削，补齐缺失元数据和图片。"""
 
@@ -216,6 +381,12 @@ class MediaLibraryScraperPlugin(PluginBase):
         outside_samples: list[str] = []
         seen: set[str] = set()
         path_diagnostics: list[dict[str, Any]] = []
+        # 整理记录里的「季 → 剧集组」索引（upstream LibraryScraper 3.1.3）。
+        group_index = _OrganizerGroupIndex.load()
+        if group_index.debug_snapshot().get("entries"):
+            context.logger.info(
+                "整理记录剧集组索引：%s 条", group_index.debug_snapshot().get("entries")
+            )
 
         for target_text, media_type in entries:
             target = Path(target_text)
@@ -305,6 +476,11 @@ class MediaLibraryScraperPlugin(PluginBase):
                 }
                 if media_type:
                     request["identity_hint"] = {"media_type": media_type}
+                # 电视剧沿用整理记录里的剧集组（upstream LibraryScraper 3.1.3）：
+                # 让季集 NFO 与图片编排和入库时的季集顺序一致。
+                episode_group = group_index.group_for_path(resolved)
+                if episode_group:
+                    request.setdefault("identity_hint", {})["episode_group_id"] = episode_group
                 try:
                     await context.workflows.submit("scrape", request)
                     queued += 1

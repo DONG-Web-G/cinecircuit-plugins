@@ -1,7 +1,7 @@
 {
   "id": "downloadsitetag",
   "name": "下载任务分类与标签",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "自动给下载任务分类与打站点标签、剧集名称标签",
   "icon": "mdi-tag-text-outline",
   "api_version": 1,
@@ -44,6 +44,14 @@
         "label": "自动剧名标签",
         "default": false,
         "icon": "mdi-movie-open-outline"
+      },
+      {
+        "key": "enabled_media_recognize",
+        "input_type": "switch",
+        "label": "无历史种子识别剧名",
+        "default": false,
+        "icon": "mdi-magnify-scan",
+        "description": "对下载历史中查不到的种子（辅种/外部添加），从种子资源名识别媒体标题并打剧名标签。首次会调用 TMDB 识别并持久缓存结果，之后不再重复识别；识别结果按(标题,年份,类型)区分。"
       },
       {
         "key": "enabled_category",

@@ -51,7 +51,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "downloadsitetag"
-PLUGIN_VERSION = "1.0.9"
+PLUGIN_VERSION = "1.1.0"
 LAST_RUN_KEY = "last_run"
 # 任务入库后立即补打标签，不再等下一次每日定时任务。
 DOWNLOAD_ADDED_EVENT = "download.added"
@@ -75,6 +75,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "onlyonce": False,
     "enabled_tag": True,
     "enabled_media_tag": False,
+    "enabled_media_recognize": False,
     "enabled_category": False,
     "enabled_del_tags": False,
     "event_delay_seconds": 15,
@@ -130,7 +131,7 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return cfg
     for key in ("enabled", "run_once", "onlyonce", "enabled_tag", "enabled_media_tag",
-                "enabled_category", "enabled_del_tags"):
+                "enabled_media_recognize", "enabled_category", "enabled_del_tags"):
         cfg[key] = _to_bool(raw.get(key), bool(DEFAULT_CONFIG[key]))
     for key in ("category_movie", "category_tv", "category_anime", "site_prefix", "media_prefix",
                 "interval", "interval_cron", "interval_time", "interval_unit"):
@@ -464,6 +465,118 @@ class DownloadSiteTagPlugin(PluginBase):
         host_map.setdefault("jackettindexers", "JackettIndexers")
         return names, host_map
 
+    # ------------------------------------------------------------ 无历史种子识别剧名（upstream 3.3.0/3.3.1）
+    @staticmethod
+    def _parse_name_for_search(torrent_name: str) -> Tuple[str, str, str]:
+        """从种子资源名粗略解析 (标题, 年份, 猜测类型)；解析不到标题返回空三元组。"""
+        import re
+
+        text = str(torrent_name or "").strip()
+        if not text:
+            return "", "", ""
+        # 去掉扩展名/文件大小等后缀
+        text = re.sub(r"\.(mkv|mp4|avi|ts|m2ts|iso|rmvb|webm)$", "", text, flags=re.I)
+        # 常见资源命名：标题 SxxExx 或 标题.2024.1080p...
+        season_episode = re.search(r"(?i)(?:^|[ ._\-\[\]])(?:S\d{1,2}(?:E\d{1,3})?|E\d{1,3})(?:$|[ ._\-\[\]])", text)
+        year_match = re.search(r"(?<!\d)((?:19|20)\d{2})(?!\d)", text)
+        quality_match = re.search(
+            r"(?i)\b(?:2160p|1080p|720p|480p|BluRay|Blu-ray|WEB[- .]?DL|HDTV|REMUX|H\.?264|H\.?265|HEVC|x264|x265)\b",
+            text,
+        )
+        cut = None
+        for m in (season_episode, year_match, quality_match):
+            if m is not None and (cut is None or m.start() < cut):
+                cut = m.start()
+        title = text[:cut] if cut is not None else text
+        title = re.sub(r"[._]+", " ", title).strip(" -_[]【】()（）·")
+        if not title:
+            return "", "", ""
+        year = year_match.group(1) if year_match else ""
+        media_type = "tv" if season_episode else ("movie" if year else "")
+        return title, year, media_type
+
+    async def _recognize_media_title(
+        self,
+        context: PluginContext,
+        cfg: Dict[str, Any],
+        torrent_name: str,
+        torrent_tags: Optional[List[str]] = None,
+    ) -> Optional[str]:
+        """从种子资源名识别媒体标题（对齐 upstream 3.3.0/3.3.1）。
+
+        识别结果按 (标题, 年份, 类型) 持久缓存（失败不缓存），后续同名资源直接复用。
+        若种子已有该媒体其它语言/别名标签则沿用既有标签，避免打多语言重复标签。
+        """
+        import hashlib
+
+        title_text, year, mtype = self._parse_name_for_search(torrent_name)
+        if not title_text:
+            return None
+        cache_key = "media-title:" + hashlib.sha256(
+            json.dumps([title_text, year, mtype], ensure_ascii=False).encode("utf-8")
+        ).hexdigest()[:32]
+        try:
+            store = _state(context)
+            cache = store.get("media_title_cache") or {}
+        except Exception:  # noqa: BLE001
+            cache = {}
+        if not isinstance(cache, dict):
+            cache = {}
+        entry = cache.get(cache_key)
+        if entry is None:
+            resolved: Dict[str, Any] = {}
+            try:
+                query_type = mtype or "movie"
+                result = await context.media.search(title_text, source="tmdb", count=5)
+                rows = []
+                if isinstance(result, dict):
+                    rows = result.get("items") or result.get("results") or result.get("resources") or []
+                chosen = None
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    row_type = str(row.get("media_type") or row.get("type") or "").casefold()
+                    row_year = str(row.get("year") or "").strip()[:4]
+                    row_title = str(row.get("title") or "").strip()
+                    if not row_title:
+                        continue
+                    if query_type == "tv" and row_type and row_type not in ("tv", "series", "电视剧"):
+                        continue
+                    if query_type == "movie" and row_type and row_type not in ("movie", "电影"):
+                        continue
+                    if year and row_year and row_year != year:
+                        continue
+                    chosen = row
+                    break
+                if chosen:
+                    resolved = {
+                        "title": str(chosen.get("title") or "").strip(),
+                        "names": [str(x) for x in (chosen.get("aliases") or chosen.get("names") or []) if str(x).strip()],
+                    }
+            except Exception as error:  # noqa: BLE001
+                context.logger.debug("无历史种子识别剧名失败：%s - %s", torrent_name[:60], error)
+                return None
+            if not resolved.get("title"):
+                return None
+            cache[cache_key] = resolved
+            try:
+                # 缓存不超过 2000 条，超出裁剪
+                if len(cache) > 2000:
+                    for key in list(cache.keys())[: len(cache) - 2000]:
+                        cache.pop(key, None)
+                store.set("media_title_cache", cache)
+            except Exception:  # noqa: BLE001
+                pass
+            entry = resolved
+        if not isinstance(entry, dict) or not entry.get("title"):
+            return None
+        title = str(entry["title"])
+        existing = set(torrent_tags or [])
+        for alias in [title, *entry.get("names", [])]:
+            if alias in existing or self._generate_media_tag(alias, cfg) in existing:
+                return alias
+        return title
+
     def _load_history(self) -> Dict[str, Dict[str, Any]]:
         history: Dict[str, Dict[str, Any]] = {}
         try:
@@ -706,8 +819,14 @@ class DownloadSiteTagPlugin(PluginBase):
                         site_name = self._site_from_trackers(trackers, mappings, host_map)
                         if not site_name and not media.get("tmdbid") and not media.get("media_type") and not media.get("title"):
                             continue
+                    media_title = media.get("title")
+                    if not media_title and cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"):
+                        media_title = await self._recognize_media_title(context, cfg, str(name or ""), tags)
+                        if media_title:
+                            media = dict(media or {})
+                            media["title"] = media_title
                     _tags, _cat, tags_to_remove = self._build_tag_changes(
-                        cfg, site_name=site_name, title=media.get("title"), mtype=media.get("media_type"),
+                        cfg, site_name=site_name, title=media_title, mtype=media.get("media_type"),
                         tmdbid=media.get("tmdbid"), genre_ids=media.get("genre_ids"),
                         torrent_tags=tags, torrent_cat=category or None, dl_type="qbittorrent",
                         protected_names=site_names,
@@ -804,8 +923,11 @@ class DownloadSiteTagPlugin(PluginBase):
                         site_name = self._site_from_trackers(self._tr_trackers(torrent), mappings, host_map)
                         if not site_name and not media.get("tmdbid") and not media.get("media_type") and not media.get("title"):
                             continue
+                    media_title = media.get("title")
+                    if not media_title and cfg.get("enabled_media_tag") and cfg.get("enabled_media_recognize"):
+                        media_title = await self._recognize_media_title(context, cfg, str(name or ""), labels)
                     _tags, _cat, tags_to_remove = self._build_tag_changes(
-                        cfg, site_name=site_name, title=media.get("title"), mtype=media.get("media_type"),
+                        cfg, site_name=site_name, title=media_title, mtype=media.get("media_type"),
                         tmdbid=media.get("tmdbid"), genre_ids=media.get("genre_ids"),
                         torrent_tags=labels, torrent_cat=None, dl_type="transmission",
                         protected_names=site_names,

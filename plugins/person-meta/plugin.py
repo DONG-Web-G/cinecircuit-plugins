@@ -899,19 +899,35 @@ class PersonMetaPlugin(PluginBase):
         image_url = str(profile.get("profile") or profile.get("poster") or "").strip()
         if not image_url:
             return
-        content = await context.media.download_image(image_url)
-        content_type = self._image_content_type(content)
-        if content_type == "image/webp":
-            content = await asyncio.to_thread(self._webp_to_png, content)
-            content_type = "image/png"
-        await context.media_servers.set_primary_image(
-            server_id,
-            person_id,
-            content,
-            content_type=content_type,
+        # upstream PersonMeta 3.1.3：图片下载的网络异常做有界重试；
+        # 重试耗尽后只放弃这张图片（计入一次失败），名称/简介的更新已在此之前完成、不受影响。
+        content = None
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                content = await context.media.download_image(image_url)
+                content_type = self._image_content_type(content)
+                if content_type == "image/webp":
+                    content = await asyncio.to_thread(self._webp_to_png, content)
+                    content_type = "image/png"
+                await context.media_servers.set_primary_image(
+                    server_id,
+                    person_id,
+                    content,
+                    content_type=content_type,
+                )
+                state.updated_images += 1
+                state.changed_people.add(f"{server_id}:{person_id}")
+                return
+            except Exception as error:  # noqa: BLE001
+                last_error = error
+                if attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+        state.failures += 1
+        context.logger.warning(
+            "人物图片下载/写入失败（已重试 2 次）：%s - %s",
+            person_id, last_error,
         )
-        state.updated_images += 1
-        state.changed_people.add(f"{server_id}:{person_id}")
 
     @staticmethod
     def _webp_to_png(content: bytes) -> bytes:
