@@ -257,7 +257,9 @@ export function install(sdk) {
                 ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
                     "联动删除整理记录：" + (lastRun.cleanup_history.error
                       ? "失败（" + lastRun.cleanup_history.error + "）"
-                      : "删除 " + Number(lastRun.cleanup_history.deleted || 0) + " 条，失败 " + Number(lastRun.cleanup_history.failed || 0) + " 条（" + deleteScopeLabel(lastRun.cleanup_history.scope) + "）"))
+                      : (lastRun.cleanup_history.dry_run
+                        ? "预演（预计匹配 " + Number(lastRun.cleanup_history.matched || lastRun.cleanup_history.records || 0) + " 条，未执行删除）"
+                        : "删除 " + Number(lastRun.cleanup_history.deleted || 0) + " 条，失败 " + Number(lastRun.cleanup_history.failed || 0) + " 条（" + deleteScopeLabel(lastRun.cleanup_history.scope) + "）")))
                 : null,
               actionError.value
                 ? h("div", { style: { fontSize: "12px", color: "rgb(var(--v-theme-error))" } }, actionError.value)
@@ -268,7 +270,14 @@ export function install(sdk) {
                     Number(scanResult.value.waiting || 0) + " 个，已移动 " +
                     Number(scanResult.value.moved || 0) + " 个，跳过 " +
                     Number(scanResult.value.skipped || 0) + " 个，失败 " +
-                    Number(scanResult.value.failed || 0) + " 个")
+                    Number(scanResult.value.failed || 0) + " 个" +
+                    (Number(scanResult.value.tasks_deleted || 0) > 0
+                      ? "，删除下载器任务 " + Number(scanResult.value.tasks_deleted || 0) + " 个"
+                      : ""))
+                : null,
+              (Number(lastRun.tasks_deleted || 0) > 0)
+                ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
+                    "已从下载器删除任务（保留文件）：" + Number(lastRun.tasks_deleted || 0) + " 个")
                 : null,
             ]),
             waiting.length

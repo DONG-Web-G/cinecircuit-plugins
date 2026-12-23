@@ -3,6 +3,13 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.6.14] - 2026-12-23
+
+- 跨文件系统移动：目标已 rename 到位但源删除失败（被占用/权限不足）不再当整体失败返回，标记 `src_remains` 并按“已送达、重试删源”处理，避免下次巡检因「目标已存在」跳过导致任务永久卡住、源/目标各留一份。
+- 联动删除匹配补兜底：精确键（content_path）零命中时，再按完整任务名 / content_path 末级目录名做严格边界匹配，避免 content_path 与整理记录 source 形状不一致时永远 pending；不会退回到 <标题>.<年份> 宽泛前缀。
+- 补充 `POST force_cleanup` 接口：把 moved 任务的 cleanup 标为 force 强制重试联动删除（原先仅有读取分支无写入入口）。
+- 清理死代码（`GENERIC_DIR_NAMES` / `_looks_like_task_dir`）；`_discover_downloaders` 增加返回结构兼容解析与 debug 日志；前端概览显示 `tasks_deleted` 与预演匹配条数；同步修正过时的跨文件系统移动注释。
+
 ## [1.6.13] - 2026-12-22
 
 - 修复当 `content_path` 等于 `seed_root` 或 `save_path` 时整目录被搬走的严重安全隐患；跨文件系统移动改为异步线程暂存后原子重命名，避免触发半截文件上传。

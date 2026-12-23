@@ -16,7 +16,9 @@
 设计要点：
 - 「目录对应」每行一组「保种目录 => 上传目录」，一行只对应一个目标，
   目录多时不会因为顺序错位而串目录。
-- 移动时先在同一文件系统内 rename（快），跨文件系统回退为 shutil.move。
+- 移动时先在同一文件系统内 rename（快）；跨文件系统先复制到隐藏临时文件
+  （`*.cc_moving_tmp`）再原子 rename 到目标，最后删除源，避免上传监控扫到半写入文件；
+  目标已送达但源删除失败时视为成功并重试删除源残留。
 - 目标目录已存在同名文件/目录时跳过，不覆盖。
 - 每个任务的状态持久化在插件状态里（waiting/moved/dry_run/skipped/failed），
   已移动的任务不会因为再次巡检重复处理。
@@ -481,7 +483,8 @@ def _delete_history_records(context: PluginContext, cfg: Dict[str, Any], states:
     if not ids:
         return {"enabled": True, "deleted": 0, "failed": 0, "scope": scope, "records": 0}
     if dry_run:
-        return {"enabled": True, "dry_run": True, "scope": scope, "records": len(ids)}
+        # 预览：matched 为预计删除条数（区别于实际删除 0 条，避免前端误读为“没匹配到”）
+        return {"enabled": True, "dry_run": True, "scope": scope, "records": len(ids), "matched": len(ids)}
     deletesrc, deletedest, deletestrm = _delete_scope_flags(scope)
     # CC batch-delete 单次上限 500 条（见 contracts/organizer.py），分批删除避免超出上限时漏删。
     deleted = 0
@@ -625,24 +628,22 @@ def _state_history_keys(state: Dict[str, Any]) -> List[str]:
     return []
 
 
-GENERIC_DIR_NAMES = {
-    "电影", "电视剧", "国漫", "国剧", "国产剧", "欧美剧", "日韩剧", "日番", "番剧", "动漫",
-    "综艺", "纪录片", "儿童", "动画电影", "外语电影", "华语电影", "剧集", "动画", "短剧",
-    "电影下载", "电视剧下载", "movie", "tv", "movies", "tv shows", "anime", "seed", "115",
-}
+def _state_fallback_keys(state: Dict[str, Any]) -> List[str]:
+    """精确匹配不到任何整理记录时的兜底键：完整任务名 / content_path 末级目录名。
 
-
-def _looks_like_task_dir(name: str) -> bool:
-    """判断 save_path 末级目录名是否像具体任务/作品目录（而不是通用分类目录）。"""
-    text = str(name or "").strip()
-    if not text:
-        return False
-    if text.casefold() in GENERIC_DIR_NAMES:
-        return False
-    # 太短（<=3 个字符，如「国漫」「电影」）且不是带年份/分辨率等特征的目录名：视为分类目录
-    if len(text) <= 3:
-        return False
-    return True
+    与精确键分开使用：只有精确键零命中才启用此兜底，且仍走 _strict_prefix_match 的
+    边界校验（不会退回到 <Title>.<Year> 那种宽泛前缀，避免误删同剧其他季）。
+    """
+    keys: List[str] = []
+    name = str(state.get("name") or "").strip()
+    if name:
+        keys.append(name)
+    content_path = _norm_path(str(state.get("content_path") or "").rstrip("/"))
+    if content_path and content_path.startswith("/"):
+        base = os.path.basename(content_path)
+        if base and base not in keys:
+            keys.append(base)
+    return keys
 
 
 def _history_source_matches(item: Dict[str, Any], keys: List[str], roots: List[str], *, kind: str = "") -> bool:
@@ -734,6 +735,19 @@ def _find_moved_histories(
                 seen_ids.add(hid)
                 matched.append(item)
                 state_matched = True
+        # 精确键零命中时，用完整任务名 / content_path 末级目录名做严格边界兜底匹配，
+        # 避免 content_path 与整理记录 source 形状不一致（单文件种子、CC 重命名等）导致永远 pending。
+        if not state_matched:
+            fallback_keys = _state_fallback_keys(state)
+            if fallback_keys:
+                for item in items:
+                    hid = item.get("id")
+                    if hid is None or hid in seen_ids or hid in handled:
+                        continue
+                    if _history_source_matches(item, fallback_keys, seed_roots, kind="local"):
+                        seen_ids.add(hid)
+                        matched.append(item)
+                        state_matched = True
         if not state_matched:
             pending_states.append(state)
     return matched, pending_states
@@ -1424,17 +1438,25 @@ def _paths_same(a: str, b: str) -> bool:
     return False
 
 
-def _move_source(source: str, dest: str) -> Tuple[bool, str]:
-    """移动文件/目录。
+def _move_source(source: str, dest: str) -> Tuple[bool, str, str]:
+    """移动文件/目录，返回 (是否成功, 错误信息, 状态标记)。
 
     同文件系统优先 os.rename；跨文件系统时先复制到目标所在目录的隐藏临时路径
     （*.cc_moving_tmp），再原子 os.rename 到目标路径，最后删除源文件，
     避免上传监控目录提前扫到半写入文件。
+
+    状态标记：
+    - ""            ：正常完成（源已删除）；
+    - "src_remains" ：目标已完整落盘，但源文件删除失败（如被占用/权限不足），
+                      返回成功但需告知调用方“目标已送达、源残留”，由重复移动时只删源。
+
+    目标已 rename 到位后若删除源失败，不能当整体失败返回（否则下次巡检会因
+    「目标已存在」跳过，任务永久卡住、源和目标各留一份）。
     """
     if not source or not dest:
-        return False, "路径为空"
+        return False, "路径为空", ""
     if not os.path.exists(source):
-        return False, "本地源文件不存在"
+        return False, "本地源文件不存在", ""
     parent = os.path.dirname(dest)
     tmp_dest = ""
     try:
@@ -1442,7 +1464,7 @@ def _move_source(source: str, dest: str) -> Tuple[bool, str]:
             os.makedirs(parent, exist_ok=True)
         try:
             os.rename(source, dest)
-            return True, ""
+            return True, "", ""
         except OSError:
             pass
         base_name = os.path.basename(dest.rstrip("/"))
@@ -1458,15 +1480,19 @@ def _move_source(source: str, dest: str) -> Tuple[bool, str]:
             shutil.copy2(source, tmp_dest)
         os.rename(tmp_dest, dest)
         tmp_dest = ""
-        _remove_path(source)
-        return True, ""
+        try:
+            _remove_path(source)
+        except Exception as remove_err:  # noqa: BLE001
+            # 目标已完整落盘；源删除失败标记为残留，让上层按“已送达、需重试删源”处理
+            return True, f"源文件删除失败（目标已送达）: {type(remove_err).__name__}: {remove_err}", "src_remains"
+        return True, "", ""
     except Exception as error:  # noqa: BLE001
         if tmp_dest:
             try:
                 _remove_path(tmp_dest)
             except Exception:  # noqa: BLE001
                 pass
-        return False, f"{type(error).__name__}: {error}"
+        return False, f"{type(error).__name__}: {error}", ""
 
 
 def _is_under(path: str, root: str) -> bool:
@@ -1510,7 +1536,8 @@ def _move_task_files(
 
     逐文件转移，同时保留相对保种根目录的目录层级——这样 115 目标侧会保留
     「任务文件夹/文件」的结构（连同文件夹一起转过去）：
-    - 源是目录：移动整个目录（保留目录名与结构）；
+    - 源是目录：移动整个目录（保留目录名与结构）；跨文件系统时先复制到隐藏临时
+      文件再原子 rename 到目标，最后删除源。
     - 源是文件：按相对路径搬到 upload_root 下的对应位置。
 
     转移成功后，如果源文件所在的文件夹（任务文件夹）因此变空，联动删除该空文件夹；
@@ -1541,7 +1568,16 @@ def _move_task_files(
 
     is_dir_source = os.path.isdir(source)
     src_parent = _norm_path(os.path.dirname(source) or "")
-    ok, error = _move_source(source, dest)
+    ok, error, move_flag = _move_source(source, dest)
+    # 目标已送达但源删除失败：仍算移动成功（目标完整），把源残留清掉再上抛提示；
+    # 重试删源失败也不改变“目标已送达”的事实（下次巡检会按“目标已存在”跳过）。
+    if ok and move_flag == "src_remains":
+        # 目标已送达但源删除失败：再尝试清掉源残留；删除幂等，失败也不影响“已送达”的事实
+        try:
+            if os.path.lexists(source):
+                _remove_path(source)
+        except Exception:  # noqa: BLE001
+            pass
     if ok:
         # 源是目录时，目录本身已被搬走，清理其可能残留的空壳；
         # 源是文件时，清理它所在的任务文件夹（仅当已变空才删，非空保留）。
@@ -1674,6 +1710,27 @@ class SeedUploadAfterSeedPlugin(PluginBase):
     def _active_downloaders(self, cfg: Dict[str, Any], main: Dict[str, Any]) -> List[Dict[str, Any]]:
         return self._filter_downloaders(cfg, _host_downloaders(main))
 
+    @staticmethod
+    def _extract_downloader_items(res: Any) -> List[Dict[str, Any]]:
+        """从网关/资源列表返回值提取下载器条目，兼容 dict/items/results/list 等结构。"""
+        raw: Any = res
+        if isinstance(res, dict):
+            for key in ("items", "results", "data", "downloaders", "list"):
+                value = res.get(key)
+                if isinstance(value, list):
+                    raw = value
+                    break
+            else:
+                # 按 provider/类型分组的 dict：{"qbittorrent": [...], "transmission": [...]}
+                merged: List[Dict[str, Any]] = []
+                for value in res.values():
+                    if isinstance(value, list):
+                        merged.extend(x for x in value if isinstance(x, dict))
+                raw = merged
+        if isinstance(raw, list):
+            return [x for x in raw if isinstance(x, dict)]
+        return []
+
     async def _discover_downloaders(self, context: PluginContext, cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
         """优先通过官方插件网关发现下载器，不可用时回退读取宿主主配置。"""
         items: List[Dict[str, Any]] = []
@@ -1683,10 +1740,9 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 res = downloads_api.configurations()
                 if asyncio.iscoroutine(res):
                     res = await res
-                raw_items = res.get("items") if isinstance(res, dict) else res
-                if isinstance(raw_items, list):
-                    items = [x for x in raw_items if isinstance(x, dict)]
-            except Exception:  # noqa: BLE001
+                items = self._extract_downloader_items(res)
+            except Exception as err:  # noqa: BLE001
+                context.logger.debug("downloads.configurations 读取失败：%s", err)
                 items = []
         if not items:
             resources_api = getattr(context, "resources", None)
@@ -1695,13 +1751,13 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     res = resources_api.list("downloader")
                     if asyncio.iscoroutine(res):
                         res = await res
-                    raw_items = res.get("items") if isinstance(res, dict) else res
-                    if isinstance(raw_items, list):
-                        items = [x for x in raw_items if isinstance(x, dict)]
-                except Exception:  # noqa: BLE001
+                    items = self._extract_downloader_items(res)
+                except Exception as err:  # noqa: BLE001
+                    context.logger.debug("resources.list(downloader) 读取失败：%s", err)
                     items = []
         if items:
             return self._filter_downloaders(cfg, items)
+        context.logger.debug("插件网关未返回下载器，回退读取 cc.db 主配置")
         main = await asyncio.to_thread(_host_main_config)
         return self._active_downloaders(cfg, main)
 
@@ -2101,6 +2157,22 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 _cleanup_and_mark, context, cfg, processed, pending, dry_run=dry_run
             )
             return {"success": True, "data": result}
+        if action in {"force_cleanup", "cleanup_force"} and method == "POST":
+            # 强制重试联动删除：把 moved 任务的 cleanup 标记为 force（下次巡检/本次扫描会重新匹配），
+            # 用于此前因匹配不到/删除失败而停在 pending 的历史任务。
+            count = 0
+            try:
+                processed = _load_processed(context)
+                for key, st in processed.items():
+                    if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
+                        continue
+                    if str(st.get("cleanup") or "") in ("done", "force"):
+                        continue
+                    _save_task_state(context, key, dict(st, cleanup="force"))
+                    count += 1
+            except Exception as err:  # noqa: BLE001
+                return {"success": False, "message": f"标记强制重试失败: {err}"}
+            return {"success": True, "data": {"marked": count, "time": _now_text()}}
         raise KeyError(f"未知操作：{action}")
 
     async def _page_snapshot(self, context: PluginContext, cfg: Dict[str, Any]) -> Dict[str, Any]:
