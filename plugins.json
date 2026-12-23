@@ -1970,7 +1970,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -2057,8 +2057,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.8-587ee5942f788a16.zip",
-      "sha256": "587ee5942f788a16a937ebbb962238b91d804dbad59448255cf18c83a95ddc34",
+      "package_url": "packages/nexusinvitee-1.0.9-258ae33de6ba421f.zip",
+      "sha256": "258ae33de6ba421f4c4b15075cec6eef19dec1c98220fc37a776cea0c1fa4bbc",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"

@@ -570,6 +570,10 @@ class NexusInviteePlugin(PluginBase):
             return False, "返回数据格式错误"
         invite_status = site_data.get("invite_status") or {}
         reason = str(invite_status.get("reason") or "")
+        # 部分站点（如 UBits）邀请页受 Cloudflare 挑战，已用控制面板/积分商店完成降级抓取：
+        # 邀请名额、积分余额、邀请价格等核心数据均已拿到，不应把整个站点判为失败。
+        if site_data.get("fetch_fallback"):
+            return True, ""
         if site_data.get("fetch_failed"):
             return False, str(site_data.get("error") or reason or "获取失败")
         if "error" in site_data and site_data.get("error"):

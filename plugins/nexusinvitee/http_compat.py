@@ -6,6 +6,7 @@ use the small subset of the requests API implemented here.
 from __future__ import annotations
 
 import json as _json
+import time
 from typing import Any, Dict, Optional
 from urllib.parse import urljoin
 
@@ -123,7 +124,16 @@ def _parse_cookie_header(header_value: str) -> Dict[str, str]:
 
 
 class Session:
-    """Requests-like session backed by httpx with a persistent cookie jar."""
+    """Requests-like session backed by httpx with a persistent cookie jar.
+
+    内置瞬时故障重试：连接错误 / 超时 / 429 / 5xx 自动退避重试；
+    Cloudflare 验证页属于确定性拦截，不重试（也不绕过），直接返回给调用方判定。
+    """
+
+    # 重试策略：最多重试次数与退避时间（秒）
+    MAX_RETRIES = 3
+    RETRY_BACKOFF = (0.6, 1.5, 3.0)
+    RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
 
     def __init__(self) -> None:
         self.headers: Dict[str, str] = {}
@@ -149,7 +159,25 @@ class Session:
         combined.update(_parse_cookie_header(jar_header))
         merged[cookie_key] = "; ".join(f"{k}={v}" for k, v in combined.items())
 
-    def _request(
+    @staticmethod
+    def _is_cf_challenge(response: Response) -> bool:
+        """判断响应是否为 Cloudflare 验证页（确定性拦截，不重试）。"""
+        if response.status_code not in (403, 429, 503):
+            return False
+        body = (response.text or "")[:8000].lower()
+        return any(
+            marker in body
+            for marker in (
+                "just a moment",
+                "checking your browser",
+                "cf-browser-verification",
+                "challenge-platform",
+                "cf_chl_opt",
+                "attention required! | cloudflare",
+            )
+        )
+
+    def _request_once(
         self,
         method: str,
         url: str,
@@ -193,6 +221,48 @@ class Session:
         except httpx.HTTPError as exc:
             raise RequestException(str(exc)) from exc
         return Response(response)
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Optional[Dict[str, Any]] = None,
+        timeout: Any = None,
+        proxies: Any = None,
+        verify: Any = None,
+        follow_redirects: bool = True,
+        **kwargs: Any,
+    ) -> Response:
+        attempt = 0
+        while True:
+            try:
+                response = self._request_once(
+                    method,
+                    url,
+                    headers=headers,
+                    timeout=timeout,
+                    proxies=proxies,
+                    verify=verify,
+                    follow_redirects=follow_redirects,
+                    **kwargs,
+                )
+            except (Timeout, ConnectionError, RequestException):
+                if attempt >= self.MAX_RETRIES:
+                    raise
+                time.sleep(self.RETRY_BACKOFF[min(attempt, len(self.RETRY_BACKOFF) - 1)])
+                attempt += 1
+                continue
+            # 5xx / 限流属瞬时故障，可重试；Cloudflare 验证页不重试
+            if (
+                response.status_code in self.RETRY_STATUS_CODES
+                and not self._is_cf_challenge(response)
+                and attempt < self.MAX_RETRIES
+            ):
+                time.sleep(self.RETRY_BACKOFF[min(attempt, len(self.RETRY_BACKOFF) - 1)])
+                attempt += 1
+                continue
+            return response
 
     def get(self, url: str, **kwargs: Any) -> Response:
         return self._request("GET", url, **kwargs)

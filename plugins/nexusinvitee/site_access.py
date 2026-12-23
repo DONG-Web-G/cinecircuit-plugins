@@ -1,5 +1,6 @@
 """站点访问与响应分类；只识别 Cloudflare 挑战，不尝试绕过。"""
 import re
+import time
 from typing import Optional
 from urllib.parse import urljoin
 
@@ -18,6 +19,58 @@ def get(session: requests.Session, base_url: str, path: str, **kwargs) -> reques
     response = session.get(urljoin(base_url, path.lstrip("/")), timeout=(10, 30), **kwargs)
     _fix_encoding(response)
     return response
+
+
+# 瞬时网络抖动时的重试策略：PT 站点偶发 5xx / 超时 / 连接重置，重试可显著提升抓取成功率
+RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
+RETRY_BACKOFF_SECONDS = (0.6, 1.5, 3.0)
+DEFAULT_TIMEOUT = (10, 30)
+
+
+def _is_transient_exception(exc: Exception) -> bool:
+    """判断异常是否属于可重试的瞬时网络错误。"""
+    if isinstance(exc, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)):
+        return True
+    name = type(exc).__name__.lower()
+    return "timeout" in name or "connect" in name
+
+
+def request_with_retry(
+    session: requests.Session,
+    url: str,
+    *,
+    method: str = "GET",
+    timeout=DEFAULT_TIMEOUT,
+    retries: int = len(RETRY_BACKOFF_SECONDS),
+    sleep=time.sleep,
+    **kwargs,
+) -> requests.Response:
+    """带重试与退避的请求：仅对瞬时的网络错误和 429/5xx 重试。
+
+    Cloudflare 验证页（403/503 + challenge 标记）属于确定性拦截，不重试、也不绕过，
+    直接原样返回让调用方按既有逻辑判定。
+    """
+    attempt = 0
+    while True:
+        try:
+            if method.upper() == "POST":
+                response = session.post(url, timeout=timeout, **kwargs)
+            else:
+                response = session.get(url, timeout=timeout, **kwargs)
+        except Exception as exc:  # noqa: BLE001
+            if not _is_transient_exception(exc) or attempt >= retries:
+                raise
+            sleep(RETRY_BACKOFF_SECONDS[min(attempt, len(RETRY_BACKOFF_SECONDS) - 1)])
+            attempt += 1
+            continue
+        # 服务端 5xx / 限流可重试；但 Cloudflare 验证页属于确定性拦截，不重试
+        if response.status_code in RETRY_STATUS_CODES and classify(response) != CF_CHALLENGE_REASON:
+            if attempt < retries:
+                sleep(RETRY_BACKOFF_SECONDS[min(attempt, len(RETRY_BACKOFF_SECONDS) - 1)])
+                attempt += 1
+                continue
+        _fix_encoding(response)
+        return response
 
 
 def _fix_encoding(response: requests.Response) -> None:
