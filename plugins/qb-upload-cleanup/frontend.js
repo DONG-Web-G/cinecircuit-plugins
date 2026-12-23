@@ -39,25 +39,32 @@ export function install(sdk) {
 .qbc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
 .qbc-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
 .qbc-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
-.qbc-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:stretch}
+.qbc-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:10px;align-items:stretch}
 .qbc-grid>*{min-width:0;min-height:0}
 .qbc-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.qbc-col>.qbc-card{flex:0 1 auto;min-height:0}
+.qbc-col>.qbc-card:not(.qbc-records){flex:1 1 auto}
+.qbc-col>.qbc-card:not(.qbc-records) .qbc-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
 .qbc-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.qbc-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
+.qbc-col>.qbc-card:not(.qbc-records) .qbc-kv{flex:1 1 auto;grid-auto-rows:1fr}
+.qbc-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;justify-content:center;gap:1px}
 .qbc-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qbc-kv__value{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
 .qbc-kv__sub{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qbc-records .qbc-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 0 0}
 .qbc-scroll{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
-.qbc-table{width:100%;border-collapse:collapse;font-size:12px}
+.qbc-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.qbc-table th:nth-child(1),.qbc-table td:nth-child(1){width:76px}
+.qbc-table th:nth-child(2),.qbc-table td:nth-child(2){width:44%}
+.qbc-table th:nth-child(3),.qbc-table td:nth-child(3){width:72px}
 .qbc-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
-.qbc-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle}
+.qbc-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle;min-width:0}
 .qbc-table tbody tr:hover{background:rgba(var(--v-theme-on-surface),.035)}
 .qbc-table tbody tr:last-child td{border-bottom:0}
 .qbc-table__time{white-space:nowrap;color:rgba(var(--v-theme-on-surface),.62);font-size:11px}
-.qbc-table__name{color:rgb(var(--v-theme-on-surface));overflow-wrap:anywhere;line-height:1.4}
+.qbc-table__name{color:rgb(var(--v-theme-on-surface));line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qbc-table__meta{display:block;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.42);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qbc-table__msg{color:rgba(var(--v-theme-on-surface),.62);line-height:1.4;overflow-wrap:anywhere}
+.qbc-table__msg{color:rgba(var(--v-theme-on-surface),.62);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qbc-empty{padding:20px 12px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .qbc-loading{padding:38px 16px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:13px}
 .qbc-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45}
@@ -73,6 +80,7 @@ export function install(sdk) {
 @media (max-width:860px){
 .qbc-root{height:auto!important;flex:0 0 auto}
 .qbc-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
+.qbc-col>.qbc-card:not(.qbc-records){flex:0 0 auto}
 .qbc-grow{flex:0 0 auto}
 .qbc-scroll{max-height:330px}
 }
@@ -85,6 +93,8 @@ export function install(sdk) {
 .qbc-fact{padding:5px 8px}
 .qbc-fact__value{font-size:14px}
 .qbc-table th,.qbc-table td{padding:5px 8px}
+.qbc-table th:nth-child(2),.qbc-table td:nth-child(2){width:72px}
+.qbc-table th:nth-child(3),.qbc-table td:nth-child(3){width:auto}
 }`;
 
   function injectCss() {
@@ -363,7 +373,7 @@ export function install(sdk) {
               loading: scanning.value, disabled: cleaning.value, onClick: doScan,
             }, () => (scanning.value ? "扫描中…" : "扫描残留任务")),
             h(ui.Button, {
-              size: "small", variant: "tonal", color: confirmClean.value ? "error" : "warning", prependIcon: "mdi-broom",
+              size: "small", variant: "tonal", color: confirmClean.value ? "error" : (candidates.length && !busyNow ? "warning" : "default"), prependIcon: "mdi-broom",
               loading: cleaning.value, disabled: !candidates.length || busyNow,
               onClick: doCleanup,
             }, () => {
@@ -464,11 +474,11 @@ export function install(sdk) {
                     h("tbody", null, history.map((item, index) => h("tr", { key: String(index) }, [
                       h("td", { class: "qbc-table__time" }, fmtTime(item.time)),
                       isMobile ? null : h("td", null, [
-                        h("div", { class: "qbc-table__name" }, String(item.torrent || "-")),
-                        h("div", { class: "qbc-table__meta" }, String(item.downloader_name || "-") + " · " + String(item.save_path || "") + " · " + formatSize(item.size)),
+                        h("div", { class: "qbc-table__name", title: String(item.torrent || "-") }, String(item.torrent || "-")),
+                        h("div", { class: "qbc-table__meta", title: String(item.downloader_name || "-") + " · " + String(item.save_path || "") + " · " + formatSize(item.size) }, String(item.downloader_name || "-") + " · " + String(item.save_path || "") + " · " + formatSize(item.size)),
                       ]),
                       h("td", null, [h(ui.Chip, { size: "x-small", variant: "tonal", color: statusColor(item) }, () => statusLabel(item))]),
-                      isMobile ? null : h("td", { class: "qbc-table__msg" }, String(item.detail || "—")),
+                      isMobile ? null : h("td", { class: "qbc-table__msg", title: String(item.detail || "") }, String(item.detail || "—")),
                     ]))),
                   ]),
                 ])
