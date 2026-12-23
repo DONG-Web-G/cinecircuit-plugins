@@ -104,8 +104,10 @@ export function install(sdk) {
 `;
 
   const STATS_CSS = `
+.nix-dialog-card{height:780px!important;max-height:92dvh!important;flex:0 0 auto!important}
+@media (max-width:640px){.nix-dialog-card{height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;flex:0 0 auto!important}}
 .nix-root,.nix-root *{box-sizing:border-box}
-.nix-root{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
+.nix-root{display:flex;flex-direction:column;gap:10px;height:auto;min-height:0;flex:1 1 0;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
 .nix-card{background:rgb(var(--v-theme-surface));border:1px solid rgba(var(--v-theme-on-surface),.10);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .nix-head{display:flex;align-items:center;gap:8px;padding:9px 12px 0;flex:0 0 auto}
 .nix-head__icon{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:rgba(var(--v-theme-primary),.12);color:rgb(var(--v-theme-primary));flex-shrink:0}
@@ -134,11 +136,12 @@ export function install(sdk) {
 .nix-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
 .nix-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
 .nix-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
-.nix-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:10px;align-items:stretch}
+.nix-grid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);grid-template-rows:minmax(0,1fr);gap:10px;align-items:stretch}
 .nix-grid>*{min-width:0;min-height:0}
 .nix-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .nix-col>.nix-card{flex:0 1 auto;min-height:0}
 .nix-col>.nix-card.nix-grow{flex:1 1 auto}
+.nix-col:first-child>.nix-card.nix-presc-wrap,.nix-col:first-child>.nix-card.nix-grow{flex:1 1 0;min-height:0}
 .nix-col>.nix-card.nix-grow .nix-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
 .nix-scrollshell{position:relative;min-width:0;max-width:100%;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
 .nix-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;min-width:0;flex:1 1 auto;min-height:0}
@@ -147,7 +150,8 @@ export function install(sdk) {
 .nix-scrollshell--active .nix-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
 .nix-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
 .nix-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
-.nix-presc-wrap .nix-scroll{max-height:160px}
+.nix-presc-wrap .nix-table{height:100%}
+.nix-presc-wrap .nix-table tbody{height:100%}
 .nix-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
 .nix-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 6px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
 .nix-table td{padding:6px 6px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle;min-width:0}
@@ -193,8 +197,8 @@ export function install(sdk) {
 .nix-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45;flex:0 0 auto;background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
 @media (max-width:860px){
 .nix-root{height:auto!important;flex:0 0 auto}
-.nix-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
-.nix-col>.nix-card.nix-grow{flex:0 0 auto}
+.nix-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;flex:0 0 auto}
+.nix-col>.nix-card.nix-grow,.nix-col:first-child>.nix-card.nix-presc-wrap{flex:0 0 auto}
 .nix-scrollshell{flex:0 0 auto}
 .nix-presc-wrap .nix-scroll{max-height:200px}
 .nix-sites .nix-scroll{max-height:260px}
@@ -1102,9 +1106,10 @@ export function install(sdk) {
           "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
           default: () => [h(ui.Card, {
+            class: "nix-dialog-card",
             style: {
               display: "flex", flexDirection: "column",
-              height: isMobile ? "calc(100dvh - 24px)" : "min(92dvh, 780px)",
+              height: isMobile ? "calc(100dvh - 24px)" : "780px",
               maxHeight: isMobile ? "calc(100dvh - 24px)" : "92dvh",
               overflow: "hidden",
               border: "1px solid " + tokens.border, borderRadius: isMobile ? "14px" : "16px",
@@ -1130,7 +1135,7 @@ export function install(sdk) {
                 ]),
               ]),
               h("main", {
-                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
+                style: { flex: "1 1 0", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
               }, [h("div", { class: "nix-root" }, body)]),
             ],
           })],
