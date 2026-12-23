@@ -194,9 +194,11 @@ export function install(sdk) {
 .seu-wait__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .seu-wait__dur{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;flex-shrink:0}
 .seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;padding-right:2px;outline:none}
-.seu-scrollshell{position:relative;min-width:0}
+.seu-scrollshell{position:relative;min-width:0;max-width:100%}
 .seu-scrollshell--pair{max-height:120px}
 .seu-scrollshell--wait{max-height:150px}
+.seu-scrollshell>.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;min-width:0}
+.seu-scrollshell>.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;min-width:0}
 .seu-scrollshell--pair>.seu-pair-list{max-height:120px}
 .seu-scrollshell--wait>.seu-wait-list{max-height:150px}
 .seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
@@ -204,7 +206,7 @@ export function install(sdk) {
 .seu-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .seu-scrollshell .seu-pair-list,.seu-scrollshell .seu-wait-list{scrollbar-width:none}
 .seu-scrollshell .seu-pair-list::-webkit-scrollbar,.seu-scrollshell .seu-wait-list::-webkit-scrollbar{width:0;height:0;display:none}
-.seu-scrollshell>div.seu-pair-list,.seu-scrollshell>div.seu-wait-list{padding-right:12px}
+.seu-scrollshell--pair>div.seu-pair-list,.seu-scrollshell--wait>div.seu-wait-list{padding-right:12px}
 .seu-wait-list--scroll{max-height:150px}
 .seu-wait-list--scroll:focus-visible{box-shadow:0 0 0 2px rgba(var(--v-theme-primary),.35);border-radius:8px}
 .seu-wait-list::-webkit-scrollbar{width:10px;height:10px}
@@ -490,19 +492,16 @@ export function install(sdk) {
                 class: "seu-pair-list",
                 ref: pairScroll,
                 tabIndex: scrollPairs ? 0 : null,
-                style: scrollPairs ? { maxHeight: "120px" } : { maxHeight: "none" },
+                
                 onScroll: onPairScroll,
                 onWheel: onPairScroll,
-              }, [
-                h("div", { style: { display: "grid", gap: "4px", minWidth: 0 } },
-                  pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
-                    h("div", { style: { minWidth: 0 } }, [
-                      h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
-                      h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
-                    ]),
-                    h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
-                  ]))),
-              ]),
+              }, pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
+                  h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
+                ]),
+                h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
+              ]))),
               scrollPairs ? h("div", { class: "seu-thumbtrack" }, [
                 h("div", { class: "seu-thumb", style: scrollThumbStyle(pairThumb, pairThumbH), onMousedown: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH), onTouchstart: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH) }),
               ]) : null,
@@ -530,16 +529,13 @@ export function install(sdk) {
                 tabIndex: scrollable ? 0 : null,
                 onScroll: onWaitScroll,
                 onWheel: onWaitScroll,
-              }, [
-                h("div", { style: { display: "grid", gap: "5px", minWidth: 0 } },
-                  waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
-                    h("div", { style: { minWidth: 0 } }, [
-                      h("div", { class: "seu-wait__name" }, String(item.name || "-")),
-                      h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
-                    ]),
-                    h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
-                  ]))),
-              ]),
+              }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("div", { class: "seu-wait__name" }, String(item.name || "-")),
+                  h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
+                ]),
+                h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
+              ]))),
               scrollable ? h("div", { class: "seu-thumbtrack" }, [
                 h("div", { class: "seu-thumb", style: scrollThumbStyle(waitThumb, waitThumbH), onMousedown: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH), onTouchstart: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH) }),
               ]) : null,
