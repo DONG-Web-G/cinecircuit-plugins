@@ -150,6 +150,8 @@ export function install(sdk) {
 .nix-scrollshell--active .nix-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
 .nix-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
 .nix-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
+.nix-presc-wrap .nix-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:8px 12px 10px}
+.nix-presc-wrap .nix-scrollshell{flex:1 1 0}
 .nix-presc-wrap .nix-table{height:100%}
 .nix-presc-wrap .nix-table tbody{height:100%}
 .nix-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
