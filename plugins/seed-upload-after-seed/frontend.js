@@ -156,6 +156,14 @@ export function install(sdk) {
 .seu-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:stretch}
 .seu-grid>*{min-width:0;min-height:0}
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.seu-col>.seu-card{flex:0 0 auto}
+.seu-col>.seu-card--pairs{flex:0 0 auto}
+.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;scrollbar-width:auto;scrollbar-color:rgba(var(--v-theme-on-surface),.45) transparent;padding-right:2px}
+.seu-pair-list--scroll{max-height:120px}
+.seu-pair-list::-webkit-scrollbar{width:10px;height:10px}
+.seu-pair-list::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.10);border-radius:999px}
+.seu-pair-list::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.55);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.seu-pair-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.70)}
 .seu-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seu-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
 .seu-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -179,13 +187,19 @@ export function install(sdk) {
 .seu-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
 .seu-alert--warning{background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
 .seu-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
-.seu-wait{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);min-width:0}
+.seu-wait{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);min-width:0}
 .seu-wait>div{min-width:0;flex:1 1 auto;overflow:hidden}
 .seu-wait__name,.seu-wait__sub{display:block}
 .seu-wait__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .seu-wait__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .seu-wait__dur{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;flex-shrink:0}
-.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:210px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
+.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;scrollbar-width:auto;scrollbar-color:rgba(var(--v-theme-on-surface),.30) transparent;padding-right:2px;outline:none;scrollbar-gutter:stable}
+.seu-wait-list--scroll{max-height:150px}
+.seu-wait-list--scroll:focus-visible{box-shadow:0 0 0 2px rgba(var(--v-theme-primary),.35);border-radius:8px}
+.seu-wait-list::-webkit-scrollbar{width:10px;height:10px}
+.seu-wait-list::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.10);border-radius:999px}
+.seu-wait-list::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.55);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.seu-wait-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.45)}
 @media (max-width:860px){
 .seu-root{height:auto!important;flex:0 0 auto}
 .seu-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
@@ -370,10 +384,13 @@ export function install(sdk) {
       function renderConfig(snap) {
         const pairs = snap.dir_pairs || [];
         const lastRun = snap.last_run || {};
-        return h("div", { class: "seu-card" }, [
+        const scrollPairs = pairs.length > 2;
+        return h("div", { class: "seu-card seu-card--pairs" }, [
           h("div", { class: "seu-head" }, [
             h("span", { class: "seu-head__icon" }, [icon("mdi-tune-variant", 14)]),
             h("span", { class: "seu-head__title" }, "目录对应与策略"),
+            h("div", { class: "seu-spacer" }),
+            h("span", { class: "seu-chip seu-chip--outline" }, scrollPairs ? "目录对 " + pairs.length + " 组 · 可滚动" : "目录对 " + pairs.length + " 组"),
           ]),
           h("div", { class: "seu-body" }, [
             h("div", { class: "seu-kv" }, [
@@ -384,11 +401,11 @@ export function install(sdk) {
               kv("联动删除整理记录", snap.cleanup_history_enabled ? "已开启" : "未开启", snap.cleanup_history_enabled ? deleteScopeLabel(snap.cleanup_delete_scope) : "移动后不删除历史"),
               kv("最近运行", fmtTime(lastRun.time) || "—", "扫描 " + Number(lastRun.scanned || 0) + " · 等待 " + Number(lastRun.waiting || 0) + " · 移动 " + Number(lastRun.moved || 0) + " · 跳过 " + Number(lastRun.skipped || 0) + " · 失败 " + Number(lastRun.failed || 0)),
             ]),
-            h("div", { style: { marginTop: "8px", display: "grid", gap: "4px" } },
-              pairs.slice(0, 6).map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
+            h("div", { class: "seu-pair-list" + (pairs.length > 2 ? " seu-pair-list--scroll" : ""), tabIndex: pairs.length > 2 ? 0 : null, style: pairs.length > 2 ? { maxHeight: "120px" } : { maxHeight: "none" } },
+              pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
                 h("div", { style: { minWidth: 0 } }, [
                   h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
-                  h("div", { class: "seu-wait__sub" }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
+                  h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
                 ]),
                 h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
               ]))),
@@ -399,15 +416,16 @@ export function install(sdk) {
       function renderWaiting(snap) {
         const waiting = (snap.waiting || []);
         if (!waiting.length) return null;
+        const scrollable = waiting.length > 2;
         return h("div", { class: "seu-card seu-grow" }, [
           h("div", { class: "seu-head" }, [
             h("span", { class: "seu-head__icon" }, [icon("mdi-timer-sand", 14)]),
             h("span", { class: "seu-head__title" }, "保种等待中"),
             h("div", { class: "seu-spacer" }),
-            h("span", { class: "seu-chip seu-chip--outline" }, "共 " + waiting.length + " 个"),
+            h("span", { class: "seu-chip seu-chip--outline" }, scrollable ? "共 " + waiting.length + " 个 · 可滚动" : "共 " + waiting.length + " 个"),
           ]),
           h("div", { class: "seu-body" }, [
-            h("div", { class: "seu-wait-list" }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
+            h("div", { class: "seu-wait-list" + (scrollable ? " seu-wait-list--scroll" : ""), tabIndex: scrollable ? 0 : null }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
               h("div", { style: { minWidth: 0 } }, [
                 h("div", { class: "seu-wait__name" }, String(item.name || "-")),
                 h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
