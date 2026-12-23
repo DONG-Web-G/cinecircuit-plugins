@@ -158,9 +158,16 @@ export function install(sdk) {
 .seu-grid>*{min-width:0;min-height:0}
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 1 auto;min-height:0}
-.seu-col>.seu-card--pairs{flex:0 0 auto}
-.seu-col>.seu-card.seu-grow{flex:0 1 auto;min-height:0}
-.seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
+.seu-col>.seu-card--pairs{flex:0 1 auto;min-height:0}
+.seu-col>.seu-card--pairs .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.seu-col>.seu-card--pairs .seu-scrollshell{flex:0 1 auto;min-height:0}
+.seu-col>.seu-card--pairs .seu-pair-list{flex:0 1 auto;min-height:0}
+.seu-col>.seu-card.seu-grow,.seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
+.seu-col>.seu-card.seu-grow:not(.seu-records){min-height:150px}
+.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
+.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-scrollshell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait-list{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:none}
+.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait{flex:1 0 auto}
 .seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
 .seu-pair-list--scroll{max-height:120px}
 .seu-pair-list::-webkit-scrollbar{width:10px;height:10px}
@@ -204,18 +211,18 @@ export function install(sdk) {
 .seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;padding-right:2px;outline:none}
 .seu-scrollshell{position:relative;min-width:0;max-width:100%}
 .seu-scrollshell--pair{max-height:120px}
-.seu-scrollshell--wait{max-height:142px}
+.seu-scrollshell--wait{min-height:0}
 .seu-scrollshell>.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;min-width:0}
 .seu-scrollshell>.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;min-width:0}
 .seu-scrollshell--pair>.seu-pair-list{max-height:120px}
-.seu-scrollshell--wait>.seu-wait-list{max-height:142px}
+.seu-scrollshell--wait>.seu-wait-list{max-height:none}
 .seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
 .seu-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
 .seu-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .seu-scrollshell .seu-pair-list,.seu-scrollshell .seu-wait-list{scrollbar-width:none}
 .seu-scrollshell .seu-pair-list::-webkit-scrollbar,.seu-scrollshell .seu-wait-list::-webkit-scrollbar{width:0;height:0;display:none}
 .seu-scrollshell--pair>div.seu-pair-list,.seu-scrollshell--wait>div.seu-wait-list{padding-right:12px}
-.seu-wait-list--scroll{max-height:142px}
+.seu-wait-list--scroll{max-height:none}
 .seu-wait-list--scroll:focus-visible{box-shadow:0 0 0 2px rgba(var(--v-theme-primary),.35);border-radius:8px}
 .seu-wait-list::-webkit-scrollbar{width:10px;height:10px}
 .seu-wait-list::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.10);border-radius:999px}
@@ -273,7 +280,7 @@ export function install(sdk) {
         if (!el) return;
         const visible = el.clientHeight;
         const total = el.scrollHeight;
-        if (total <= visible + 1) { thumbRef.value = 0; thumbHRef.value = 100; return; }
+        if (total <= visible + 1) { thumbRef.value = 0; thumbHRef.value = 0; return; }
         const ratio = visible / total;
         thumbHRef.value = Math.max(18, Math.min(100, ratio * 100));
         const maxScroll = total - visible;
@@ -322,11 +329,18 @@ export function install(sdk) {
         }
       }
       function scrollThumbStyle(topRef, hRef) {
-        return { top: topRef.value + "%", height: hRef.value + "%" };
+        return { top: topRef.value + "%", height: hRef.value + "%", display: hRef.value > 0 ? null : "none" };
       }
 
-      onMounted(() => state.start());
-      if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
+      onMounted(() => {
+        state.start();
+        refreshThumbs();
+        if (typeof window !== "undefined") window.addEventListener("resize", refreshThumbs);
+      });
+      if (typeof onUnmounted === "function") onUnmounted(() => {
+        state.stop();
+        if (typeof window !== "undefined") window.removeEventListener("resize", refreshThumbs);
+      });
       // 数据或列表渲染后更新自定义滚动条滑块位置
       function refreshThumbs() {
         if (typeof requestAnimationFrame === "function") {
@@ -525,7 +539,6 @@ export function install(sdk) {
 
       function renderWaiting(snap) {
         const waiting = (snap.waiting || []);
-        if (!waiting.length) return null;
         const scrollable = waiting.length > 2;
         return h("div", { class: "seu-card seu-grow" }, [
           h("div", { class: "seu-head" }, [
@@ -542,13 +555,15 @@ export function install(sdk) {
                 tabIndex: scrollable ? 0 : null,
                 onScroll: onWaitScroll,
                 onWheel: onWaitScroll,
-              }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
-                h("div", { style: { minWidth: 0 } }, [
-                  h("div", { class: "seu-wait__name" }, String(item.name || "-")),
-                  h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
-                ]),
-                h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
-              ]))),
+              }, waiting.length
+                ? waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
+                    h("div", { style: { minWidth: 0 } }, [
+                      h("div", { class: "seu-wait__name" }, String(item.name || "-")),
+                      h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
+                    ]),
+                    h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
+                  ]))
+                : h("div", { class: "seu-empty" }, [icon("mdi-timer-sand", 22), h("span", null, "暂无等待中的保种任务")])),
               scrollable ? h("div", { class: "seu-thumbtrack" }, [
                 h("div", { class: "seu-thumb", style: scrollThumbStyle(waitThumb, waitThumbH), onMousedown: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH), onTouchstart: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH) }),
               ]) : null,
@@ -656,7 +671,7 @@ export function install(sdk) {
               ]),
               h("main", {
                 style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
-              }, body),
+              }, [h("div", { class: "seu-root" }, body)]),
             ],
           })],
         });
