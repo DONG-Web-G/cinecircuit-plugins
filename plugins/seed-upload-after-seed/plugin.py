@@ -566,11 +566,17 @@ def _cleanup_and_mark(
         keys = _state_history_keys(st)
         if not keys:
             continue
+        # 与 _find_moved_histories 保持一致：精确键匹配，再加完整任务名/末级目录名的兜底键，
+        # 否则靠兜底匹配删除的任务永远算不出 task_ids，无法标 done 而一直 pending。
+        match_keys = list(keys)
+        for extra in _state_fallback_keys(st):
+            if extra and extra not in match_keys:
+                match_keys.append(extra)
         task_ids = {
             int(item["id"])
             for item in all_matched
             if item.get("id") is not None
-            and _history_source_matches(item, keys, seed_roots, kind="local")
+            and _history_source_matches(item, match_keys, seed_roots, kind="local")
         }
         if task_ids and task_ids.issubset(all_deleted_ids) and bool(task_ids & deleted_ids):
             processed[key] = dict(st, cleanup="done")
@@ -633,15 +639,22 @@ def _state_fallback_keys(state: Dict[str, Any]) -> List[str]:
 
     与精确键分开使用：只有精确键零命中才启用此兜底，且仍走 _strict_prefix_match 的
     边界校验（不会退回到 <Title>.<Year> 那种宽泛前缀，避免误删同剧其他季）。
+    兜底键是“名称级”的（没有路径边界），所以对带集数/版本的媒体文件名做限制：
+    - 形如 SxxExx / Exx 的单集文件名作为兜底键时，可能匹配同剧其他集；
+    - 这里只把“内容本身就是任务目录/整季包”的名字作为兜底键（不含集数标记）。
     """
     keys: List[str] = []
+
+    def _looks_like_episode(name: str) -> bool:
+        return bool(re.search(r"(?i)(?:^|[.\s_\-\[\(])(?:s\d{1,2}[.\s_\-]?e\d{1,3}|e\d{2,3})(?:$|[.\s_\-\]\)])", name))
+
     name = str(state.get("name") or "").strip()
-    if name:
+    if name and not _looks_like_episode(name):
         keys.append(name)
     content_path = _norm_path(str(state.get("content_path") or "").rstrip("/"))
     if content_path and content_path.startswith("/"):
         base = os.path.basename(content_path)
-        if base and base not in keys:
+        if base and base not in keys and not _looks_like_episode(base):
             keys.append(base)
     return keys
 
@@ -1626,7 +1639,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
 
     manifest = manifest
     disabled_read_actions = ("page", "local-folders", "local_folders")
-    api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15, "cleanup_history": 120, "restore_config": 15}
+    api_action_timeouts = {"page": 20, "scan": 120, "clear_history": 15, "cleanup_history": 120, "force_cleanup": 15, "restore_config": 15}
 
     async def on_lifecycle(self, event: str, context: PluginContext, previous_version: str = "") -> None:
         del previous_version
@@ -1844,7 +1857,8 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                 state = dict(processed.get(key) or {})
                 if state.get("stage") == STAGE_MOVED:
                     if str(state.get("cleanup") or "") == "force":
-                        # 仅强制重试联动删除（清空 cleanup 标记，等扫描结束后由联动删除重新匹配），不重复走移动流程
+                        # 兼容旧数据：历史遗留的 force 标记清空（新版本 force_cleanup 直接写空字符串），
+                        # 等扫描结束后由联动删除重新匹配，不重复走移动流程
                         state = dict(state, cleanup="")
                         _save_task_state(context, key, state)
                         processed[key] = state
@@ -2158,17 +2172,19 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             )
             return {"success": True, "data": result}
         if action in {"force_cleanup", "cleanup_force"} and method == "POST":
-            # 强制重试联动删除：把 moved 任务的 cleanup 标记为 force（下次巡检/本次扫描会重新匹配），
+            # 强制重试联动删除：把 moved 任务的 cleanup 清空（让下次扫描重新进入 pending 匹配），
             # 用于此前因匹配不到/删除失败而停在 pending 的历史任务。
+            # 不写 "force" 标记：force 只在“任务仍在下载器”的循环里被清掉，
+            # 任务已删种/移出下载器时该标记永远清不掉。
             count = 0
             try:
                 processed = _load_processed(context)
                 for key, st in processed.items():
                     if not isinstance(st, dict) or st.get("stage") != STAGE_MOVED:
                         continue
-                    if str(st.get("cleanup") or "") in ("done", "force"):
+                    if str(st.get("cleanup") or "") == "done":
                         continue
-                    _save_task_state(context, key, dict(st, cleanup="force"))
+                    _save_task_state(context, key, dict(st, cleanup=""))
                     count += 1
             except Exception as err:  # noqa: BLE001
                 return {"success": False, "message": f"标记强制重试失败: {err}"}
