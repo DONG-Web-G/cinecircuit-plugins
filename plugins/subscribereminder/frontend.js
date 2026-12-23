@@ -70,10 +70,11 @@ export function install(sdk) {
 .srm-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
 .srm-alert--warning{background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
 .srm-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
-.srm-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035)}
+.srm-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);min-width:0}
+.srm-item>div{min-width:0;flex:1 1 auto;overflow:hidden}
 .srm-item__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .srm-item__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.srm-item-list{display:grid;gap:5px;max-height:160px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+.srm-item-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:160px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
 @media (max-width:860px){
 .srm-root{height:auto!important;flex:0 0 auto}
 .srm-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}

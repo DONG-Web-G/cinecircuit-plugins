@@ -65,10 +65,11 @@ export function install(sdk) {
 .qbc-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
 .qbc-alert--warning{background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
 .qbc-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
-.qbc-cand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035)}
+.qbc-cand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);min-width:0}
+.qbc-cand>div{min-width:0;flex:1 1 auto;overflow:hidden}
 .qbc-cand__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .qbc-cand__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.qbc-cand-list{display:grid;gap:5px;max-height:150px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+.qbc-cand-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:150px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
 @media (max-width:860px){
 .qbc-root{height:auto!important;flex:0 0 auto}
 .qbc-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}

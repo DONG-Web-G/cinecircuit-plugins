@@ -505,7 +505,7 @@ export function install(sdk) {
 .pts-detail__fields{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11px;line-height:1.4;margin-bottom:4px}
 .pts-detail__fields .ok{color:rgb(var(--v-theme-success))}
 .pts-detail__fields .bad{color:rgb(var(--v-theme-warning))}
-.pts-detail__levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:3px 10px;max-height:92px;overflow:auto;scrollbar-width:thin}
+.pts-detail__levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:3px 10px;max-height:92px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 .pts-lv{display:flex;align-items:flex-start;gap:5px;font-size:11px;line-height:1.35;min-width:0}
 .pts-lv__name{font-weight:600;white-space:nowrap}
 .pts-lv__req{color:rgba(var(--v-theme-on-surface),.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

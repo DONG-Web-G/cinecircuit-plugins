@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.9",
+        "version": "1.0.10",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -89,8 +89,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.9-0797345c912ea5dc.zip",
-      "sha256": "0797345c912ea5dc5d4cc550efdf0120055a644d4aa99befe8196d9323df62a9",
+      "package_url": "packages/qb-upload-cleanup-1.0.10-fcee38fa54b69381.zip",
+      "sha256": "fcee38fa54b69381e24b6ed8a9dd7689b8817f9b58ad66e8de09359ecf15cbca",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
@@ -504,7 +504,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.21",
+        "version": "1.0.22",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -570,8 +570,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.21-5c14ccd5844682b5.zip",
-      "sha256": "5c14ccd5844682b5947f5bcd5a51c353f50cef38d7e129f342fe06ce28cc119a",
+      "package_url": "packages/ptdepilermp-1.0.22-81f789d134638d7d.zip",
+      "sha256": "81f789d134638d7d6f498300071a537a8c5bb576578277b999451e769f3e3e87",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -724,7 +724,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.12",
+        "version": "1.0.13",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -852,8 +852,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.12-480ef4ca96cfc371.zip",
-      "sha256": "480ef4ca96cfc371b7a845a8af488994b325e897f6ace04bcbcc5c967bcc3d1e",
+      "package_url": "packages/subscribereminder-1.0.13-f67e2d71c77a0ded.zip",
+      "sha256": "f67e2d71c77a0ded32cf73ecf392e131b494212d26e1028dad95b9202d1a09b4",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
@@ -2333,7 +2333,7 @@
       "manifest": {
         "id": "subscribeassistantenhanced",
         "name": "订阅助手（增强版）",
-        "version": "0.8.1.13",
+        "version": "0.8.1.14",
         "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
         "icon": "mdi-format-list-checks",
         "api_version": 2,
@@ -3327,8 +3327,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.13-98390266adc24477.zip",
-      "sha256": "98390266adc244775527b26f1d4f3533c3d1ddbc39e6c19b295129ebdc2e2fc6",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1.14-e4850835238b145f.zip",
+      "sha256": "e4850835238b145f19da4e2f0cb11c82e71cb722c7d79c104ca8ba39b94a99e1",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
@@ -3338,7 +3338,7 @@
       "manifest": {
         "id": "seed-upload-after-seed",
         "name": "保种到期移到 115 上传目录",
-        "version": "1.6.16",
+        "version": "1.6.17",
         "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
@@ -3501,8 +3501,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.6.16-0ad20171d9de3968.zip",
-      "sha256": "0ad20171d9de3968f7c12830c96f6975fc2c657cd98c075fa0583447259b0936",
+      "package_url": "packages/seed-upload-after-seed-1.6.17-30c3d502502bee36.zip",
+      "sha256": "30c3d502502bee360f0de3bac320df926e561cc8a9aefe0a9c4215ecf9061665",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"

@@ -572,10 +572,11 @@ export function install(sdk) {
 .sas-dot--off{background:rgba(var(--v-theme-on-surface),.22)}
 .sas-dot--mode{background:rgb(var(--v-theme-primary))}
 .sas-domain__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sas-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035)}
+.sas-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);min-width:0}
+.sas-item>div{min-width:0;flex:1 1 auto;overflow:hidden}
 .sas-item__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sas-item__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.sas-item-list{display:grid;gap:5px;max-height:130px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+.sas-item-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:130px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
 .sas-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .sas-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
 .sas-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
