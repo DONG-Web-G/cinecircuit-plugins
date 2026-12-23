@@ -483,7 +483,13 @@ export function install(sdk) {
 .pts-fbtn--success.pts-fbtn--active{background:rgba(var(--v-theme-success),.14);color:rgb(var(--v-theme-success));border-color:rgba(var(--v-theme-success),.35)}
 .pts-fbtn--warning.pts-fbtn--active{background:rgba(var(--v-theme-warning),.16);color:rgb(var(--v-theme-warning));border-color:rgba(var(--v-theme-warning),.35)}
 .pts-fbtn__count{font-size:10px;font-weight:700;opacity:.75}
-.pts-tablewrap{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
+.pts-tablewrap{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:none;border-top:1px solid rgba(var(--v-theme-on-surface),.10);padding-right:12px}
+.pts-tablewrap::-webkit-scrollbar{width:0;height:0;display:none}
+.pts-scrollshell{position:relative;flex:1 1 auto;min-height:0;max-width:100%;display:flex;flex-direction:column;overflow:hidden}
+.pts-scrollshell>.pts-tablewrap{flex:1 1 auto;min-height:0}
+.pts-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
+.pts-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
+.pts-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .pts-table{width:100%;border-collapse:collapse;font-size:12px}
 .pts-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
 .pts-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle}
@@ -556,6 +562,65 @@ export function install(sdk) {
       const activeFilter = ref("all");
       const activeSort = ref("retention");
       const expandedSite = ref("");
+      const tableScroll = ref(null);
+      const tableThumb = ref(0);
+      const tableThumbH = ref(100);
+
+      function updateTableThumb(el) {
+        if (!el) return;
+        const visible = el.clientHeight;
+        const total = el.scrollHeight;
+        if (total <= visible + 1) { tableThumb.value = 0; tableThumbH.value = 100; return; }
+        const ratio = visible / total;
+        tableThumbH.value = Math.max(18, Math.min(100, ratio * 100));
+        const maxScroll = total - visible;
+        const travel = 100 - tableThumbH.value;
+        tableThumb.value = maxScroll > 0 ? (el.scrollTop / maxScroll) * travel : 0;
+      }
+      function onTableScroll(ev) {
+        const t = ev && (ev.currentTarget || ev.target);
+        updateTableThumb((t && typeof t.scrollTop === "number") ? t : tableScroll.value);
+      }
+      function tableThumbDrag(ev) {
+        const el = tableScroll.value;
+        const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
+        if (!el || !track) return;
+        ev.preventDefault();
+        const rect = track.getBoundingClientRect();
+        if (!rect.height) return;
+        const startY = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) || 0;
+        const startTop = tableThumb.value || 0;
+        const move = (e2) => {
+          const y = (e2.touches && e2.touches[0] ? e2.touches[0].clientY : e2.clientY) || 0;
+          const deltaPct = ((y - startY) / rect.height) * 100;
+          const maxTop = Math.max(0, 100 - (tableThumbH.value || 10));
+          const next = Math.max(0, Math.min(maxTop, startTop + deltaPct));
+          const maxScroll = el.scrollHeight - el.clientHeight;
+          el.scrollTop = maxScroll > 0 ? (next / maxTop) * maxScroll : 0;
+          updateTableThumb(el);
+        };
+        const end = () => {
+          if (typeof window !== "undefined") {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", end);
+            window.removeEventListener("touchmove", move);
+            window.removeEventListener("touchend", end);
+          }
+        };
+        if (typeof window !== "undefined") {
+          window.addEventListener("mousemove", move);
+          window.addEventListener("mouseup", end);
+          window.addEventListener("touchmove", move, { passive: false });
+          window.addEventListener("touchend", end);
+        }
+      }
+      function tableThumbStyle() {
+        return { top: tableThumb.value + "%", height: tableThumbH.value + "%" };
+      }
+      function refreshTableThumb() {
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => updateTableThumb(tableScroll.value));
+        else updateTableThumb(tableScroll.value);
+      }
 
       async function load() {
         loading.value = true;
@@ -761,7 +826,14 @@ export function install(sdk) {
             h("span", { class: "pts-chip pts-chip--outline" }, "显示 " + list.length + " / " + rows.value.length),
           ]),
           h("div", { class: "pts-body", style: { display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto", padding: "8px 0 0" } }, [
-            list.length ? h("div", { class: "pts-tablewrap" }, [
+            list.length ? h("div", { class: "pts-scrollshell" }, [
+              h("div", {
+                class: "pts-tablewrap",
+                ref: tableScroll,
+                tabIndex: 0,
+                onScroll: onTableScroll,
+                onWheel: onTableScroll,
+              }, [
               h("table", { class: "pts-table" }, [
                 h("thead", null, [h("tr", null, cols.map((c) => h("th", null, c)))]),
                 h("tbody", null, list.map((row) => {
@@ -781,6 +853,10 @@ export function install(sdk) {
                     isMobile ? null : h("td", null, [h("div", { class: "pts-time" }, fmtTime(row.update_text))]),
                   ]);
                 })),
+              ]),
+              ]),
+              h("div", { class: "pts-thumbtrack" }, [
+                h("div", { class: "pts-thumb", style: tableThumbStyle(), onMousedown: tableThumbDrag, onTouchstart: tableThumbDrag }),
               ]),
             ]) : h("div", { class: "pts-empty" }, [icon("mdi-shield-off-outline", 26), h("span", null, loading.value ? "正在计算保号状态…" : "当前筛选没有站点")]),
             openRow ? renderDetail(openRow) : null,
@@ -807,7 +883,18 @@ export function install(sdk) {
         ]);
       }
 
-      onMounted(load);
+      onMounted(() => {
+        load();
+        refreshTableThumb();
+        if (typeof window !== "undefined") window.addEventListener("resize", refreshTableThumb);
+      });
+      if (typeof onUnmounted === "function") onUnmounted(() => {
+        if (typeof window !== "undefined") window.removeEventListener("resize", refreshTableThumb);
+      });
+      const watchFn = sdk.vue && sdk.vue.watch;
+      if (typeof watchFn === "function") {
+        try { watchFn([filteredRows, loading, expandedSite], () => refreshTableThumb(), { flush: "post" }); } catch (e) {}
+      }
 
       return () => {
         const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
