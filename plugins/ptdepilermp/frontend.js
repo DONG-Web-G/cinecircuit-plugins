@@ -487,7 +487,8 @@ export function install(sdk) {
 .pts-tablewrap::-webkit-scrollbar{width:0;height:0;display:none}
 .pts-scrollshell{position:relative;flex:1 1 auto;min-height:0;max-width:100%;display:flex;flex-direction:column;overflow:hidden}
 .pts-scrollshell>.pts-tablewrap{flex:1 1 auto;min-height:0}
-.pts-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
+.pts-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s}
+.pts-scrollshell--active .pts-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
 .pts-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
 .pts-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .pts-table{width:100%;border-collapse:collapse;font-size:12px}
@@ -577,15 +578,29 @@ export function install(sdk) {
         const travel = 100 - tableThumbH.value;
         tableThumb.value = maxScroll > 0 ? (el.scrollTop / maxScroll) * travel : 0;
       }
+      let tableThumbTimer = null;
+      function showTableThumb() {
+        const shell = tableScroll.value && typeof tableScroll.value.closest === "function"
+          ? tableScroll.value.closest(".pts-scrollshell") : null;
+        if (!shell || !shell.classList) return;
+        shell.classList.add("pts-scrollshell--active");
+        if (tableThumbTimer) clearTimeout(tableThumbTimer);
+        tableThumbTimer = setTimeout(() => {
+          shell.classList.remove("pts-scrollshell--active");
+          tableThumbTimer = null;
+        }, 900);
+      }
       function onTableScroll(ev) {
         const t = ev && (ev.currentTarget || ev.target);
         updateTableThumb((t && typeof t.scrollTop === "number") ? t : tableScroll.value);
+        showTableThumb();
       }
       function tableThumbDrag(ev) {
         const el = tableScroll.value;
         const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
         if (!el || !track) return;
         ev.preventDefault();
+        showTableThumb();
         const rect = track.getBoundingClientRect();
         if (!rect.height) return;
         const startY = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) || 0;
@@ -598,8 +613,10 @@ export function install(sdk) {
           const maxScroll = el.scrollHeight - el.clientHeight;
           el.scrollTop = maxScroll > 0 ? (next / maxTop) * maxScroll : 0;
           updateTableThumb(el);
+          showTableThumb();
         };
         const end = () => {
+          showTableThumb();
           if (typeof window !== "undefined") {
             window.removeEventListener("mousemove", move);
             window.removeEventListener("mouseup", end);
@@ -889,6 +906,7 @@ export function install(sdk) {
         if (typeof window !== "undefined") window.addEventListener("resize", refreshTableThumb);
       });
       if (typeof onUnmounted === "function") onUnmounted(() => {
+        if (tableThumbTimer) clearTimeout(tableThumbTimer);
         if (typeof window !== "undefined") window.removeEventListener("resize", refreshTableThumb);
       });
       const watchFn = sdk.vue && sdk.vue.watch;

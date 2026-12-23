@@ -216,7 +216,8 @@ export function install(sdk) {
 .seu-scrollshell>.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;min-width:0}
 .seu-scrollshell--pair>.seu-pair-list{max-height:120px}
 .seu-scrollshell--wait>.seu-wait-list{max-height:none}
-.seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
+.seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s}
+.seu-scrollshell--active .seu-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
 .seu-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
 .seu-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .seu-scrollshell .seu-pair-list,.seu-scrollshell .seu-wait-list{scrollbar-width:none}
@@ -292,14 +293,31 @@ export function install(sdk) {
         const t = ev && (ev.currentTarget || ev.target);
         return (t && typeof t.scrollTop === "number") ? t : (fallbackRef && fallbackRef.value) || null;
       }
-      function onPairScroll(ev) { updateThumb(scrollEl(ev, pairScroll), pairThumb, pairThumb, pairThumbH); }
-      function onWaitScroll(ev) { updateThumb(scrollEl(ev, waitScroll), waitThumb, waitThumb, waitThumbH); }
-      function onRecordScroll(ev) { updateThumb(scrollEl(ev, recordScroll), recordThumb, recordThumb, recordThumbH); }
+      const thumbTimers = new WeakMap();
+      const activeThumbTimers = new Set();
+      function showThumb(el) {
+        const shell = el && typeof el.closest === "function" ? el.closest(".seu-scrollshell") : null;
+        if (!shell || !shell.classList) return;
+        shell.classList.add("seu-scrollshell--active");
+        const prev = thumbTimers.get(shell);
+        if (prev) { clearTimeout(prev); activeThumbTimers.delete(prev); }
+        const timer = setTimeout(() => {
+          shell.classList.remove("seu-scrollshell--active");
+          thumbTimers.delete(shell);
+          activeThumbTimers.delete(timer);
+        }, 900);
+        thumbTimers.set(shell, timer);
+        activeThumbTimers.add(timer);
+      }
+      function onPairScroll(ev) { const el = scrollEl(ev, pairScroll); updateThumb(el, pairThumb, pairThumb, pairThumbH); showThumb(el); }
+      function onWaitScroll(ev) { const el = scrollEl(ev, waitScroll); updateThumb(el, waitThumb, waitThumb, waitThumbH); showThumb(el); }
+      function onRecordScroll(ev) { const el = scrollEl(ev, recordScroll); updateThumb(el, recordThumb, recordThumb, recordThumbH); showThumb(el); }
       function thumbDrag(ev, elRef, topRef, hRef) {
         const el = elRef && elRef.value;
         const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
         if (!el || !track) return;
         ev.preventDefault();
+        showThumb(el);
         const rect = track.getBoundingClientRect();
         if (!rect.height) return;
         const startY = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) || 0;
@@ -312,8 +330,10 @@ export function install(sdk) {
           const maxScroll = el.scrollHeight - el.clientHeight;
           el.scrollTop = maxScroll > 0 ? (next / maxTop) * maxScroll : 0;
           updateThumb(el, topRef, topRef, hRef);
+          showThumb(el);
         };
         const end = () => {
+          showThumb(el);
           if (typeof window !== "undefined") {
             window.removeEventListener("mousemove", move);
             window.removeEventListener("mouseup", end);
@@ -339,6 +359,8 @@ export function install(sdk) {
       });
       if (typeof onUnmounted === "function") onUnmounted(() => {
         state.stop();
+        activeThumbTimers.forEach((t) => clearTimeout(t));
+        activeThumbTimers.clear();
         if (typeof window !== "undefined") window.removeEventListener("resize", refreshThumbs);
       });
       // 数据或列表渲染后更新自定义滚动条滑块位置
