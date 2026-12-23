@@ -78,6 +78,57 @@ SEARCH_TYPES = {
 PAGE_SIZE = 20
 CATALOG_URL = "https://api.bilibili.com/pgc/season/index/result"
 SEARCH_URL = "https://api.bilibili.com/x/web-interface/search/type"
+
+BILI_HOME = "https://www.bilibili.com/"
+
+
+def _buvid_id(context: PluginContext) -> str:
+    """获取（缓存）buvid3 cookie：B 站搜索接口在无 buvid 时高频请求容易返回 412。"""
+    key = "bili-buvid:v1"
+    cached = _cached(context, key)
+    value = str((cached or {}).get("data") or "") if isinstance(cached, dict) else ""
+    if value and time.time() - float((cached or {}).get("time") or 0) < 3 * 86400:
+        return value
+    return ""
+
+
+def _remember_buvid(context: PluginContext, value: str) -> None:
+    if value:
+        _remember(context, "bili-buvid:v1", {"time": time.time(), "data": value}, 3 * 86400)
+
+
+async def _fetch_with_buvid(context: PluginContext, url: str, params: dict[str, Any], headers: dict[str, str]) -> "httpx.Response":
+    """请求 B 站接口：带 buvid3 Cookie，若仍遇到 412 则以新 buvid 重试一次。"""
+    buvid = _buvid_id(context)
+    headers_with_cookie = dict(headers)
+    async with http_client(timeout=12, follow_redirects=True) as client:
+        if not buvid:
+            try:
+                home = await client.get(BILI_HOME, headers=headers)
+                buvid = home.cookies.get("buvid3") or ""
+                _remember_buvid(context, buvid)
+            except Exception:  # noqa: BLE001
+                buvid = ""
+        if buvid:
+            headers_with_cookie["Cookie"] = f"buvid3={buvid}"
+        for attempt in range(2):
+            resp = await client.get(url, params=params, headers=headers_with_cookie)
+            if resp.status_code == 412 and attempt == 0:
+                # 412 风控：清掉旧 buvid 重新匿名获取后重试一次
+                try:
+                    home = await client.get(BILI_HOME, headers=headers)
+                    buvid = home.cookies.get("buvid3") or buvid
+                    _remember_buvid(context, buvid)
+                    headers_with_cookie["Cookie"] = f"buvid3={buvid}"
+                except Exception:  # noqa: BLE001
+                    pass
+                await asyncio.sleep(1.2)
+                continue
+            resp.raise_for_status()
+            return resp
+    return resp
+
+
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -248,10 +299,8 @@ class BilibiliExplorePlugin(PluginBase):
             "order": int(sort_value),
             "sort": 0,
         }
-        async with http_client(timeout=12, follow_redirects=True) as client:
-            resp = await client.get(CATALOG_URL, params=params, headers=HEADERS)
-            resp.raise_for_status()
-            payload = resp.json()
+        resp = await _fetch_with_buvid(context, CATALOG_URL, params, HEADERS)
+        payload = resp.json()
         if payload.get("code") != 0:
             raise ValueError(f"哔哩哔哩片库请求失败: {payload.get('message') or payload.get('code')}")
         data = payload.get("data") or {}
@@ -304,10 +353,8 @@ class BilibiliExplorePlugin(PluginBase):
             "page": page,
             "page_size": PAGE_SIZE,
         }
-        async with http_client(timeout=12, follow_redirects=True) as client:
-            resp = await client.get(SEARCH_URL, params=params, headers=HEADERS)
-            resp.raise_for_status()
-            payload = resp.json()
+        resp = await _fetch_with_buvid(context, SEARCH_URL, params, HEADERS)
+        payload = resp.json()
         if payload.get("code") != 0:
             raise ValueError("哔哩哔哩搜索接口暂时不可用，请清空关键词后浏览片库")
         data = payload.get("data") or {}

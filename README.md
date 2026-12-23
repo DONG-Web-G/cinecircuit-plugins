@@ -21,7 +21,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | person-meta | 演职人员刮削 | 1.1.22 |
 | emby-meta-refresh | Emby元数据刷新 | 1.2.19 |
 | nexusinvitee | 后宫管理系统 | 1.0.36 |
-| bilibili-explore | B站探索 | 1.0.15 |
+| bilibili-explore | B站探索 | 1.0.16 |
 | magicflow | 魔流 | 1.1.26 |
 | subscribeassistantenhanced | 订阅助手（增强版） | 0.8.1.27 |
 | seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.6.51 |

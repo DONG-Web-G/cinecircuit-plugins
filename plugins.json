@@ -2181,7 +2181,7 @@
       "manifest": {
         "id": "bilibili-explore",
         "name": "B站探索",
-        "version": "1.0.15",
+        "version": "1.0.16",
         "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
         "icon": "mdi-television-classic",
         "api_version": 2,
@@ -2267,8 +2267,8 @@
           }
         ]
       },
-      "package_url": "packages/bilibili-explore-1.0.15-3b8b26c0aed7bb73.zip",
-      "sha256": "3b8b26c0aed7bb735ba1d4e35d8f9cae408ec19ec825f0ece7f05a1354ab4888",
+      "package_url": "packages/bilibili-explore-1.0.16-a5c79fb6148907c8.zip",
+      "sha256": "a5c79fb6148907c860e782d74ff10199c1f1d51b864679573ed01bc4bcc7b121",
       "documentation": {
         "readme": "plugins/bilibili-explore/README.md",
         "changelog": "plugins/bilibili-explore/CHANGELOG.md"
