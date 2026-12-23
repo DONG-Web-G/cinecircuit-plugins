@@ -59,7 +59,7 @@ function deepJson0(v, depth) {
 const json = deepJson0(callSlots(vnode));
 const card = callSlots(vnode)[0];
 const cardKids = callSlots(card);
-const pageDiv = cardKids.find((x) => x && x.t === "div" && x.p && x.p.style && x.p.style.overflowY);
+const pageDiv = cardKids.find((x) => x && x.t === "div" && x.p && x.p.style && (x.p.style.overflowY || x.p.style.overflow));
 if (!pageDiv) { console.log("MISSING page container"); process.exit(1); }
 const pageNode = callSlots(pageDiv)[0];
 if (!pageNode || !pageNode.t || pageNode.t.name !== "HdhavenSigninPage") { console.log("MISSING page component"); process.exit(1); }
@@ -75,7 +75,7 @@ function deepJson(v, depth) {
   return "{" + Object.keys(v).map((k) => JSON.stringify(k) + ":" + deepJson(v[k], depth + 1)).join(",") + "}";
 }
 const pageOut = deepJson(pageRender());
-for (const needle of ["tester", "1234", "普通签到成功", "最近运行记录", "立即签到", "签到记录"]) {
+for (const needle of ["tester", "1234", "普通签到成功", "运行记录", "今日已签到", "签到记录", "签到日历", "连续签到", "保号期限", "运行状态"]) {
   if (!pageOut.includes(needle)) { console.log("MISSING in page", needle); process.exit(1); }
 }
 for (const needle of ["栖影签到", "栖影 HDHaven 每日签到"]) {

@@ -20,12 +20,12 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | media-server-refresh | 媒体库服务器刷新 | 1.1.7 |
 | person-meta | 演职人员刮削 | 1.1.10 |
 | emby-meta-refresh | Emby元数据刷新 | 1.2.7 |
-| nexusinvitee | 后宫管理系统 | 1.0.8 |
+| nexusinvitee | 后宫管理系统 | 1.0.9 |
 | bilibili-explore | B站探索 | 1.0.3 |
 | magicflow | 魔流 | 1.1.13 |
 | subscribeassistantenhanced | 订阅助手（增强版） | 0.8.1.12 |
-| seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.6.13 |
-| hdhavensignin | 栖影签到 | 1.3.3 |
+| seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.6.15 |
+| hdhavensignin | 栖影签到 | 1.3.4 |
 <!-- PLUGIN-TABLE-END -->
 
 ## 目录结构

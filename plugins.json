@@ -3510,7 +3510,7 @@
       "manifest": {
         "id": "hdhavensignin",
         "name": "栖影签到",
-        "version": "1.3.3",
+        "version": "1.3.4",
         "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
         "icon": "mdi-movie-open-outline",
         "api_version": 2,
@@ -3680,8 +3680,8 @@
         "navigation": {},
         "jobs": []
       },
-      "package_url": "packages/hdhavensignin-1.3.3-ae536d438fee6e68.zip",
-      "sha256": "ae536d438fee6e68c51c08be1a156af7b60ec8880e900955153cc4e89f228d5f",
+      "package_url": "packages/hdhavensignin-1.3.4-c348f6a619459b52.zip",
+      "sha256": "c348f6a619459b5292e1231c2d38a822757abf81478b3ff94d641104798e24e8",
       "documentation": {
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"
