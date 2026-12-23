@@ -1,7 +1,7 @@
 {
   "id": "subscribereminder",
   "name": "订阅提醒",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "推送当天订阅更新内容。",
   "icon": "mdi-bell-ring-outline",
   "api_version": 1,
@@ -31,6 +31,14 @@
         "label": "启用插件",
         "default": false,
         "icon": "mdi-power"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "run_once",

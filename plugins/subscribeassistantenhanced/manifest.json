@@ -1,7 +1,7 @@
 {
   "id": "subscribeassistantenhanced",
   "name": "订阅助手（增强版）",
-  "version": "0.8.1.14",
+  "version": "0.8.1.15",
   "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
   "icon": "mdi-format-list-checks",
   "api_version": 2,
@@ -105,6 +105,14 @@
         "default": false,
         "icon": "mdi-tune-variant",
         "section": "global"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "notify",

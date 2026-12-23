@@ -1,7 +1,7 @@
 {
   "id": "hdhavensignin",
   "name": "栖影签到",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
   "icon": "mdi-movie-open-outline",
   "api_version": 2,
@@ -34,6 +34,14 @@
         "description": "按签到时间自动执行每日签到",
         "section": "基础设置",
         "icon": "mdi-power"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "notification_enabled",

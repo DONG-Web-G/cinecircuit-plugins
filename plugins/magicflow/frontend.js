@@ -212,6 +212,212 @@ try {
 </body></html>`;
 }
 
+// === CineCircuit unified dashboard widget runtime ===
+const __DW_CSS = `
+.magicflow-dw,.magicflow-dw *{box-sizing:border-box}
+.magicflow-dw{width:100%;min-width:0;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums;container-type:inline-size}
+.magicflow-dw-card{position:relative;border-radius:14px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:radial-gradient(120% 160% at 0% 0%,rgba(var(--v-theme-primary),.10),rgba(var(--v-theme-primary),0) 52%),rgb(var(--v-theme-surface));overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.03)}
+.magicflow-dw-head{display:flex;align-items:center;gap:8px;padding:10px 12px 9px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.07);min-width:0}
+.magicflow-dw-ico{width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(140deg,rgba(var(--v-theme-primary),.22),rgba(var(--v-theme-primary),.07));color:rgb(var(--v-theme-primary))}
+.magicflow-dw-title{min-width:0;flex:0 1 auto}
+.magicflow-dw-name{font-size:13.5px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.magicflow-dw-spacer{flex:1 1 auto;min-width:2px}
+.magicflow-dw-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:650;line-height:1.45;white-space:nowrap;flex:0 0 auto;background:rgba(var(--v-theme-on-surface),.07);color:rgba(var(--v-theme-on-surface),.68)}
+.magicflow-dw-chip--primary{background:rgba(var(--v-theme-primary),.13);color:rgb(var(--v-theme-primary))}
+.magicflow-dw-chip--success{background:rgba(var(--v-theme-success),.13);color:rgb(var(--v-theme-success))}
+.magicflow-dw-chip--warning{background:rgba(var(--v-theme-warning),.15);color:rgb(var(--v-theme-warning))}
+.magicflow-dw-chip--error{background:rgba(var(--v-theme-error),.13);color:rgb(var(--v-theme-error))}
+.magicflow-dw-btn{width:26px;height:26px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.12);background:rgba(var(--v-theme-on-surface),.035);color:rgba(var(--v-theme-on-surface),.68);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none;flex:0 0 auto;padding:0;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.magicflow-dw-btn:hover{background:rgba(var(--v-theme-primary),.10);border-color:rgba(var(--v-theme-primary),.40);color:rgb(var(--v-theme-primary))}
+.magicflow-dw-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:9px 12px}
+.magicflow-dw-metric{min-width:0;padding:7px 9px;border-radius:10px;background:rgba(var(--v-theme-on-surface),.035);border:1px solid rgba(var(--v-theme-on-surface),.08)}
+.magicflow-dw-metric--success{background:rgba(var(--v-theme-success),.07);border-color:rgba(var(--v-theme-success),.18)}
+.magicflow-dw-metric--warning{background:rgba(var(--v-theme-warning),.08);border-color:rgba(var(--v-theme-warning),.20)}
+.magicflow-dw-metric--error{background:rgba(var(--v-theme-error),.07);border-color:rgba(var(--v-theme-error),.18)}
+.magicflow-dw-metric__label{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.60);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-metric__value{font-size:17px;font-weight:800;line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-metric__hint{font-size:10px;color:rgba(var(--v-theme-on-surface),.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-shell{position:relative;min-width:0;overflow:hidden}
+.magicflow-dw-rows{max-height:164px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:0 12px}
+.magicflow-dw-rows::-webkit-scrollbar{width:0;height:0;display:none}
+.magicflow-dw-track{position:absolute;top:3px;right:3px;bottom:3px;width:7px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:2;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s}
+.magicflow-dw-shell--active .magicflow-dw-track{opacity:1;visibility:visible;transition:opacity .12s ease}
+.magicflow-dw-thumb{position:absolute;left:0;width:7px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.40);pointer-events:auto;cursor:grab;min-height:16px}
+.magicflow-dw-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
+.magicflow-dw-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 0;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);font-size:12px}
+.magicflow-dw-row:last-child{border-bottom:0}
+.magicflow-dw-row__main{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-row__sub{flex:0 1 auto;max-width:44%;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.50);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-row__val{flex:0 0 auto;font-weight:700;font-size:11.5px;white-space:nowrap}
+.magicflow-dw-text--primary{color:rgb(var(--v-theme-primary))}
+.magicflow-dw-text--success{color:rgb(var(--v-theme-success))}
+.magicflow-dw-text--warning{color:rgb(var(--v-theme-warning))}
+.magicflow-dw-text--error{color:rgb(var(--v-theme-error))}
+.magicflow-dw-text--muted{color:rgba(var(--v-theme-on-surface),.55)}
+.magicflow-dw-empty{padding:20px 12px;text-align:center;font-size:12px;color:rgba(var(--v-theme-on-surface),.55)}
+.magicflow-dw-error{padding:8px 12px;font-size:11.5px;color:rgb(var(--v-theme-error));background:rgba(var(--v-theme-error),.08)}
+.magicflow-dw-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 12px;border-top:1px solid rgba(var(--v-theme-on-surface),.07);font-size:10.5px;color:rgba(var(--v-theme-on-surface),.52);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.magicflow-dw-extra{padding:0 12px 10px}
+@container (max-width:520px){.magicflow-dw-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.magicflow-dw-row__sub{max-width:32%}}
+@media(max-width:720px){.magicflow-dw-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.magicflow-dw-row__sub{max-width:32%}}
+`;
+function __dwEnsureStyle(prefix, css) {
+  if (typeof document === "undefined") return;
+  const id = "cc-dw-style-" + prefix;
+  if (document.getElementById(id)) return;
+  const el = document.createElement("style");
+  el.id = id;
+  el.textContent = String(css).split("magicflow").join(prefix);
+  document.head.appendChild(el);
+}
+function __dwConfigGate(sdk, pluginId) {
+  const on = sdk.vue.ref(false);
+  if (typeof window !== "undefined") {
+    if (!window.__ccDwPluginsPromise) {
+      window.__ccDwPluginsPromise = Promise.resolve()
+        .then(() => sdk.request("/plugins/"))
+        .catch(() => ({ items: [] }));
+    }
+    window.__ccDwPluginsPromise.then((res) => {
+      const items = (res && res.items) || [];
+      const mine = items.find((x) => x && x.id === pluginId);
+      on.value = !!(mine && mine.config && mine.config.dashboard_widget === true);
+    });
+  }
+  return on;
+}
+function __dwCreateWidget(sdk, opts) {
+  const { defineComponent, h, ref, onMounted, onUnmounted } = sdk.vue;
+  const VIcon = sdk.vue.resolveComponent("VIcon");
+  const ico = (name, size) => h(VIcon, { icon: name, size: size || 15 });
+  const P = opts.prefix;
+  let timer = null;
+  return defineComponent({
+    name: opts.name,
+    props: { context: { type: Object, required: false } },
+    setup() {
+      const data = ref(null);
+      const error = ref("");
+      const loading = ref(false);
+      const top = ref(0);
+      const height = ref(0);
+      const timerHide = { id: null };
+      function updateThumb(ev) {
+        const el = (ev && (ev.currentTarget || ev.target)) || (opts.rowsRef && opts.rowsRef.value);
+        if (!el) return;
+        const visible = el.clientHeight;
+        const total = el.scrollHeight;
+        if (total <= visible + 1) { top.value = 0; height.value = 0; return; }
+        height.value = Math.max(18, Math.min(100, (visible / total) * 100));
+        top.value = (el.scrollTop / (total - visible)) * (100 - height.value);
+        const shell = el.closest && el.closest("." + P + "-dw-shell");
+        if (shell) {
+          shell.classList.add(P + "-dw-shell--active");
+          if (timerHide.id) clearTimeout(timerHide.id);
+          timerHide.id = setTimeout(() => shell.classList.remove(P + "-dw-shell--active"), 900);
+        }
+      }
+      async function load() {
+        loading.value = true;
+        try {
+          const res = await opts.fetch();
+          data.value = opts.normalize ? opts.normalize(res) : ((res && res.data) || res || {});
+          error.value = "";
+        } catch (e) {
+          error.value = String((e && e.message) || e || "加载失败");
+        } finally {
+          loading.value = false;
+        }
+      }
+      onMounted(() => {
+        __dwEnsureStyle(P, __DW_CSS);
+        load();
+        if (opts.interval) timer = setInterval(load, opts.interval);
+      });
+      onUnmounted(() => { if (timer) clearInterval(timer); if (timerHide.id) clearTimeout(timerHide.id); });
+      return () => {
+        const d = data.value || {};
+        const metrics = (opts.metrics ? opts.metrics(d) : []) || [];
+        const rows = (opts.rows ? opts.rows(d) : []) || [];
+        const chips = (opts.chips ? opts.chips(d) : []) || [];
+        const foot = opts.footer ? opts.footer(d) : "";
+        return h("div", { class: P + "-dw" }, [
+          h("div", { class: P + "-dw-card" }, [
+            h("div", { class: P + "-dw-head" }, [
+              h("span", { class: P + "-dw-ico" }, [ico(opts.icon, 15)]),
+              h("div", { class: P + "-dw-title" }, [
+                h("div", { class: P + "-dw-name" }, opts.title),
+                h("div", { class: P + "-dw-sub" }, opts.subtitle ? String(opts.subtitle(d) || "") : ""),
+              ]),
+              h("div", { class: P + "-dw-spacer" }),
+              ...chips.map((c) => h("span", { class: P + "-dw-chip " + P + "-dw-chip--" + (c.tone || "default") }, String(c.text))),
+              h("button", { type: "button", class: P + "-dw-btn", title: "刷新数据", onClick: load }, [ico("mdi-refresh", 13)]),
+              h("a", { class: P + "-dw-btn", href: "#/plugin-" + opts.id, title: "插件设置" }, [ico("mdi-cog-outline", 13)]),
+            ]),
+            metrics.length ? h("div", { class: P + "-dw-metrics" }, metrics.map((m) =>
+              h("div", { class: P + "-dw-metric" + (m.tone ? " " + P + "-dw-metric--" + m.tone : "") }, [
+                h("div", { class: P + "-dw-metric__label" }, String(m.label)),
+                h("div", { class: P + "-dw-metric__value" }, String(m.value == null ? "-" : m.value)),
+                m.hint ? h("div", { class: P + "-dw-metric__hint" }, String(m.hint)) : null,
+              ])
+            )) : null,
+            error.value ? h("div", { class: P + "-dw-error" }, error.value) : null,
+            opts.extra ? h("div", { class: P + "-dw-extra" }, [opts.extra(d, load)]) : null,
+            h("div", { class: P + "-dw-shell" }, [
+              rows.length ? h("div", {
+                class: P + "-dw-rows", tabIndex: 0,
+                onScroll: updateThumb, onWheel: updateThumb,
+              }, rows.map((r) => h("div", { class: P + "-dw-row" }, [
+                h("span", { class: P + "-dw-row__main", title: String(r.primary || "") }, String(r.primary || "-")),
+                r.secondary ? h("span", { class: P + "-dw-row__sub", title: String(r.secondary) }, String(r.secondary)) : null,
+                h("span", { class: P + "-dw-row__val " + (r.tone ? P + "-dw-text--" + r.tone : "") }, String(r.value == null ? "" : r.value)),
+              ]))) : h("div", { class: P + "-dw-empty" }, opts.empty || "暂无数据"),
+              h("div", { class: P + "-dw-track" }, [
+                h("div", {
+                  class: P + "-dw-thumb",
+                  style: { top: top.value + "%", height: height.value + "%", display: height.value > 0 ? null : "none" },
+                }),
+              ]),
+            ]),
+            foot ? h("div", { class: P + "-dw-foot" }, String(foot)) : null,
+          ]),
+        ]);
+      };
+    },
+  });
+}
+function __dwWrapWidget(sdk, opts) {
+  const { defineComponent, h, onMounted } = sdk.vue;
+  const VIcon = sdk.vue.resolveComponent("VIcon");
+  const P = opts.prefix;
+  return defineComponent({
+    name: opts.name,
+    props: { context: { type: Object, required: false } },
+    setup(props) {
+      onMounted(() => __dwEnsureStyle(P, __DW_CSS));
+      return () => h("div", { class: P + "-dw" }, [
+        h("div", { class: P + "-dw-card" }, [
+          h("div", { class: P + "-dw-head" }, [
+            h("span", { class: P + "-dw-ico" }, [h(VIcon, { icon: opts.icon, size: 15 })]),
+            h("div", { class: P + "-dw-title" }, [
+              h("div", { class: P + "-dw-name" }, opts.title),
+              h("div", { class: P + "-dw-sub" }, opts.subtitle || ""),
+            ]),
+            h("div", { class: P + "-dw-spacer" }),
+            h("a", { class: P + "-dw-btn", href: "#/plugin-" + opts.id, title: "插件设置" }, [
+              h(VIcon, { icon: "mdi-cog-outline", size: 13 }),
+            ]),
+          ]),
+          h("div", { class: P + "-dw-extra", style: { paddingTop: "10px" } }, [
+            h(opts.component, { context: props.context }),
+          ]),
+        ]),
+      ]);
+    },
+  });
+}
+
 export function install(sdk) {
   const { defineComponent, h, ref, onMounted, resolveComponent } = sdk.vue;
   const onUnmounted = typeof sdk.vue.onUnmounted === "function" ? sdk.vue.onUnmounted : () => {};
@@ -403,13 +609,6 @@ export function install(sdk) {
     },
   });
 
-  sdk.registerContribution({
-    pluginId: PLUGIN_ID,
-    slot: "dashboard.widget",
-    key: "magicflow-dashboard",
-    order: 46,
-    component: MfDashboard,
-  });
 
   sdk.registerContribution({
     pluginId: PLUGIN_ID,
@@ -417,5 +616,16 @@ export function install(sdk) {
     key: "magicflow-statistics",
     order: 46,
     component: MfStatistics,
+  });
+
+  const __dwWidget = MfDashboard;
+  const __dwOn = __dwConfigGate(sdk, "magicflow");
+  sdk.registerContribution({
+    pluginId: "magicflow",
+    slot: "dashboard.widget",
+    key: "magicflow-dashboard",
+    order: 21,
+    when: () => __dwOn.value === true,
+    component: __dwWidget,
   });
 }

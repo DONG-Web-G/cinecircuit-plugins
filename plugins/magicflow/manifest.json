@@ -1,7 +1,7 @@
 {
   "id": "magicflow",
   "name": "魔流",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
   "icon": "mdi-lightning-bolt-outline",
   "api_version": 2,
@@ -48,6 +48,14 @@
         "default": false,
         "icon": "mdi-alert-circle-outline",
         "section": "basic"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "compact_mode",

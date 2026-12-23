@@ -1,7 +1,7 @@
 {
   "id": "fengchaosignin",
   "name": "蜂巢论坛签到",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "蜂巢论坛签到。",
   "icon": "mdi-calendar-check-outline",
   "api_version": 2,
@@ -46,6 +46,14 @@
         "default": true,
         "section": "基础设置",
         "icon": "mdi-puzzle-outline"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "mp_push_enabled",

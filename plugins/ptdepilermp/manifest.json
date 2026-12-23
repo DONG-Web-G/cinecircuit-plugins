@@ -1,7 +1,7 @@
 {
   "id": "ptdepilermp",
   "name": "PT 站点保号状态",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
   "icon": "mdi-shield-check-outline",
   "api_version": 1,
@@ -32,6 +32,14 @@
         "default": false,
         "icon": "mdi-refresh",
         "section": "recalc"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "cron",

@@ -1,7 +1,7 @@
 {
   "id": "savept",
   "name": "Vue-PT监护室",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
   "icon": "mdi-heart-pulse",
   "api_version": 1,
@@ -30,6 +30,14 @@
         "label": "启用插件",
         "default": true,
         "icon": "mdi-power"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "source_url",

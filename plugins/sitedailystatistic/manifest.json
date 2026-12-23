@@ -1,7 +1,7 @@
 {
   "id": "sitedailystatistic",
   "name": "站点每日数据统计",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "description": "站点统计数据图表及当天累计站点数据通知",
   "icon": "mdi-chart-box-outline",
   "api_version": 1,
@@ -32,6 +32,14 @@
         "default": true,
         "icon": "mdi-power",
         "description": "关闭后定时任务将跳过统计；仍可手动点击「刷新数据」立即采集。"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "run_once",
