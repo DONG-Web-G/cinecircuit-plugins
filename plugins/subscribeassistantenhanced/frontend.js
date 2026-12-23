@@ -266,7 +266,7 @@ const __SAE_HOST_STYLE__ = [
 ].join("\n");
 
 export function install(sdk) {
-  const { defineComponent, h, ref, onMounted } = sdk.vue;
+  const { defineComponent, h, ref, onMounted, resolveComponent } = sdk.vue;
   const nextTick = typeof sdk.vue.nextTick === "function" ? sdk.vue.nextTick : () => Promise.resolve();
   const onUnmounted = typeof sdk.vue.onUnmounted === "function" ? sdk.vue.onUnmounted : () => {};
   const PLUGIN_ID = __SAE_PLUGIN_ID__;
@@ -524,6 +524,321 @@ export function install(sdk) {
         return h("div", { ref: box, class: "sae-mp-host-box" }, kids);
       };
     },
+  });
+
+  // ------------------------------------------------------------------ 数据统计页（单屏）
+  const SAE_STATS_CSS = `.sas-root{display:flex;flex-direction:column;gap:10px;min-height:0;height:100%;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
+.sas-root *,.sas-root *::before,.sas-root *::after{box-sizing:border-box}
+.sas-card{background:rgb(var(--v-theme-surface));border:1px solid rgba(var(--v-theme-on-surface),.10);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.sas-grow{flex:1 1 auto;min-height:0}
+.sas-head{display:flex;align-items:center;gap:8px;padding:9px 12px 0;flex:0 0 auto}
+.sas-head__icon{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:rgba(var(--v-theme-primary),.12);color:rgb(var(--v-theme-primary));flex-shrink:0}
+.sas-head__title{font-size:13px;font-weight:700;white-space:nowrap}
+.sas-body{padding:8px 12px 10px;min-height:0}
+.sas-spacer{flex:1 1 auto;min-width:0}
+.sas-top{position:relative;flex:0 0 auto;padding:10px 14px;border-radius:12px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:radial-gradient(120% 160% at 0% 0%,rgba(var(--v-theme-primary),.14),rgba(var(--v-theme-primary),0) 55%),rgb(var(--v-theme-surface))}
+.sas-top__row{display:flex;align-items:center;gap:10px;min-width:0}
+.sas-ico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:linear-gradient(140deg,rgba(var(--v-theme-primary),.22),rgba(var(--v-theme-primary),.06));color:rgb(var(--v-theme-primary))}
+.sas-who{min-width:0;flex:1 1 auto}
+.sas-who__name{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-who__sub{font-size:11px;color:rgba(var(--v-theme-on-surface),.6);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.sas-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:10.5px;line-height:1.5;font-weight:600;white-space:nowrap;max-width:100%}
+.sas-chip--primary{background:rgba(var(--v-theme-primary),.13);color:rgb(var(--v-theme-primary))}
+.sas-chip--success{background:rgba(var(--v-theme-success),.13);color:rgb(var(--v-theme-success))}
+.sas-chip--warning{background:rgba(var(--v-theme-warning),.15);color:rgb(var(--v-theme-warning))}
+.sas-chip--error{background:rgba(var(--v-theme-error),.13);color:rgb(var(--v-theme-error))}
+.sas-chip--info{background:rgba(var(--v-theme-info),.13);color:rgb(var(--v-theme-info))}
+.sas-chip--default{background:rgba(var(--v-theme-on-surface),.07);color:rgba(var(--v-theme-on-surface),.62)}
+.sas-chip--outline{background:transparent;border:1px solid rgba(var(--v-theme-on-surface),.18);color:rgba(var(--v-theme-on-surface),.62)}
+.sas-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.sas-fact{min-width:0;padding:6px 9px;border-radius:9px;background:rgba(var(--v-theme-on-surface),.035);border:1px solid rgba(var(--v-theme-on-surface),.10);display:flex;flex-direction:column;gap:1px}
+.sas-fact__label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-fact__value{font-size:16px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-fact__hint{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+.sas-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
+.sas-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
+.sas-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:10px;align-items:stretch}
+.sas-grid>*{min-width:0;min-height:0}
+.sas-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.sas-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sas-domain{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:2px}
+.sas-domain__top{display:flex;align-items:center;gap:5px;min-width:0}
+.sas-domain__name{font-size:11px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sas-domain__val{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:650;line-height:1.3;min-width:0}
+.sas-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+.sas-dot--on{background:rgb(var(--v-theme-success))}
+.sas-dot--off{background:rgba(var(--v-theme-on-surface),.22)}
+.sas-dot--mode{background:rgb(var(--v-theme-primary))}
+.sas-domain__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sas-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035)}
+.sas-item__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sas-item__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sas-item-list{display:grid;gap:5px;max-height:130px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+.sas-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sas-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
+.sas-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-kv__value{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.sas-kv__sub{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sas-loading{padding:38px 16px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:13px}
+.sas-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45}
+.sas-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
+.sas-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+@media (max-width:860px){
+.sas-root{height:auto!important;flex:0 0 auto}
+.sas-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
+.sas-grow{flex:0 0 auto}
+}
+@media (max-width:640px){
+.sas-root{gap:8px}
+.sas-top{padding:9px 11px}
+.sas-who__name{font-size:14px}
+.sas-ico{width:34px;height:34px}
+.sas-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.sas-fact{padding:5px 8px}
+.sas-fact__value{font-size:14px}
+.sas-domains{grid-template-columns:minmax(0,1fr)}
+}`;
+
+  function injectSaeStatsCss() {
+    if (typeof document === "undefined") return;
+    let el = document.getElementById("sas-style");
+    if (!el) { el = document.createElement("style"); el.id = "sas-style"; document.head.appendChild(el); }
+    el.textContent = SAE_STATS_CSS;
+  }
+
+  const SaeStatisticsPanel = defineComponent({
+    name: "SubscribeAssistantEnhancedStatistics",
+    props: { context: { type: Object, required: false } },
+    setup(props) {
+      injectSaeStatsCss();
+      const VIcon = resolveComponent("VIcon");
+      const ui = sdk.ui.components;
+      const tokens = sdk.ui.tokens;
+      const mobile = ref(false);
+      if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        try {
+          const mq = window.matchMedia("(max-width: 640px)");
+          mobile.value = mq.matches;
+          const onChange = (ev) => { mobile.value = !!ev.matches; };
+          if (mq.addEventListener) mq.addEventListener("change", onChange);
+          else if (mq.addListener) mq.addListener(onChange);
+        } catch (e) {}
+      }
+      const loading = ref(true);
+      const refreshing = ref(false);
+      const error = ref("");
+      const summary = ref(null);
+
+      async function load() {
+        loading.value = true;
+        error.value = "";
+        try {
+          const res = await sdk.request("/plugins/" + PLUGIN_ID + "/api/summary", { method: "GET" });
+          if (!res || res.success === false) throw new Error((res && res.message) || "加载状态失败");
+          summary.value = (res && res.data) || {};
+        } catch (e) {
+          error.value = (e && e.message) || String(e);
+        } finally {
+          loading.value = false;
+        }
+      }
+      async function refresh() {
+        if (refreshing.value) return;
+        refreshing.value = true;
+        await load();
+        refreshing.value = false;
+      }
+      onMounted(load);
+
+      function icon(name, size, style) {
+        return h(VIcon, { icon: name, size: size || 15, style: style || null });
+      }
+      function chip(text, tone) {
+        return h("span", { class: "sas-chip sas-chip--" + (tone || "default") }, text);
+      }
+      function fact(iconName, label, value, hint, color) {
+        return h("div", { class: "sas-fact", title: hint || null }, [
+          h("div", { class: "sas-fact__label" }, [icon(iconName, 12, { color: color || "rgb(var(--v-theme-primary))" }), h("span", null, label)]),
+          h("div", { class: "sas-fact__value" }, value),
+          hint ? h("div", { class: "sas-fact__hint" }, hint) : null,
+        ]);
+      }
+      function kv(label, value, sub) {
+        return h("div", { class: "sas-kv__item", title: sub || null }, [
+          h("div", { class: "sas-kv__label" }, label),
+          h("div", { class: "sas-kv__value" }, value),
+          sub ? h("div", { class: "sas-kv__sub" }, sub) : null,
+        ]);
+      }
+
+      function domainState(key, value) {
+        if (typeof value === "boolean") return { on: value, text: value ? "开启" : "关闭" };
+        const v = String(value || "off");
+        if (v === "off" || v === "no" || v === "none") return { on: false, text: "关闭" };
+        return { on: true, text: v };
+      }
+
+      function domainItems() {
+        const d = (summary.value && summary.value.domains) || {};
+        return Object.keys(d).map((k) => ({ key: k, value: d[k] }));
+      }
+
+      function renderTop() {
+        const s = summary.value || {};
+        const d = s.domains || {};
+        const items = domainItems();
+        const onCount = items.filter((it) => domainState(it.key, it.value).on).length;
+        const pending = Number(s.pending_count || 0);
+        const monitored = Number(s.monitored_torrents || 0);
+        return h("div", { class: "sas-top" }, [
+          h("div", { class: "sas-top__row" }, [
+            h("div", { class: "sas-ico" }, [icon("mdi-format-list-checks", 20)]),
+            h("div", { class: "sas-who" }, [
+              h("div", { class: "sas-who__name" }, "订阅助手（增强版）"),
+              h("div", { class: "sas-who__sub" }, "订阅全生命周期管理 · 待定 / 暂停 / 洗版 / 删种 / 完结守卫 / 识别增强"),
+              h("div", { class: "sas-chips" }, [
+                chip("已开启 " + onCount + " / " + items.length + " 项", onCount ? "success" : "default"),
+                chip("完结守卫 " + String(d["完结守卫模式"] || "—"), "primary"),
+                chip("识别增强 " + String(d["识别增强"] || "off"), String(d["识别增强"] || "off") === "off" ? "default" : "info"),
+              ]),
+            ]),
+            h("span", { class: "sas-chip sas-chip--outline", style: { flexShrink: "0" } }, "增强 " + onCount + " 项 " + (pending ? " · 待定 " + pending : "")),
+          ]),
+          h("div", { class: "sas-strip" }, [
+            fact("mdi-clock-alert-outline", "待定任务", String(pending), "state=P 的订阅", pending ? "rgb(var(--v-theme-warning))" : "rgb(var(--v-theme-primary))"),
+            fact("mdi-download-box-outline", "监控种子", String(monitored), "下载管理监控中", "rgb(var(--v-theme-info))"),
+            fact("mdi-toggle-switch-outline", "已开启域", String(onCount) + " / " + String(items.length), "可开关增强项", "rgb(var(--v-theme-success))"),
+            fact("mdi-shield-check-outline", "完结守卫", String(d["完结守卫模式"] || "—"), "完结判定模式", "rgb(var(--v-theme-primary))"),
+          ]),
+          h("div", { class: "sas-bar" }, [
+            h(ui.Button, {
+              size: "small", variant: "tonal", color: "primary", prependIcon: "mdi-refresh", loading: refreshing.value || loading.value, onClick: refresh,
+            }, () => (refreshing.value || loading.value ? "刷新中…" : "刷新数据")),
+            h("div", { class: "sas-bar__meta" }, [
+              h("span", null, "自动洗版 ", h("b", null, d["自动洗版"] ? "开启" : "关闭")),
+              h("span", null, "下载管理 ", h("b", null, d["下载管理"] ? "开启" : "关闭")),
+              h("span", null, "完成后验证 ", h("b", null, d["完成后验证"] ? "开启" : "关闭")),
+            ]),
+          ]),
+        ]);
+      }
+
+      function renderDomains() {
+        const items = domainItems();
+        return h("div", { class: "sas-card" }, [
+          h("div", { class: "sas-head" }, [
+            h("span", { class: "sas-head__icon" }, [icon("mdi-view-grid-outline", 14)]),
+            h("span", { class: "sas-head__title" }, "功能域状态"),
+            h("div", { class: "sas-spacer" }),
+            h("span", { class: "sas-chip sas-chip--outline" }, "共 " + items.length + " 项"),
+          ]),
+          h("div", { class: "sas-body" }, [
+            h("div", { class: "sas-domains" }, items.map((it) => {
+              const st = domainState(it.key, it.value);
+              return h("div", { class: "sas-domain", key: it.key, title: it.key + "：" + st.text }, [
+                h("div", { class: "sas-domain__top" }, [
+                  h("span", { class: "sas-domain__name" }, it.key),
+                ]),
+                h("div", { class: "sas-domain__val" }, [
+                  h("span", { class: "sas-dot " + (typeof it.value === "boolean" ? (st.on ? "sas-dot--on" : "sas-dot--off") : (st.on ? "sas-dot--mode" : "sas-dot--off")) }),
+                  h("span", { class: "sas-domain__text" }, st.text),
+                ]),
+              ]);
+            })),
+          ]),
+        ]);
+      }
+
+      function renderNotes() {
+        const d = (summary.value && summary.value.domains) || {};
+        return h("div", { class: "sas-card sas-grow" }, [
+          h("div", { class: "sas-head" }, [
+            h("span", { class: "sas-head__icon" }, [icon("mdi-tune-variant", 14)]),
+            h("span", { class: "sas-head__title" }, "当前策略摘要"),
+          ]),
+          h("div", { class: "sas-body" }, [
+            h("div", { class: "sas-kv" }, [
+              kv("完结守卫模式", String(d["完结守卫模式"] || "—"), "balanced / 严格 / 宽松"),
+              kv("识别增强", String(d["识别增强"] || "off"), "off 表示关闭"),
+              kv("待定增强", d["待定增强"] ? "开启" : "关闭", "待定订阅自动处理"),
+              kv("暂停优化", d["暂停优化"] ? "开启" : "关闭", "暂停订阅优化"),
+              kv("自动洗版", d["自动洗版"] ? "开启" : "关闭", "新版本自动替换"),
+              kv("下载管理", d["下载管理"] ? "开启" : "关闭", "监控种子下载状态"),
+              kv("完成后验证", d["完成后验证"] ? "开启" : "关闭", "下载完成后校验"),
+              kv("站点集数探测", d["站点集数探测"] ? "开启" : "关闭", "从站点探测总集数"),
+              kv("站点完结信号", d["站点完结信号"] ? "开启" : "关闭", "依据站点完结标记"),
+            ]),
+          ]),
+        ]);
+      }
+
+      return () => {
+        const isMobile = mobile.value;
+        const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+        const body = [];
+        if (!summary.value && loading.value) {
+          body.push(h("div", { class: "sas-card sas-loading" }, "正在读取订阅助手数据…"));
+        } else if (!summary.value) {
+          body.push(h("div", { class: "sas-card sas-loading" }, error.value ? "状态加载失败：" + error.value : "暂无数据"));
+        } else {
+          body.push(renderTop());
+          if (error.value) body.push(h("div", { class: "sas-alert__list" }, [h("div", { class: "sas-alert sas-alert--error" }, [icon("mdi-alert-circle-outline"), h("span", null, error.value)])]));
+          body.push(h("div", { class: "sas-grid" }, [
+            h("div", { class: "sas-col" }, [renderDomains()]),
+            h("div", { class: "sas-col" }, [renderNotes()]),
+          ]));
+        }
+        return h(ui.Dialog, {
+          "model-value": true,
+          "max-width": isMobile ? "100%" : 1120,
+          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          "onUpdate:modelValue": (open) => { if (!open) close(); },
+        }, {
+          default: () => [h(ui.Card, {
+            style: {
+              display: "flex", flexDirection: "column",
+              height: isMobile ? "calc(100dvh - 24px)" : "min(92dvh, 780px)",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "92dvh",
+              overflow: "hidden",
+              border: "1px solid " + tokens.border, borderRadius: isMobile ? "14px" : "16px",
+              background: tokens.surface, color: tokens.text, padding: 0,
+            },
+          }, {
+            default: () => [
+              h("header", {
+                style: {
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: "12px", minHeight: "50px", padding: isMobile ? "10px 12px" : "10px 16px",
+                  borderBottom: "1px solid " + tokens.border, boxSizing: "border-box", flex: "0 0 auto",
+                },
+              }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("h2", { style: { margin: 0, fontSize: "15px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "订阅助手（增强版） · 数据统计"),
+                  h("div", { style: { marginTop: "2px", fontSize: "11px", color: tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "多场景管理订阅，实现订阅全生命周期管理"),
+                ]),
+                h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flex: "0 0 auto" } }, [
+                  h(ui.Button, { icon: "mdi-refresh", variant: "text", size: "small", loading: loading.value, "aria-label": "刷新", onClick: refresh }),
+                  h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
+                ]),
+              ]),
+              h("main", {
+                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
+              }, body),
+            ],
+          })],
+        });
+      };
+    },
+  });
+
+  sdk.registerContribution({
+    pluginId: PLUGIN_ID,
+    slot: "plugin.statistics",
+    key: "subscribeassistantenhanced-statistics",
+    order: 44,
+    component: SaeStatisticsPanel,
   });
 
   sdk.registerEditor({

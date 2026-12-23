@@ -1,7 +1,7 @@
 {
   "id": "subscribereminder",
   "name": "订阅提醒",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "推送当天订阅更新内容。",
   "icon": "mdi-bell-ring-outline",
   "api_version": 1,
@@ -12,10 +12,12 @@
     "notification:send"
   ],
   "capabilities": [
-    "scheduled_task"
+    "scheduled_task",
+    "statistics_page"
   ],
   "events": [],
   "schedule_seconds": 3600,
+  "frontend_module": "frontend.js",
   "config_schema": {
     "layout": {
       "columns": 3,

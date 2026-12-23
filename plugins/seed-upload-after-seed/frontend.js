@@ -1,6 +1,6 @@
 // CineCircuit frontend extension for the seed-upload-after-seed plugin.
 export function install(sdk) {
-  const { defineComponent, h, ref, watch, onMounted, onUnmounted } = sdk.vue;
+  const { defineComponent, h, ref, watch, onMounted, onUnmounted, resolveComponent } = sdk.vue;
   const tokens = sdk.ui.tokens;
   const ui = sdk.ui.components;
   const PLUGIN_ID = "seed-upload-after-seed";
@@ -120,10 +120,100 @@ export function install(sdk) {
     return { snapshot, loading, error, refresh, load, start, stop };
   }
 
+  // ---- 统计页样式（单屏 v2）----
+  const SEED_STATS_CSS = `.seu-root{display:flex;flex-direction:column;gap:10px;min-height:0;height:100%;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
+.seu-root *,.seu-root *::before,.seu-root *::after{box-sizing:border-box}
+.seu-card{background:rgb(var(--v-theme-surface));border:1px solid rgba(var(--v-theme-on-surface),.10);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.seu-grow{flex:1 1 auto;min-height:0}
+.seu-head{display:flex;align-items:center;gap:8px;padding:9px 12px 0;flex:0 0 auto}
+.seu-head__icon{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:rgba(var(--v-theme-primary),.12);color:rgb(var(--v-theme-primary));flex-shrink:0}
+.seu-head__title{font-size:13px;font-weight:700;white-space:nowrap}
+.seu-body{padding:8px 12px 10px;min-height:0}
+.seu-spacer{flex:1 1 auto;min-width:0}
+.seu-top{position:relative;flex:0 0 auto;padding:10px 14px;border-radius:12px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:radial-gradient(120% 160% at 0% 0%,rgba(var(--v-theme-primary),.14),rgba(var(--v-theme-primary),0) 55%),rgb(var(--v-theme-surface))}
+.seu-top__row{display:flex;align-items:center;gap:10px;min-width:0}
+.seu-ico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:linear-gradient(140deg,rgba(var(--v-theme-primary),.22),rgba(var(--v-theme-primary),.06));color:rgb(var(--v-theme-primary))}
+.seu-who{min-width:0;flex:1 1 auto}
+.seu-who__name{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-who__sub{font-size:11px;color:rgba(var(--v-theme-on-surface),.6);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.seu-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:10.5px;line-height:1.5;font-weight:600;white-space:nowrap;max-width:100%}
+.seu-chip--primary{background:rgba(var(--v-theme-primary),.13);color:rgb(var(--v-theme-primary))}
+.seu-chip--success{background:rgba(var(--v-theme-success),.13);color:rgb(var(--v-theme-success))}
+.seu-chip--warning{background:rgba(var(--v-theme-warning),.15);color:rgb(var(--v-theme-warning))}
+.seu-chip--error{background:rgba(var(--v-theme-error),.13);color:rgb(var(--v-theme-error))}
+.seu-chip--info{background:rgba(var(--v-theme-info),.13);color:rgb(var(--v-theme-info))}
+.seu-chip--default{background:rgba(var(--v-theme-on-surface),.07);color:rgba(var(--v-theme-on-surface),.62)}
+.seu-chip--outline{background:transparent;border:1px solid rgba(var(--v-theme-on-surface),.18);color:rgba(var(--v-theme-on-surface),.62)}
+.seu-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.seu-fact{min-width:0;padding:6px 9px;border-radius:9px;background:rgba(var(--v-theme-on-surface),.035);border:1px solid rgba(var(--v-theme-on-surface),.10);display:flex;flex-direction:column;gap:1px}
+.seu-fact__label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-fact__value{font-size:16px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-fact__hint{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+.seu-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
+.seu-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
+.seu-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:stretch}
+.seu-grid>*{min-width:0;min-height:0}
+.seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.seu-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seu-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
+.seu-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-kv__value{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.seu-kv__sub{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-records .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 0 0}
+.seu-scroll{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
+.seu-table{width:100%;border-collapse:collapse;font-size:12px}
+.seu-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
+.seu-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle}
+.seu-table tbody tr:hover{background:rgba(var(--v-theme-on-surface),.035)}
+.seu-table tbody tr:last-child td{border-bottom:0}
+.seu-table__time{white-space:nowrap;color:rgba(var(--v-theme-on-surface),.62);font-size:11px}
+.seu-table__name{color:rgb(var(--v-theme-on-surface));overflow-wrap:anywhere;line-height:1.4}
+.seu-table__meta{display:block;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.42);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-table__msg{color:rgba(var(--v-theme-on-surface),.62);line-height:1.4;overflow-wrap:anywhere}
+.seu-empty{padding:20px 12px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.seu-loading{padding:38px 16px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:13px}
+.seu-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45}
+.seu-alert--info{background:rgba(var(--v-theme-info),.11);color:rgb(var(--v-theme-info))}
+.seu-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
+.seu-alert--warning{background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
+.seu-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+.seu-wait{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035)}
+.seu-wait__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.seu-wait__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.seu-wait__dur{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;flex-shrink:0}
+.seu-wait-list{display:grid;gap:5px;max-height:210px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+@media (max-width:860px){
+.seu-root{height:auto!important;flex:0 0 auto}
+.seu-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
+.seu-grow{flex:0 0 auto}
+.seu-scroll{max-height:330px}
+}
+@media (max-width:640px){
+.seu-root{gap:8px}
+.seu-top{padding:9px 11px}
+.seu-who__name{font-size:14px}
+.seu-ico{width:34px;height:34px}
+.seu-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.seu-fact{padding:5px 8px}
+.seu-fact__value{font-size:14px}
+.seu-table th,.seu-table td{padding:5px 8px}
+}`;
+
+  function injectSeedStatsCss() {
+    if (typeof document === "undefined") return;
+    let el = document.getElementById("seu-stats-style");
+    if (!el) { el = document.createElement("style"); el.id = "seu-stats-style"; document.head.appendChild(el); }
+    el.textContent = SEED_STATS_CSS;
+  }
+
   const SeedUploadPanel = defineComponent({
     name: "SeedUploadAfterSeedStatistics",
     props: { context: { type: Object, required: true } },
     setup(props) {
+      injectSeedStatsCss();
+      const VIcon = resolveComponent("VIcon");
       const mobile = useMobile(640);
       const state = useSnapshot(15000);
       const scanning = ref(false);
@@ -131,9 +221,28 @@ export function install(sdk) {
       const clearing = ref(false);
       const confirmClear = ref(false);
       const actionError = ref("");
+      const activeTab = ref("history");
 
       onMounted(() => state.start());
       if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
+
+      function icon(name, size, style) {
+        return h(VIcon, { icon: name, size: size || 15, style: style || null });
+      }
+
+      function chip(text, color) {
+        return h("span", { class: "seu-chip seu-chip--" + (color || "default") }, text);
+      }
+
+      function fmtTime(text) {
+        const s = String(text || "");
+        if (!s) return "—";
+        return s.length >= 16 ? s.slice(5, 16) : s;
+      }
+
+      function triggerLabel(t) {
+        return { event: "事件触发", manual: "手动执行", scheduled: "定时执行", system: "系统" }[String(t || "")] || String(t || "—");
+      }
 
       const doScan = async () => {
         if (scanning.value || clearing.value) return;
@@ -177,194 +286,203 @@ export function install(sdk) {
         clearing.value = false;
       };
 
-      const metricCard = (label, value) => h("div", {
-        style: {
-          minWidth: 0, padding: mobile.value ? "10px 10px" : "15px 16px", borderRadius: "12px",
-          border: "1px solid " + tokens.border, background: tokens.surface,
-        },
-      }, [
-        h("div", { style: { fontSize: mobile.value ? "10.5px" : "11px", color: tokens.mutedText, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, label),
-        h("div", {
-          style: {
-            marginTop: mobile.value ? "4px" : "6px", fontSize: mobile.value ? "20px" : "24px", fontWeight: 600, lineHeight: 1.15,
-            color: tokens.text, fontVariantNumeric: "tabular-nums",
-            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-          },
-        }, value),
-      ]);
+      function fact(iconName, label, value, hint, color) {
+        return h("div", { class: "seu-fact", title: hint || null }, [
+          h("div", { class: "seu-fact__label" }, [
+            icon(iconName, 12, { color: color || "rgb(var(--v-theme-primary))" }),
+            h("span", null, label),
+          ]),
+          h("div", { class: "seu-fact__value" }, value),
+          hint ? h("div", { class: "seu-fact__hint" }, hint) : null,
+        ]);
+      }
+
+      function kv(label, value, sub) {
+        return h("div", { class: "seu-kv__item", title: sub || null }, [
+          h("div", { class: "seu-kv__label" }, label),
+          h("div", { class: "seu-kv__value" }, value),
+          sub ? h("div", { class: "seu-kv__sub" }, sub) : null,
+        ]);
+      }
+
+      function renderTop(snap) {
+        const counts = snap.counts || {};
+        const lastRun = snap.last_run || {};
+        const dl = (snap.downloaders || []).join("、") || "未选择";
+        const busyNow = scanning.value;
+        return h("div", { class: "seu-top" }, [
+          h("div", { class: "seu-top__row" }, [
+            h("div", { class: "seu-ico" }, [icon("mdi-seed-outline", 20)]),
+            h("div", { class: "seu-who" }, [
+              h("div", { class: "seu-who__name" }, "保种到期移到 115 上传目录"),
+              h("div", { class: "seu-who__sub" }, "保种满时自动移动到 115 上传目录 · 下载器 " + dl + " · 最近运行 " + fmtTime(lastRun.time)),
+              h("div", { class: "seu-chips" }, [
+                chip(snap.enabled ? "运行中" : "未启用", snap.enabled ? "success" : "warning"),
+                chip(snap.dry_run ? "仅预演" : "实际移动", snap.dry_run ? "info" : "primary"),
+                chip(snap.cleanup_history_enabled ? "联动删除记录" : "不联动删除", snap.cleanup_history_enabled ? "success" : "default"),
+              ]),
+            ]),
+            h("span", { class: "seu-chip seu-chip--outline", style: { flexShrink: "0" } }, "服务时间 " + fmtTime(snap.server_time)),
+          ]),
+          h("div", { class: "seu-strip" }, [
+            fact("mdi-check-circle-outline", "已移动", String(counts.moved || 0), "已完成到期移动", "rgb(var(--v-theme-success))"),
+            fact("mdi-timer-sand", "保种等待中", String(counts.waiting || 0), "最短保种 " + Number(snap.min_seed_hours || 0) + " 小时", "rgb(var(--v-theme-warning))"),
+            fact("mdi-database-outline", "已跟踪任务", String(counts.tracked || 0), "已纳入巡检的任务", "rgb(var(--v-theme-info))"),
+            fact("mdi-clock-outline", "巡检间隔", String(snap.check_interval_minutes || 0) + " 分钟", "上次 " + triggerLabel(lastRun.trigger) + " " + fmtTime(lastRun.time), "rgb(var(--v-theme-primary))"),
+          ]),
+          h("div", { class: "seu-bar" }, [
+            h(ui.Button, {
+              size: "small", variant: "tonal", color: "primary", prependIcon: "mdi-radar",
+              loading: scanning.value, onClick: doScan,
+            }, () => (scanning.value ? "检查中…" : "立即检查")),
+            h("div", { class: "seu-bar__meta" }, [
+              h("span", null, "目录对 ", h("b", null, String((snap.dir_pairs || []).length) + " 组")),
+              h("span", null, "联动删除 ", h("b", null, snap.cleanup_history_enabled ? deleteScopeLabel(snap.cleanup_delete_scope) : "未开启")),
+            ]),
+          ]),
+        ]);
+      }
+
+      function renderAlerts(snap) {
+        const items = [];
+        const lastRun = snap.last_run || {};
+        if (actionError.value) items.push(h("div", { class: "seu-alert seu-alert--error" }, [icon("mdi-alert-circle-outline"), h("span", null, actionError.value)]));
+        if (state.error.value) items.push(h("div", { class: "seu-alert seu-alert--error" }, [icon("mdi-alert-circle-outline"), h("span", null, "状态加载失败：" + state.error.value)]));
+        if (lastRun.cleanup_history && lastRun.cleanup_history.enabled) {
+          const ch = lastRun.cleanup_history;
+          const text = ch.error
+            ? "联动删除整理记录：失败（" + ch.error + "）"
+            : (ch.dry_run ? "联动删除整理记录：预演（预计匹配 " + Number(ch.matched || ch.records || 0) + " 条，未执行删除）" : "联动删除整理记录：删除 " + Number(ch.deleted || 0) + " 条，失败 " + Number(ch.failed || 0) + " 条");
+          items.push(h("div", { class: "seu-alert " + (ch.error ? "seu-alert--error" : "seu-alert--info") }, [icon("mdi-link-variant", 14), h("span", null, text)]));
+        }
+        if (scanResult.value) {
+          items.push(h("div", { class: "seu-alert seu-alert--info" }, [icon("mdi-information-outline", 14), h("span", null,
+            "扫描 " + Number(scanResult.value.scanned || 0) + " 个任务，保种中 " + Number(scanResult.value.waiting || 0) +
+            " 个，已移动 " + Number(scanResult.value.moved || 0) + " 个，跳过 " + Number(scanResult.value.skipped || 0) +
+            " 个，失败 " + Number(scanResult.value.failed || 0) + " 个" +
+            (Number(scanResult.value.tasks_deleted || 0) > 0 ? "，删除下载器任务 " + Number(scanResult.value.tasks_deleted || 0) + " 个" : ""))]));
+        }
+        return items.length ? h("div", { class: "seu-alert__list" }, items) : null;
+      }
+
+      function renderConfig(snap) {
+        const pairs = snap.dir_pairs || [];
+        const lastRun = snap.last_run || {};
+        return h("div", { class: "seu-card" }, [
+          h("div", { class: "seu-head" }, [
+            h("span", { class: "seu-head__icon" }, [icon("mdi-tune-variant", 14)]),
+            h("span", { class: "seu-head__title" }, "目录对应与策略"),
+          ]),
+          h("div", { class: "seu-body" }, [
+            h("div", { class: "seu-kv" }, [
+              kv("下载器", (snap.downloaders || []).join("、") || "未选择", "巡检来源"),
+              kv("最短保种", Number(snap.min_seed_hours || 0) + " 小时", "满时后才移动"),
+              kv("巡检间隔", Number(snap.check_interval_minutes || 0) + " 分钟", "定时检查"),
+              kv("运行模式", snap.dry_run ? "仅预演" : "实际移动", "dry_run=" + String(!!snap.dry_run)),
+              kv("联动删除整理记录", snap.cleanup_history_enabled ? "已开启" : "未开启", snap.cleanup_history_enabled ? deleteScopeLabel(snap.cleanup_delete_scope) : "移动后不删除历史"),
+              kv("最近运行", fmtTime(lastRun.time) || "—", "扫描 " + Number(lastRun.scanned || 0) + " · 等待 " + Number(lastRun.waiting || 0) + " · 移动 " + Number(lastRun.moved || 0) + " · 跳过 " + Number(lastRun.skipped || 0) + " · 失败 " + Number(lastRun.failed || 0)),
+            ]),
+            h("div", { style: { marginTop: "8px", display: "grid", gap: "4px" } },
+              pairs.slice(0, 6).map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
+                h("div", { style: { minWidth: 0 } }, [
+                  h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
+                  h("div", { class: "seu-wait__sub" }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
+                ]),
+                h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
+              ]))),
+          ]),
+        ]);
+      }
+
+      function renderWaiting(snap) {
+        const waiting = (snap.waiting || []);
+        if (!waiting.length) return null;
+        return h("div", { class: "seu-card seu-grow" }, [
+          h("div", { class: "seu-head" }, [
+            h("span", { class: "seu-head__icon" }, [icon("mdi-timer-sand", 14)]),
+            h("span", { class: "seu-head__title" }, "保种等待中"),
+            h("div", { class: "seu-spacer" }),
+            h("span", { class: "seu-chip seu-chip--outline" }, "共 " + waiting.length + " 个"),
+          ]),
+          h("div", { class: "seu-body" }, [
+            h("div", { class: "seu-wait-list" }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
+              h("div", { style: { minWidth: 0 } }, [
+                h("div", { class: "seu-wait__name" }, String(item.name || "-")),
+                h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
+              ]),
+              h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
+            ]))),
+          ]),
+        ]);
+      }
+
+      function renderRecords(snap) {
+        const history = (snap.history || []).slice(0, 50);
+        const isMobile = mobile.value;
+        return h("div", { class: "seu-card seu-grow seu-records" }, [
+          h("div", { class: "seu-head" }, [
+            h("span", { class: "seu-head__icon" }, [icon("mdi-history", 14)]),
+            h("span", { class: "seu-head__title" }, "移动记录"),
+            h("div", { class: "seu-spacer" }),
+            h("span", { class: "seu-chip seu-chip--outline" }, "显示 " + history.length + " 条"),
+            h(ui.Button, {
+              size: "x-small", variant: "text", color: confirmClear.value ? "error" : "default",
+              loading: clearing.value, disabled: !history.length || clearing.value || scanning.value,
+              onClick: doClearHistory, style: { textTransform: "none" },
+            }, () => (clearing.value ? "清除中…" : (confirmClear.value ? "确认清除？" : "清除记录"))),
+          ]),
+          h("div", { class: "seu-body" }, [
+            history.length
+              ? h("div", { class: "seu-scroll" }, [
+                  h("table", { class: "seu-table" }, [
+                    h("thead", null, [h("tr", null, [
+                      h("th", null, "时间"),
+                      isMobile ? null : h("th", null, "任务"),
+                      h("th", null, "状态"),
+                      isMobile ? null : h("th", null, "说明"),
+                    ])]),
+                    h("tbody", null, history.map((item, index) => h("tr", { key: String(index) }, [
+                      h("td", { class: "seu-table__time" }, fmtTime(item.time)),
+                      isMobile ? null : h("td", null, [
+                        h("div", { class: "seu-table__name" }, String(item.name || "-")),
+                        h("div", { class: "seu-table__meta" }, String(item.downloader_name || "-") + (item.destination ? " · " + String(item.destination) : "")),
+                      ]),
+                      h("td", null, [h(ui.Chip, { size: "x-small", variant: "tonal", color: statusColor(item) }, () => statusLabel(item))]),
+                      isMobile ? null : h("td", { class: "seu-table__msg" }, String(item.detail || "—")),
+                    ]))),
+                  ]),
+                ])
+              : h("div", { class: "seu-empty" }, [icon("mdi-clipboard-text-clock-outline", 26), h("span", null, "暂无移动记录")]),
+          ]),
+        ]);
+      }
 
       return () => {
         const snap = state.snapshot.value;
-        const close = () => props.context.close();
+        const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+        const isMobile = mobile.value;
         const body = [];
         if (!snap) {
-          body.push(h("div", {
-            style: { padding: "36px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText },
-          }, state.error.value ? "状态加载失败：" + state.error.value : "正在加载移动概览…"));
+          body.push(h("div", { class: "seu-card seu-loading" }, state.error.value ? "状态加载失败：" + state.error.value : "正在加载移动概览…"));
         } else {
-          const counts = snap.counts || {};
-          const history = (snap.history || []).slice(0, 30);
-          const lastRun = snap.last_run || {};
-          const waiting = snap.waiting || [];
-          body.push(h("div", { style: { display: "grid", gap: mobile.value ? "10px" : "16px", flex: "0 0 auto" } }, [
-            h("div", {
-              style: { display: "grid", gridTemplateColumns: mobile.value ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: mobile.value ? "8px" : "12px" },
-            }, [
-              metricCard("已移动", String(counts.moved || 0)),
-              metricCard("保种等待中", String(counts.waiting || 0)),
-              metricCard("已跟踪任务", String(counts.tracked || 0)),
-              metricCard("运行模式", snap.dry_run ? "预演" : "实际移动"),
-            ]),
-            h("div", {
-              style: {
-                display: "flex", flexWrap: "wrap", alignItems: "center", gap: mobile.value ? "6px" : "10px",
-                padding: mobile.value ? "9px 10px" : "12px 14px", borderRadius: "12px",
-                border: "1px solid " + tokens.border, background: tokens.mutedSurface,
-                fontSize: mobile.value ? "11.5px" : "12px", color: tokens.mutedText,
-              },
-            }, [
-              h("span", null, "运行状态"),
-              h(ui.Chip, { size: "small", variant: "tonal", color: snap.enabled ? "success" : "warning" },
-                { default: () => (snap.enabled ? "运行中" : "未启用") }),
-              h("span", null, "下载器 " + ((snap.downloaders || []).join("、") || "未选择")),
-              h("span", null, "目录对应 " + ((snap.dir_pairs || []).map((p) => (p.seed_dir || "") + " → " + (p.upload_dir || "")).join("；") || "未设置")),
-              h("span", null, "最短保种 " + (snap.min_seed_hours || 72) + " 小时"),
-              h("span", null, "模式 " + (snap.dry_run ? "仅预演" : "实际移动")),
-              h("span", null, "联动删除整理记录 " + (snap.cleanup_history_enabled ? "已开启（" + deleteScopeLabel(snap.cleanup_delete_scope) + "）" : "未开启")),
-              h("span", null, "最近运行 " + (lastRun.time || "-")),
-            ]),
-            h("div", {
-              style: {
-                display: "grid", gap: mobile.value ? "8px" : "10px", padding: mobile.value ? "10px 10px" : "14px 16px", borderRadius: "12px",
-                border: "1px solid " + tokens.border, background: tokens.surface,
-              },
-            }, [
-              h("div", {
-                style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" },
-              }, [
-                h("div", { style: { minWidth: 0 } }, [
-                  h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, "立即检查"),
-                  h("div", { style: { marginTop: "3px", fontSize: "11px", color: tokens.mutedText } },
-                    "立即扫描下载器并评估保种到期的任务（预演检查，不实际移动文件）。"),
-                ]),
-                h(ui.Button, {
-                  size: "small", variant: "tonal", color: "primary",
-                  loading: scanning.value, disabled: clearing.value,
-                  onClick: doScan,
-                }, { default: () => (scanning.value ? "检查中…" : "立即检查") }),
-              ]),
-              (lastRun.cleanup_history && lastRun.cleanup_history.enabled)
-                ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
-                    "联动删除整理记录：" + (lastRun.cleanup_history.error
-                      ? "失败（" + lastRun.cleanup_history.error + "）"
-                      : (lastRun.cleanup_history.dry_run
-                        ? "预演（预计匹配 " + Number(lastRun.cleanup_history.matched || lastRun.cleanup_history.records || 0) + " 条，未执行删除）"
-                        : "删除 " + Number(lastRun.cleanup_history.deleted || 0) + " 条，失败 " + Number(lastRun.cleanup_history.failed || 0) + " 条（" + deleteScopeLabel(lastRun.cleanup_history.scope) + "）")))
-                : null,
-              actionError.value
-                ? h("div", { style: { fontSize: "12px", color: "rgb(var(--v-theme-error))" } }, actionError.value)
-                : null,
-              scanResult.value
-                ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
-                    "扫描 " + Number(scanResult.value.scanned || 0) + " 个任务，保种中 " +
-                    Number(scanResult.value.waiting || 0) + " 个，已移动 " +
-                    Number(scanResult.value.moved || 0) + " 个，跳过 " +
-                    Number(scanResult.value.skipped || 0) + " 个，失败 " +
-                    Number(scanResult.value.failed || 0) + " 个" +
-                    (Number(scanResult.value.tasks_deleted || 0) > 0
-                      ? "，删除下载器任务 " + Number(scanResult.value.tasks_deleted || 0) + " 个"
-                      : ""))
-                : null,
-              (Number(lastRun.tasks_deleted || 0) > 0)
-                ? h("div", { style: { fontSize: "12px", color: tokens.mutedText } },
-                    "已从下载器删除任务（保留文件）：" + Number(lastRun.tasks_deleted || 0) + " 个")
-                : null,
-            ]),
-            waiting.length
-              ? h("div", {
-                  style: {
-                    display: "grid", gap: "6px", padding: mobile.value ? "10px 10px" : "12px 14px", borderRadius: "12px",
-                    border: "1px solid " + tokens.border, background: tokens.surface,
-                  },
-                }, [
-                  h("div", { style: { fontSize: "13px", fontWeight: 600, color: tokens.text } }, "保种等待中（" + waiting.length + "）"),
-                  h("div", { style: { display: "grid", gap: "6px", maxHeight: "180px", overflowY: "auto" } },
-                    waiting.slice(0, 30).map((item, index) => h("div", {
-                      key: String(index),
-                      style: {
-                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px",
-                        padding: "7px 10px", borderRadius: "8px", border: "1px solid " + tokens.border, background: tokens.mutedSurface,
-                      },
-                    }, [
-                      h("div", { style: { minWidth: 0, fontSize: "12px", color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-                        String(item.name || "-") + " · " + String(item.downloader_name || "")),
-                      h("span", { style: { fontSize: "11px", color: tokens.mutedText, flexShrink: 0 } },
-                        "已保种 " + formatDuration(item.seed_seconds)),
-                    ])))
-                ])
-              : null,
-          ]),
-          h("div", { style: { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, gap: "10px" } }, [
-            h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } }, [
-              h("h3", { style: { margin: 0, fontSize: "14px", fontWeight: 600, color: tokens.text } }, "最近移动记录"),
-              h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flex: "0 0 auto", flexWrap: "wrap" } }, [
-                h("span", { style: { fontSize: mobile.value ? "11px" : "12px", color: tokens.mutedText } },
-                  "显示最近 " + history.length + " 条"),
-                h(ui.Button, {
-                  size: "small", variant: "tonal",
-                  color: confirmClear.value ? "error" : "warning",
-                  loading: clearing.value,
-                  disabled: !history.length || clearing.value || scanning.value,
-                  onClick: doClearHistory,
-                }, {
-                  default: () => {
-                    if (clearing.value) return "清除中…";
-                    return confirmClear.value ? "再次点击确认清除" : "清除记录";
-                  },
-                }),
-              ]),
-            ]),
-            history.length
-              ? h("div", {
-                  style: {
-                    flex: "1 1 auto", minHeight: 0, overflowY: "auto",
-                    display: "grid", gap: "8px", alignContent: "start", paddingRight: "4px",
-                  },
-                }, history.map((item, index) => h("div", {
-                  key: String(index),
-                  style: {
-                    display: "flex", alignItems: "center", justifyContent: "space-between",
-                    gap: mobile.value ? "8px" : "12px", padding: mobile.value ? "8px 10px" : "10px 12px", borderRadius: "10px",
-                    border: "1px solid " + tokens.border, background: tokens.surface,
-                  },
-                }, [
-                  h("div", { style: { minWidth: 0, display: "grid", gap: "2px" } }, [
-                    h("div", {
-                      style: { fontSize: "13px", color: tokens.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-                    }, String(item.name || "-") + " · " + String(item.downloader_name || "-")),
-                    h("div", {
-                      style: { fontSize: "11px", color: tokens.mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-                    }, String(item.time || "-") + " · " + String(item.detail || "-")),
-                  ]),
-                  h(ui.Chip, { size: "small", variant: "tonal", color: statusColor(item), style: { flexShrink: 0 } },
-                    { default: () => statusLabel(item) }),
-                ])))
-              : h("div", { style: { flex: "1 1 auto", minHeight: 0, padding: "24px 0", textAlign: "center", fontSize: "13px", color: tokens.mutedText } }, "暂无移动记录"),
-          ]),
-          );
+          body.push(renderTop(snap));
+          body.push(renderAlerts(snap));
+          body.push(h("div", { class: "seu-grid" }, [
+            h("div", { class: "seu-col" }, [renderConfig(snap), renderWaiting(snap)]),
+            h("div", { class: "seu-col" }, [renderRecords(snap)]),
+          ]));
         }
-        const isMobile = mobile.value;
         return h(ui.Dialog, {
           "model-value": true,
-          "max-width": isMobile ? "100%" : 900,
+          "max-width": isMobile ? "100%" : 1120,
           width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
           "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
           default: () => [h(ui.Card, {
             style: {
               display: "flex", flexDirection: "column",
-              maxHeight: isMobile ? "calc(100dvh - 24px)" : "82dvh",
-              height: isMobile ? "calc(100dvh - 24px)" : undefined,
+              height: isMobile ? "calc(100dvh - 24px)" : "min(92dvh, 800px)",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "92dvh",
               overflow: "hidden",
               border: "1px solid " + tokens.border, borderRadius: isMobile ? "14px" : "16px",
               background: tokens.surface, color: tokens.text, padding: 0,
@@ -374,14 +492,13 @@ export function install(sdk) {
               h("header", {
                 style: {
                   display: "flex", alignItems: "center", justifyContent: "space-between",
-                  gap: isMobile ? "8px" : "12px", minHeight: isMobile ? "auto" : "80px",
-                  padding: isMobile ? "10px 12px" : "18px 20px",
+                  gap: "12px", minHeight: "50px", padding: isMobile ? "10px 12px" : "10px 16px",
                   borderBottom: "1px solid " + tokens.border, boxSizing: "border-box", flex: "0 0 auto",
                 },
               }, [
                 h("div", { style: { minWidth: 0 } }, [
-                  h("h2", { style: { margin: 0, fontSize: isMobile ? "15px" : "16px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "保种到期移到 115 上传目录 · 数据统计"),
-                  h("div", { style: { marginTop: isMobile ? "2px" : "4px", fontSize: isMobile ? "11px" : "12px", color: tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
+                  h("h2", { style: { margin: 0, fontSize: "15px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "保种到期移到 115 上传目录 · 数据统计"),
+                  h("div", { style: { marginTop: "2px", fontSize: "11px", color: tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
                     snap
                       ? (snap.enabled ? "定时巡检下载器 · 已移动 " + (snap.counts && snap.counts.moved || 0) + " 个任务" : "插件未启用")
                       : "加载中…"),
@@ -392,7 +509,7 @@ export function install(sdk) {
                 ]),
               ]),
               h("main", {
-                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "20px", display: "flex", flexDirection: "column", gap: isMobile ? "10px" : "16px" },
+                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
               }, body),
             ],
           })],
@@ -400,7 +517,6 @@ export function install(sdk) {
       };
     },
   });
-
 
   // ------------------------------------------------------------------
   // 配置页：目录配置（逐行成对：本地保种目录 -> 115 上传目录）

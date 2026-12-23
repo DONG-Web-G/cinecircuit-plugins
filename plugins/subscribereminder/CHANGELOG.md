@@ -3,6 +3,10 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.12] - 2026-12-23
+
+- status 接口补充订阅摘要/运行历史/下次推送时间，run 记录保存 tv_items/movie_items 明细，历史为空时回退运行记录
+
 ## [1.0.11] - 2026-12-22
 
 - 优先通过 `subscription_catalog` SDK 获取订阅列表并为 `ConfigService` 回退增加异常保护。

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import inspect
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from app.modules.plugins.contracts import (
@@ -44,7 +44,7 @@ def _enable_config_errors(context: PluginContext) -> list[str]:
     return errors
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.11"
+PLUGIN_VERSION = "1.0.12"
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -187,6 +187,88 @@ def _display_name(item: Dict[str, Any]) -> str:
     if year:
         return f"{title} ({year})"
     return title
+
+def _cron_match(expr: str, dt: datetime) -> bool:
+    """判断 dt（本地时间）是否命中 5 段 Cron 表达式。"""
+    parts = str(expr or "").strip().split()
+    if len(parts) != 5:
+        return False
+
+    def in_field(field: str, value: int, lo: int, hi: int) -> bool:
+        for item in field.split(","):
+            item = item.strip()
+            if not item:
+                continue
+            step = 1
+            if "/" in item:
+                item, step_s = item.split("/", 1)
+                try:
+                    step = int(step_s)
+                except ValueError:
+                    return False
+                if step <= 0:
+                    return False
+            if item == "*":
+                start, end = lo, hi
+            elif "-" in item:
+                a, b = item.split("-", 1)
+                try:
+                    start, end = int(a), int(b)
+                except ValueError:
+                    return False
+            else:
+                try:
+                    start = int(item)
+                except ValueError:
+                    return False
+                end = start if item else hi
+            if start <= value <= end and (value - start) % step == 0:
+                return True
+        return False
+
+    try:
+        return (
+            in_field(parts[0], dt.minute, 0, 59)
+            and in_field(parts[1], dt.hour, 0, 23)
+            and in_field(parts[2], dt.day, 1, 31)
+            and in_field(parts[3], dt.month, 1, 12)
+            and in_field(parts[4], (dt.weekday() + 1) % 7, 0, 6)
+        )
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _next_cron_time(expr: str, now: Optional[datetime] = None) -> Optional[datetime]:
+    """计算下一次命中 Cron 的时间（分钟级搜索，最多向前找 366 天）。"""
+    current = (now or datetime.now()).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    if len(str(expr or "").strip().split()) != 5:
+        return None
+    for _ in range(60 * 24 * 366):
+        if _cron_match(expr, current):
+            return current
+        current += timedelta(minutes=1)
+    return None
+
+
+def _subscription_brief(item: Dict[str, Any]) -> Dict[str, Any]:
+    """订阅摘要（给统计页展示）。"""
+    media_type = str(_sub_field(item, "media_type", "type") or "").strip().lower()
+    season = _sub_field(item, "season")
+    try:
+        season_num = _parse_season(season)
+    except Exception:  # noqa: BLE001
+        season_num = None
+    year = _sub_field(item, "year", "identity_year")
+    return {
+        "title": str(_sub_field(item, "title", "name", "identity_title_key") or "").strip(),
+        "name": _display_name(item),
+        "year": str(year) if year else "",
+        "media_type": media_type,
+        "season": season_num,
+        "enabled": _to_bool(item.get("enabled", True), True) is not False,
+    }
+
+
 
 
 _DATE_PART_RE = re.compile(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})")
@@ -476,6 +558,8 @@ class SubscribeReminderPlugin(PluginBase):
             "time": now.strftime("%Y-%m-%d %H:%M:%S"),
             "trigger": trigger,
             **{k: summary[k] for k in ("today", "subscriptions", "tv_count", "movie_count", "failures", "sent", "skipped", "error")},
+            "tv_items": list(summary.get("tv_items") or [])[:50],
+            "movie_items": list(summary.get("movie_items") or [])[:50],
         }
         try:
             self._state(context).set(LAST_RUN_KEY, record)
@@ -495,18 +579,93 @@ class SubscribeReminderPlugin(PluginBase):
             except Exception:  # noqa: BLE001
                 last_run = None
             try:
-                count = len(await _load_subscriptions(context))
+                subscriptions = await _load_subscriptions(context)
             except Exception:  # noqa: BLE001
-                count = 0
-            today = datetime.now().date().isoformat()
+                subscriptions = []
+            now = datetime.now()
+            next_at = _next_cron_time(cfg.get("cron"), now) if cfg.get("enabled") else None
+            last_runs: List[Dict[str, Any]] = []
+            try:
+                organizer = getattr(context, "organizer", None)
+                history = None
+                if organizer is not None and hasattr(organizer, "history"):
+                    try:
+                        history = organizer.history()
+                        if inspect.isawaitable(history):
+                            history = await history
+                    except Exception:  # noqa: BLE001
+                        history = None
+                if history is None:
+                    runs = getattr(context, "runs", None)
+                    if runs is not None and hasattr(runs, "list"):
+                        try:
+                            history = runs.list(plugin_id=NAMESPACE, limit=20)
+                            if inspect.isawaitable(history):
+                                history = await history
+                        except Exception:  # noqa: BLE001
+                            history = None
+                if isinstance(history, dict):
+                    history = history.get("items") or []
+                for entry in (history or []):
+                    if not isinstance(entry, dict):
+                        continue
+                    pid = str(entry.get("plugin_id") or "")
+                    if pid and pid != NAMESPACE:
+                        continue
+                    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+                    if str(result.get("status") or entry.get("status") or "") not in ("completed", "failed"):
+                        continue
+                    last_runs.append({
+                        "time": str(result.get("finished_at") or entry.get("finished_at") or entry.get("started_at") or "").replace("T", " ")[:19],
+                        "trigger": str(entry.get("trigger") or ""),
+                        "status": str(entry.get("status") or ""),
+                        "today": str(result.get("today") or ""),
+                        "tv_count": int(result.get("tv_count") or 0),
+                        "movie_count": int(result.get("movie_count") or 0),
+                        "tv_items": list(result.get("tv_items") or [])[:50],
+                        "movie_items": list(result.get("movie_items") or [])[:50],
+                        "sent": int(result.get("sent") or 0),
+                        "skipped": int(result.get("skipped") or 0),
+                        "failures": int(result.get("failures") or 0),
+                        "error": str(result.get("error") or ""),
+                    })
+                    if len(last_runs) >= 20:
+                        break
+            except Exception:  # noqa: BLE001
+                last_runs = []
+            last_runs.sort(key=lambda x: str(x.get("time") or ""), reverse=True)
+            # 当前一次运行记录可能还没进历史：用 state 里的 last_run 补齐（即使时间相同也补齐缺失明细）
+            if isinstance(last_run, dict) and last_run.get("time"):
+                stamp = str(last_run.get("time") or "")
+                for row in last_runs:
+                    if str(row.get("time") or "") == stamp:
+                        if not row.get("tv_items") and not row.get("movie_items"):
+                            row["tv_items"] = list(last_run.get("tv_items") or [])[:50]
+                            row["movie_items"] = list(last_run.get("movie_items") or [])[:50]
+                        break
+                else:
+                    last_runs.insert(0, {
+                        "time": stamp,
+                        "trigger": str(last_run.get("trigger") or ""),
+                        "status": "completed",
+                        **{k: last_run.get(k, 0) for k in ("tv_count", "movie_count", "sent", "skipped", "failures")},
+                        "today": str(last_run.get("today") or ""),
+                        "error": str(last_run.get("error") or ""),
+                        "tv_items": list(last_run.get("tv_items") or [])[:50],
+                        "movie_items": list(last_run.get("movie_items") or [])[:50],
+                    })
+            briefs = [_subscription_brief(item) for item in subscriptions]
             return {
                 "success": True,
                 "message": "",
                 "data": {
                     "config": cfg,
                     "last_run": last_run if isinstance(last_run, dict) else None,
-                    "today": today,
-                    "subscription_count": count,
+                    "today": now.date().isoformat(),
+                    "subscription_count": len(briefs),
+                    "subscriptions": briefs,
+                    "last_runs": last_runs[:20],
+                    "next_checkin_at": next_at.strftime("%Y-%m-%d %H:%M:%S") if next_at else "",
                 },
             }
         raise KeyError(f"未知操作：{action}")
