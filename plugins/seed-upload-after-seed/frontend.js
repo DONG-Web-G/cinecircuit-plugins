@@ -158,6 +158,8 @@ export function install(sdk) {
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 0 auto}
 .seu-col>.seu-card--pairs{flex:0 0 auto}
+.seu-col>.seu-card.seu-grow{flex:1 1 auto;min-height:0}
+.seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
 .seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
 .seu-pair-list--scroll{max-height:120px}
 .seu-pair-list::-webkit-scrollbar{width:10px;height:10px}
@@ -169,8 +171,13 @@ export function install(sdk) {
 .seu-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seu-kv__value{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
 .seu-kv__sub{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-records{display:flex;flex-direction:column;min-height:0}
 .seu-records .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 0 0}
-.seu-scroll{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
+.seu-records .seu-scrollshell{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.seu-records .seu-scrollshell>.seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:12px}
+.seu-records .seu-scrollshell>.seu-thumbtrack{top:4px;bottom:4px;right:2px}
+.seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid rgba(var(--v-theme-on-surface),.10);scrollbar-width:none}
+.seu-scroll::-webkit-scrollbar{width:0;height:0;display:none}
 .seu-table{width:100%;border-collapse:collapse;font-size:12px}
 .seu-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
 .seu-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle}
@@ -257,6 +264,9 @@ export function install(sdk) {
       const waitThumb = ref(0);
       const pairThumbH = ref(100);
       const waitThumbH = ref(100);
+      const recordScroll = ref(null);
+      const recordThumb = ref(0);
+      const recordThumbH = ref(100);
 
       function updateThumb(el, scrollTopRef, thumbRef, thumbHRef) {
         if (!el) return;
@@ -276,6 +286,7 @@ export function install(sdk) {
       }
       function onPairScroll(ev) { updateThumb(scrollEl(ev, pairScroll), pairThumb, pairThumb, pairThumbH); }
       function onWaitScroll(ev) { updateThumb(scrollEl(ev, waitScroll), waitThumb, waitThumb, waitThumbH); }
+      function onRecordScroll(ev) { updateThumb(scrollEl(ev, recordScroll), recordThumb, recordThumb, recordThumbH); }
       function thumbDrag(ev, elRef, topRef, hRef) {
         const el = elRef && elRef.value;
         const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
@@ -321,11 +332,12 @@ export function install(sdk) {
           requestAnimationFrame(() => {
             updateThumb(pairScroll.value, pairThumb, pairThumb, pairThumbH);
             updateThumb(waitScroll.value, waitThumb, waitThumb, waitThumbH);
+            updateThumb(recordScroll.value, recordThumb, recordThumb, recordThumbH);
           });
         }
       }
       if (watch) {
-        try { watch(() => (state.snapshot && state.snapshot.value ? (state.snapshot.value.dir_pairs || []).length + ":" + (state.snapshot.value.waiting || []).length : 0), () => refreshThumbs(), { flush: "post" }); } catch (e) {}
+        try { watch(() => (state.snapshot && state.snapshot.value ? (state.snapshot.value.dir_pairs || []).length + ":" + (state.snapshot.value.waiting || []).length + ":" + (state.snapshot.value.history || []).length : 0), () => refreshThumbs(), { flush: "post" }); } catch (e) {}
       }
 
       function icon(name, size, style) {
@@ -561,7 +573,8 @@ export function install(sdk) {
           ]),
           h("div", { class: "seu-body" }, [
             history.length
-              ? h("div", { class: "seu-scroll" }, [
+              ? h("div", { class: "seu-scrollshell" }, [
+                  h("div", { class: "seu-scroll", ref: recordScroll, onScroll: onRecordScroll, onWheel: onRecordScroll }, [
                   h("table", { class: "seu-table" }, [
                     h("thead", null, [h("tr", null, [
                       h("th", null, "时间"),
@@ -578,6 +591,10 @@ export function install(sdk) {
                       h("td", null, [h(ui.Chip, { size: "x-small", variant: "tonal", color: statusColor(item) }, () => statusLabel(item))]),
                       isMobile ? null : h("td", { class: "seu-table__msg" }, String(item.detail || "—")),
                     ]))),
+                  ]),
+                  ]),
+                  h("div", { class: "seu-thumbtrack" }, [
+                    h("div", { class: "seu-thumb", style: scrollThumbStyle(recordThumb, recordThumbH), onMousedown: (ev) => thumbDrag(ev, recordScroll, recordThumb, recordThumbH), onTouchstart: (ev) => thumbDrag(ev, recordScroll, recordThumb, recordThumbH) }),
                   ]),
                 ])
               : h("div", { class: "seu-empty" }, [icon("mdi-clipboard-text-clock-outline", 26), h("span", null, "暂无移动记录")]),
