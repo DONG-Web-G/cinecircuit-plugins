@@ -717,22 +717,17 @@ export function install(sdk) {
 .seu-grid>*{min-width:0;min-height:0}
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 1 auto;min-height:0}
-.seu-col>.seu-card--pairs{flex:0 1 auto;min-height:0}
-.seu-col>.seu-card--pairs .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
-.seu-col>.seu-card--pairs .seu-scrollshell{flex:0 1 auto;min-height:0}
-.seu-col>.seu-card--pairs .seu-pair-list{flex:0 1 auto;min-height:0}
+.seu-col>.seu-card--pairs{flex:0 0 auto;min-height:0;overflow:visible}
+.seu-col>.seu-card--pairs .seu-body{display:flex;flex-direction:column;min-height:0;gap:8px}
+.seu-pairs-area{display:flex;flex-direction:column;min-height:0;flex:0 0 auto}
+.seu-pairs-area .seu-scrollshell{max-height:120px}
+.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .seu-col>.seu-card.seu-grow,.seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
 .seu-col>.seu-card.seu-grow:not(.seu-records){min-height:150px}
 .seu-col>.seu-card.seu-grow:not(.seu-records) .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
 .seu-col>.seu-card.seu-grow:not(.seu-records) .seu-scrollshell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
 .seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait-list{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:none}
 .seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait{flex:1 0 auto}
-.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
-.seu-pair-list--scroll{max-height:120px}
-.seu-pair-list::-webkit-scrollbar{width:10px;height:10px}
-.seu-pair-list::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.10);border-radius:999px}
-.seu-pair-list::-webkit-scrollbar-thumb{background:rgba(var(--v-theme-on-surface),.55);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
-.seu-pair-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.70)}
 .seu-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seu-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
 .seu-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -777,7 +772,8 @@ export function install(sdk) {
 .seu-scrollshell--wait{min-height:0}
 .seu-scrollshell>.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;min-width:0}
 .seu-scrollshell>.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;min-width:0}
-.seu-scrollshell--pair>.seu-pair-list{max-height:120px}
+.seu-scrollshell--pair{overflow:hidden}
+.seu-scrollshell--pair>.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;min-width:0;max-height:120px}
 .seu-scrollshell--wait>.seu-wait-list{max-height:none}
 .seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s}
 .seu-scrollshell--active .seu-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
@@ -1083,6 +1079,13 @@ export function install(sdk) {
         const pairs = snap.dir_pairs || [];
         const lastRun = snap.last_run || {};
         const scrollPairs = pairs.length > 2;
+        const pairRows = pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
+          h("div", { style: { minWidth: 0 } }, [
+            h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
+            h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
+          ]),
+          h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
+        ]));
         return h("div", { class: "seu-card seu-card--pairs" }, [
           h("div", { class: "seu-head" }, [
             h("span", { class: "seu-head__icon" }, [icon("mdi-tune-variant", 14)]),
@@ -1099,24 +1102,21 @@ export function install(sdk) {
               kv("联动删除整理记录", snap.cleanup_history_enabled ? "已开启" : "未开启", snap.cleanup_history_enabled ? deleteScopeLabel(snap.cleanup_delete_scope) : "移动后不删除历史"),
               kv("最近运行", fmtTime(lastRun.time) || "—", "扫描 " + Number(lastRun.scanned || 0) + " · 等待 " + Number(lastRun.waiting || 0) + " · 移动 " + Number(lastRun.moved || 0) + " · 跳过 " + Number(lastRun.skipped || 0) + " · 失败 " + Number(lastRun.failed || 0)),
             ]),
-            h("div", { class: "seu-scrollshell" + (scrollPairs ? " seu-scrollshell--pair" : ""), style: scrollPairs ? null : { maxHeight: "none" } }, [
-              h("div", {
-                class: "seu-pair-list",
-                ref: pairScroll,
-                tabIndex: scrollPairs ? 0 : null,
-                
-                onScroll: onPairScroll,
-                onWheel: onPairScroll,
-              }, pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
-                h("div", { style: { minWidth: 0 } }, [
-                  h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
-                  h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
-                ]),
-                h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
-              ]))),
-              scrollPairs ? h("div", { class: "seu-thumbtrack" }, [
-                h("div", { class: "seu-thumb", style: scrollThumbStyle(pairThumb, pairThumbH), onMousedown: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH), onTouchstart: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH) }),
-              ]) : null,
+            h("div", { class: "seu-pairs-area" + (scrollPairs ? " seu-pairs-area--scroll" : "") }, [
+              scrollPairs
+                ? h("div", { class: "seu-scrollshell seu-scrollshell--pair" }, [
+                    h("div", {
+                      class: "seu-pair-list",
+                      ref: pairScroll,
+                      tabIndex: 0,
+                      onScroll: onPairScroll,
+                      onWheel: onPairScroll,
+                    }, pairRows),
+                    h("div", { class: "seu-thumbtrack" }, [
+                      h("div", { class: "seu-thumb", style: scrollThumbStyle(pairThumb, pairThumbH), onMousedown: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH), onTouchstart: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH) }),
+                    ]),
+                  ])
+                : h("div", { class: "seu-pair-list" }, pairs.length ? pairRows : h("div", { class: "seu-empty" }, [icon("mdi-folder-swap-outline", 20), h("span", null, "暂无目录对")])),
             ]),
           ]),
         ]);
