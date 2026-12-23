@@ -158,7 +158,7 @@ export function install(sdk) {
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 0 auto}
 .seu-col>.seu-card--pairs{flex:0 0 auto}
-.seu-col>.seu-card.seu-grow{flex:1 1 auto;min-height:0}
+.seu-col>.seu-card.seu-grow{flex:0 0 auto}
 .seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
 .seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
 .seu-pair-list--scroll{max-height:120px}
