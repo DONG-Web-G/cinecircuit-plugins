@@ -158,7 +158,7 @@ export function install(sdk) {
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 0 auto}
 .seu-col>.seu-card--pairs{flex:0 0 auto}
-.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;scrollbar-width:auto;scrollbar-color:rgba(var(--v-theme-on-surface),.45) transparent;padding-right:2px}
+.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
 .seu-pair-list--scroll{max-height:120px}
 .seu-pair-list::-webkit-scrollbar{width:10px;height:10px}
 .seu-pair-list::-webkit-scrollbar-track{background:rgba(var(--v-theme-on-surface),.10);border-radius:999px}
@@ -193,7 +193,18 @@ export function install(sdk) {
 .seu-wait__name{font-size:12px;color:rgb(var(--v-theme-on-surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .seu-wait__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .seu-wait__dur{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;flex-shrink:0}
-.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;scrollbar-width:auto;scrollbar-color:rgba(var(--v-theme-on-surface),.30) transparent;padding-right:2px;outline:none;scrollbar-gutter:stable}
+.seu-wait-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow-y:auto;overflow-x:hidden;padding-right:2px;outline:none}
+.seu-scrollshell{position:relative;min-width:0}
+.seu-scrollshell--pair{max-height:120px}
+.seu-scrollshell--wait{max-height:150px}
+.seu-scrollshell--pair>.seu-pair-list{max-height:120px}
+.seu-scrollshell--wait>.seu-wait-list{max-height:150px}
+.seu-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3}
+.seu-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
+.seu-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
+.seu-scrollshell .seu-pair-list,.seu-scrollshell .seu-wait-list{scrollbar-width:none}
+.seu-scrollshell .seu-pair-list::-webkit-scrollbar,.seu-scrollshell .seu-wait-list::-webkit-scrollbar{width:0;height:0;display:none}
+.seu-scrollshell>div.seu-pair-list,.seu-scrollshell>div.seu-wait-list{padding-right:12px}
 .seu-wait-list--scroll{max-height:150px}
 .seu-wait-list--scroll:focus-visible{box-shadow:0 0 0 2px rgba(var(--v-theme-primary),.35);border-radius:8px}
 .seu-wait-list::-webkit-scrollbar{width:10px;height:10px}
@@ -238,9 +249,82 @@ export function install(sdk) {
       const confirmClear = ref(false);
       const actionError = ref("");
       const activeTab = ref("history");
+      const pairScroll = ref(null);
+      const waitScroll = ref(null);
+      const pairThumb = ref(0);
+      const waitThumb = ref(0);
+      const pairThumbH = ref(100);
+      const waitThumbH = ref(100);
+
+      function updateThumb(el, scrollTopRef, thumbRef, thumbHRef) {
+        if (!el) return;
+        const visible = el.clientHeight;
+        const total = el.scrollHeight;
+        if (total <= visible + 1) { thumbRef.value = 0; thumbHRef.value = 100; return; }
+        const ratio = visible / total;
+        thumbHRef.value = Math.max(18, Math.min(100, ratio * 100));
+        const maxScroll = total - visible;
+        const pct = maxScroll > 0 ? el.scrollTop / maxScroll : 0;
+        const travel = 100 - thumbHRef.value;
+        thumbRef.value = pct * travel;
+      }
+      function scrollEl(ev, fallbackRef) {
+        const t = ev && (ev.currentTarget || ev.target);
+        return (t && typeof t.scrollTop === "number") ? t : (fallbackRef && fallbackRef.value) || null;
+      }
+      function onPairScroll(ev) { updateThumb(scrollEl(ev, pairScroll), pairThumb, pairThumb, pairThumbH); }
+      function onWaitScroll(ev) { updateThumb(scrollEl(ev, waitScroll), waitThumb, waitThumb, waitThumbH); }
+      function thumbDrag(ev, elRef, topRef, hRef) {
+        const el = elRef && elRef.value;
+        const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
+        if (!el || !track) return;
+        ev.preventDefault();
+        const rect = track.getBoundingClientRect();
+        if (!rect.height) return;
+        const startY = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) || 0;
+        const startTop = topRef.value || 0;
+        const move = (e2) => {
+          const y = (e2.touches && e2.touches[0] ? e2.touches[0].clientY : e2.clientY) || 0;
+          const deltaPct = ((y - startY) / rect.height) * 100;
+          const maxTop = Math.max(0, 100 - (hRef.value || 10));
+          const next = Math.max(0, Math.min(maxTop, startTop + deltaPct));
+          const maxScroll = el.scrollHeight - el.clientHeight;
+          el.scrollTop = maxScroll > 0 ? (next / maxTop) * maxScroll : 0;
+          updateThumb(el, topRef, topRef, hRef);
+        };
+        const end = () => {
+          if (typeof window !== "undefined") {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", end);
+            window.removeEventListener("touchmove", move);
+            window.removeEventListener("touchend", end);
+          }
+        };
+        if (typeof window !== "undefined") {
+          window.addEventListener("mousemove", move);
+          window.addEventListener("mouseup", end);
+          window.addEventListener("touchmove", move, { passive: false });
+          window.addEventListener("touchend", end);
+        }
+      }
+      function scrollThumbStyle(topRef, hRef) {
+        return { top: topRef.value + "%", height: hRef.value + "%" };
+      }
 
       onMounted(() => state.start());
       if (typeof onUnmounted === "function") onUnmounted(() => state.stop());
+      // 数据或列表渲染后更新自定义滚动条滑块位置
+      function refreshThumbs() {
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => {
+            updateThumb(pairScroll.value, pairThumb, pairThumb, pairThumbH);
+            updateThumb(waitScroll.value, waitThumb, waitThumb, waitThumbH);
+          });
+        }
+      }
+      if (watch) {
+        try { watch(() => (state.snapshot && state.snapshot.value ? (state.snapshot.value.dir_pairs || []).length + ":" + (state.snapshot.value.waiting || []).length : 0), () => refreshThumbs(), { flush: "post" }); } catch (e) {}
+      }
 
       function icon(name, size, style) {
         return h(VIcon, { icon: name, size: size || 15, style: style || null });
@@ -401,14 +485,28 @@ export function install(sdk) {
               kv("联动删除整理记录", snap.cleanup_history_enabled ? "已开启" : "未开启", snap.cleanup_history_enabled ? deleteScopeLabel(snap.cleanup_delete_scope) : "移动后不删除历史"),
               kv("最近运行", fmtTime(lastRun.time) || "—", "扫描 " + Number(lastRun.scanned || 0) + " · 等待 " + Number(lastRun.waiting || 0) + " · 移动 " + Number(lastRun.moved || 0) + " · 跳过 " + Number(lastRun.skipped || 0) + " · 失败 " + Number(lastRun.failed || 0)),
             ]),
-            h("div", { class: "seu-pair-list" + (pairs.length > 2 ? " seu-pair-list--scroll" : ""), tabIndex: pairs.length > 2 ? 0 : null, style: pairs.length > 2 ? { maxHeight: "120px" } : { maxHeight: "none" } },
-              pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
-                h("div", { style: { minWidth: 0 } }, [
-                  h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
-                  h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
-                ]),
-                h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
-              ]))),
+            h("div", { class: "seu-scrollshell" + (scrollPairs ? " seu-scrollshell--pair" : ""), style: scrollPairs ? null : { maxHeight: "none" } }, [
+              h("div", {
+                class: "seu-pair-list",
+                ref: pairScroll,
+                tabIndex: scrollPairs ? 0 : null,
+                style: scrollPairs ? { maxHeight: "120px" } : { maxHeight: "none" },
+                onScroll: onPairScroll,
+                onWheel: onPairScroll,
+              }, [
+                h("div", { style: { display: "grid", gap: "4px", minWidth: 0 } },
+                  pairs.map((p, idx) => h("div", { class: "seu-wait", key: String(idx) }, [
+                    h("div", { style: { minWidth: 0 } }, [
+                      h("div", { class: "seu-wait__name" }, String(p.name || p.media_type || "目录对 " + (idx + 1))),
+                      h("div", { class: "seu-wait__sub", title: String(p.seed_dir || "") + " → " + String(p.upload_dir || "") }, String(p.seed_dir || "") + " → " + String(p.upload_dir || "")),
+                    ]),
+                    h("span", { class: "seu-chip seu-chip--outline" }, String(p.media_type || "—")),
+                  ]))),
+              ]),
+              scrollPairs ? h("div", { class: "seu-thumbtrack" }, [
+                h("div", { class: "seu-thumb", style: scrollThumbStyle(pairThumb, pairThumbH), onMousedown: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH), onTouchstart: (ev) => thumbDrag(ev, pairScroll, pairThumb, pairThumbH) }),
+              ]) : null,
+            ]),
           ]),
         ]);
       }
@@ -425,13 +523,27 @@ export function install(sdk) {
             h("span", { class: "seu-chip seu-chip--outline" }, scrollable ? "共 " + waiting.length + " 个 · 可滚动" : "共 " + waiting.length + " 个"),
           ]),
           h("div", { class: "seu-body" }, [
-            h("div", { class: "seu-wait-list" + (scrollable ? " seu-wait-list--scroll" : ""), tabIndex: scrollable ? 0 : null }, waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
-              h("div", { style: { minWidth: 0 } }, [
-                h("div", { class: "seu-wait__name" }, String(item.name || "-")),
-                h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
+            h("div", { class: "seu-scrollshell" + (scrollable ? " seu-scrollshell--wait" : "") }, [
+              h("div", {
+                class: "seu-wait-list" + (scrollable ? " seu-wait-list--scroll" : ""),
+                ref: waitScroll,
+                tabIndex: scrollable ? 0 : null,
+                onScroll: onWaitScroll,
+                onWheel: onWaitScroll,
+              }, [
+                h("div", { style: { display: "grid", gap: "5px", minWidth: 0 } },
+                  waiting.slice(0, 30).map((item, index) => h("div", { key: String(index), class: "seu-wait" }, [
+                    h("div", { style: { minWidth: 0 } }, [
+                      h("div", { class: "seu-wait__name" }, String(item.name || "-")),
+                      h("div", { class: "seu-wait__sub" }, String(item.downloader_name || "") + " · " + String(item.save_path || "")),
+                    ]),
+                    h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
+                  ]))),
               ]),
-              h("span", { class: "seu-wait__dur" }, "已保种 " + formatDuration(item.seed_seconds)),
-            ]))),
+              scrollable ? h("div", { class: "seu-thumbtrack" }, [
+                h("div", { class: "seu-thumb", style: scrollThumbStyle(waitThumb, waitThumbH), onMousedown: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH), onTouchstart: (ev) => thumbDrag(ev, waitScroll, waitThumb, waitThumbH) }),
+              ]) : null,
+            ]),
           ]),
         ]);
       }
