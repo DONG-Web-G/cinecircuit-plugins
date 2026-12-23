@@ -34,7 +34,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     if not bool((context.config or {}).get("enabled", False)):
         errors.append("请先在插件配置中开启「启用插件」")
     return errors
@@ -108,10 +108,10 @@ class PersonMetaPlugin(PluginBase):
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
         if getattr(context, "trigger", "manual") == "scheduled" and not bool(
-            context.config.get("enabled", False)
+            (context.config or {}).get("enabled", False)
         ):
             return {
-                "status": "skipped",
+                "status": "idle",
                 "reason": "scheduled_maintenance_disabled",
                 **_RunState().result(),
             }
@@ -126,7 +126,7 @@ class PersonMetaPlugin(PluginBase):
         return result
 
     async def on_event(self, event: PluginEvent, context: PluginContext) -> dict[str, Any]:
-        normalized = _normalized_config(context.config)
+        normalized = _normalized_config(getattr(context, "config", None))
         if not bool(normalized.get("enabled", False)):
             return {"status": "skipped", "reason": "disabled"}
         if event.type not in self.manifest.events:

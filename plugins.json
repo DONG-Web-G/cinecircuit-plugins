@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.10",
+        "version": "1.0.25",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -36,6 +36,14 @@
               "input_type": "switch",
               "label": "启用上传后联动清理",
               "default": false
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notification_enabled",
@@ -89,8 +97,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.10-fcee38fa54b69381.zip",
-      "sha256": "fcee38fa54b69381e24b6ed8a9dd7689b8817f9b58ad66e8de09359ecf15cbca",
+      "package_url": "packages/qb-upload-cleanup-1.0.25-afdbdb01b9b7ad53.zip",
+      "sha256": "afdbdb01b9b7ad5337c4e562b84d90d6fb7ef8c2731e9cfe68e15b0f66cfa2e6",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
@@ -100,7 +108,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.14",
+        "version": "1.0.27",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -128,6 +136,14 @@
               "label": "启用插件",
               "default": true,
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "source_url",
@@ -190,8 +206,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.14-fa557fd5a910d324.zip",
-      "sha256": "fa557fd5a910d32445675d0971ac50f8747b37f7bd2dd8cd63d10e86856bdac5",
+      "package_url": "packages/savept-1.0.27-bfd78ac5b266b169.zip",
+      "sha256": "bfd78ac5b266b169562f8ca6574e0a76cf4352e05ea86e3ca987a69421bff454",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -201,7 +217,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.13",
+        "version": "1.0.21",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -236,6 +252,14 @@
               "default": true,
               "section": "基础设置",
               "icon": "mdi-puzzle-outline"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "mp_push_enabled",
@@ -493,8 +517,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.13-2a31e08c44f48934.zip",
-      "sha256": "2a31e08c44f48934a8429ef400ea1102c60d83465a35c8c15bf77083714bfaf0",
+      "package_url": "packages/fengchaosignin-1.0.21-078b251aba512abc.zip",
+      "sha256": "078b251aba512abcd58b201d4032d43d0009fe8c26f233c2058d97996513ee59",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -504,7 +528,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.22",
+        "version": "1.0.37",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -534,6 +558,14 @@
               "default": false,
               "icon": "mdi-refresh",
               "section": "recalc"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "cron",
@@ -570,8 +602,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.22-81f789d134638d7d.zip",
-      "sha256": "81f789d134638d7d6f498300071a537a8c5bb576578277b999451e769f3e3e87",
+      "package_url": "packages/ptdepilermp-1.0.37-29c9f901c01d2553.zip",
+      "sha256": "29c9f901c01d2553c0b1e34e55e4161cfd127187d70030e9a7cb98c53ae40c1f",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -581,7 +613,7 @@
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.16",
+        "version": "1.0.29",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -633,6 +665,14 @@
               "description": "按 Cron 周期扫描已启用下载器的做种任务并执行淘汰策略（关闭时页面中的立即清理与干跑仍可手动触发）",
               "default": false,
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notification_enabled",
@@ -713,8 +753,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.16-a14f591d0b3311c0.zip",
-      "sha256": "a14f591d0b3311c07e3f92fbfd35fdb4a9139a2b07cb47fff133d32b98040fcf",
+      "package_url": "packages/seedcleaner-1.0.29-4b6cb24df17fe108.zip",
+      "sha256": "4b6cb24df17fe1085fbe65ebbbbb09962d353e0deb3fbcbea9fe948277d9c871",
       "documentation": {
         "readme": "plugins/seedcleaner/README.md",
         "changelog": "plugins/seedcleaner/CHANGELOG.md"
@@ -724,7 +764,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.13",
+        "version": "1.0.26",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -753,6 +793,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "run_once",
@@ -852,8 +900,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.13-f67e2d71c77a0ded.zip",
-      "sha256": "f67e2d71c77a0ded32cf73ecf392e131b494212d26e1028dad95b9202d1a09b4",
+      "package_url": "packages/subscribereminder-1.0.26-5c5ac92ff6f4f9bf.zip",
+      "sha256": "5c5ac92ff6f4f9bf56f151b047e4aa99178e6d18152243af70143b1919099d22",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
@@ -863,7 +911,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.21",
+        "version": "1.0.34",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -893,6 +941,14 @@
               "default": true,
               "icon": "mdi-power",
               "description": "关闭后定时任务将跳过统计；仍可手动点击「刷新数据」立即采集。"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "run_once",
@@ -967,8 +1023,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.21-71491df8508ffebc.zip",
-      "sha256": "71491df8508ffebca03e47de5f973e19f894df14e3e708206cc89c273fa8d079",
+      "package_url": "packages/sitedailystatistic-1.0.34-085047f2960d832d.zip",
+      "sha256": "085047f2960d832dcdc2e1ec09c12cbcd727182aacc5fcb8827e28672930996e",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -978,7 +1034,7 @@
       "manifest": {
         "id": "downloadsitetag",
         "name": "下载任务分类与标签",
-        "version": "1.1.2",
+        "version": "1.1.14",
         "description": "自动给下载任务分类与打站点标签、剧集名称标签",
         "icon": "mdi-tag-text-outline",
         "api_version": 1,
@@ -1008,6 +1064,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "enabled_tag",
@@ -1157,11 +1221,11 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.1.2-62b04e932059c477.zip",
-      "sha256": "62b04e932059c47758a07b0fdc754ce45e73dc35e78228a061718dafbdca7270",
+      "package_url": "packages/downloadsitetag-1.1.14-89fa3edacead3857.zip",
+      "sha256": "89fa3edacead38577ca361dbfe3509d7e73340636837b39ca9aa7f8557a1a5bc",
       "documentation": {
         "readme": "plugins/downloadsitetag/README.md",
         "changelog": "plugins/downloadsitetag/CHANGELOG.md"
@@ -1171,7 +1235,7 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.1.6",
+        "version": "2.1.19",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-message-badge-outline",
         "api_version": 1,
@@ -1205,6 +1269,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-tune-variant"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "include_directed",
@@ -1450,8 +1522,8 @@
           "icon": "mdi-message-badge-outline"
         }
       },
-      "package_url": "packages/meow-notify-2.1.6-3320617fa96d5d14.zip",
-      "sha256": "3320617fa96d5d1470531191fe5b4a7b5815a132b303177fb734c2e5852ffa7b",
+      "package_url": "packages/meow-notify-2.1.19-38ae78e9e1101538.zip",
+      "sha256": "38ae78e9e110153830d887520c5ef809e40b42eacf27307779d692c184af5217",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"
@@ -1461,7 +1533,7 @@
       "manifest": {
         "id": "media-library-scraper",
         "name": "媒体库刮削",
-        "version": "1.2.9",
+        "version": "1.2.21",
         "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
         "icon": "mdi-movie-search-outline",
         "api_version": 1,
@@ -1489,6 +1561,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "run_once",
@@ -1568,11 +1648,11 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/media-library-scraper-1.2.9-7ee985f2f9604f79.zip",
-      "sha256": "7ee985f2f9604f7917e15a30d548a63bb6eab48b7c926a79a773aad7f54e747d",
+      "package_url": "packages/media-library-scraper-1.2.21-9d5d636d3e998ca9.zip",
+      "sha256": "9d5d636d3e998ca91f7aaee48e358e2b1c0cd3c0be3b427039bdacaf899b46ef",
       "documentation": {
         "readme": "plugins/media-library-scraper/README.md",
         "changelog": "plugins/media-library-scraper/CHANGELOG.md"
@@ -1582,7 +1662,7 @@
       "manifest": {
         "id": "media-server-refresh",
         "name": "媒体库服务器刷新",
-        "version": "1.1.7",
+        "version": "1.1.19",
         "description": "入库后自动刷新Emby/Jellyfin/Plex服务器海报墙。",
         "icon": "mdi-refresh",
         "api_version": 1,
@@ -1616,6 +1696,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "mediaservers",
@@ -1654,11 +1742,11 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/media-server-refresh-1.1.7-580d9d52b6a1f3a8.zip",
-      "sha256": "580d9d52b6a1f3a8cb0bd8a50ddd1cfe606776942bba472016a48f07f5618809",
+      "package_url": "packages/media-server-refresh-1.1.19-edce4a9474d46977.zip",
+      "sha256": "edce4a9474d46977e9008102bdad21f1ff34ef5a63251d3437524d45d1a22187",
       "documentation": {
         "readme": "plugins/media-server-refresh/README.md",
         "changelog": "plugins/media-server-refresh/CHANGELOG.md"
@@ -1668,7 +1756,7 @@
       "manifest": {
         "id": "person-meta",
         "name": "演职人员刮削",
-        "version": "1.1.10",
+        "version": "1.1.22",
         "description": "刮削演职人员图片以及中文名称。",
         "icon": "mdi-account-star-outline",
         "api_version": 1,
@@ -1705,6 +1793,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "run_once",
@@ -1775,11 +1871,11 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/person-meta-1.1.10-53eca3a4fb6f515a.zip",
-      "sha256": "53eca3a4fb6f515a108e983af7be8d23032462e361a91d14e4e8b0e0bd4b422a",
+      "package_url": "packages/person-meta-1.1.22-2204d4b152cbdd86.zip",
+      "sha256": "2204d4b152cbdd860e94bbf3cfc7dfd246126f0bd4c8aa6eb6eff1caf686d39d",
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"
@@ -1789,7 +1885,7 @@
       "manifest": {
         "id": "emby-meta-refresh",
         "name": "Emby元数据刷新",
-        "version": "1.2.7",
+        "version": "1.2.19",
         "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
         "icon": "mdi-movie-open-cog-outline",
         "api_version": 1,
@@ -1818,6 +1914,14 @@
               "label": "启用插件",
               "default": false,
               "icon": "mdi-toggle-switch-outline"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "run_once",
@@ -1957,11 +2061,11 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/emby-meta-refresh-1.2.7-72fb7a6552a2d2e0.zip",
-      "sha256": "72fb7a6552a2d2e0cdf571b7fd17c1692893e3f59aa0dcaf23eb0aeac8d4773e",
+      "package_url": "packages/emby-meta-refresh-1.2.19-85f35545c88a09c7.zip",
+      "sha256": "85f35545c88a09c73075622ef0cc8c0ec6f6fcfe8404fb32cf64e358f7dd128f",
       "documentation": {
         "readme": "plugins/emby-meta-refresh/README.md",
         "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
@@ -1971,7 +2075,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.9",
+        "version": "1.0.36",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -2004,6 +2108,14 @@
               "default": false,
               "icon": "mdi-power",
               "section": "recalc"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notification_enabled",
@@ -2058,8 +2170,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.9-258ae33de6ba421f.zip",
-      "sha256": "258ae33de6ba421f4c4b15075cec6eef19dec1c98220fc37a776cea0c1fa4bbc",
+      "package_url": "packages/nexusinvitee-1.0.36-4ac31dcbcf6e4e73.zip",
+      "sha256": "4ac31dcbcf6e4e73fbb22da33cfda16c1ed6ac26df7436574d5bfdba9dce08ed",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"
@@ -2069,7 +2181,7 @@
       "manifest": {
         "id": "bilibili-explore",
         "name": "B站探索",
-        "version": "1.0.3",
+        "version": "1.0.15",
         "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
         "icon": "mdi-television-classic",
         "api_version": 2,
@@ -2098,6 +2210,14 @@
               "default": true
             },
             {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
+            },
+            {
               "key": "bilibili_order",
               "input_type": "number",
               "label": "哔哩哔哩顺序",
@@ -2109,7 +2229,7 @@
             }
           ]
         },
-        "frontend_module": "",
+        "frontend_module": "frontend.js",
         "navigation": {},
         "jobs": [],
         "explore_sources": [
@@ -2147,8 +2267,8 @@
           }
         ]
       },
-      "package_url": "packages/bilibili-explore-1.0.3-3b1aaa3ed037cd1a.zip",
-      "sha256": "3b1aaa3ed037cd1a691671784712ccf346b7aca3d0d8ce0188ff18e10516a44c",
+      "package_url": "packages/bilibili-explore-1.0.15-3b8b26c0aed7bb73.zip",
+      "sha256": "3b8b26c0aed7bb735ba1d4e35d8f9cae408ec19ec825f0ece7f05a1354ab4888",
       "documentation": {
         "readme": "plugins/bilibili-explore/README.md",
         "changelog": "plugins/bilibili-explore/CHANGELOG.md"
@@ -2158,7 +2278,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.1.13",
+        "version": "1.1.26",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2196,6 +2316,14 @@
               "default": false,
               "icon": "mdi-alert-circle-outline",
               "section": "basic"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "compact_mode",
@@ -2322,8 +2450,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.1.13-0d1e267587df88ce.zip",
-      "sha256": "0d1e267587df88cea4664c26e21f7d4c06be33c11b28f62432217d5a4d25ede3",
+      "package_url": "packages/magicflow-1.1.26-7915d942fe9314ca.zip",
+      "sha256": "7915d942fe9314ca416a517c2a9ff57207c482ca3537773a1ac6a9019f22335a",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"
@@ -2333,7 +2461,7 @@
       "manifest": {
         "id": "subscribeassistantenhanced",
         "name": "订阅助手（增强版）",
-        "version": "0.8.1.14",
+        "version": "0.8.1.27",
         "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
         "icon": "mdi-format-list-checks",
         "api_version": 2,
@@ -2427,6 +2555,14 @@
               "default": false,
               "icon": "mdi-tune-variant",
               "section": "global"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notify",
@@ -3327,8 +3463,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.14-e4850835238b145f.zip",
-      "sha256": "e4850835238b145f19da4e2f0cb11c82e71cb722c7d79c104ca8ba39b94a99e1",
+      "package_url": "packages/subscribeassistantenhanced-0.8.1.27-c1488149b8b0df71.zip",
+      "sha256": "c1488149b8b0df71aba4338c65e5c9354c499116316ae6dcc5d6f1878ba2278b",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
@@ -3338,7 +3474,7 @@
       "manifest": {
         "id": "seed-upload-after-seed",
         "name": "保种到期移到 115 上传目录",
-        "version": "1.6.35",
+        "version": "1.6.51",
         "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
@@ -3368,6 +3504,14 @@
               "label": "启用保种到期移动到 115 上传目录",
               "default": false,
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notification_enabled",
@@ -3501,8 +3645,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.6.35-608375a63edafb68.zip",
-      "sha256": "608375a63edafb68ffed4ce63d6988a16727dde4894ab2315c9975c15eda8628",
+      "package_url": "packages/seed-upload-after-seed-1.6.51-ee9280b1f995d127.zip",
+      "sha256": "ee9280b1f995d1274e7eb3a58a1e57e0ac5b39bed1fa425b4a2b2023e9952f8e",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"
@@ -3512,7 +3656,7 @@
       "manifest": {
         "id": "hdhavensignin",
         "name": "栖影签到",
-        "version": "1.3.4",
+        "version": "1.3.17",
         "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
         "icon": "mdi-movie-open-outline",
         "api_version": 2,
@@ -3544,6 +3688,14 @@
               "description": "按签到时间自动执行每日签到",
               "section": "基础设置",
               "icon": "mdi-power"
+            },
+            {
+              "key": "dashboard_widget",
+              "input_type": "switch",
+              "label": "打开组件",
+              "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+              "default": false,
+              "icon": "mdi-view-dashboard-outline"
             },
             {
               "key": "notification_enabled",
@@ -3682,8 +3834,8 @@
         "navigation": {},
         "jobs": []
       },
-      "package_url": "packages/hdhavensignin-1.3.4-c348f6a619459b52.zip",
-      "sha256": "c348f6a619459b5292e1231c2d38a822757abf81478b3ff94d641104798e24e8",
+      "package_url": "packages/hdhavensignin-1.3.17-4d0f955faf9627c0.zip",
+      "sha256": "4d0f955faf9627c01efb3717fad561f38f90e0d714c175b5974663d370b5e79f",
       "documentation": {
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"

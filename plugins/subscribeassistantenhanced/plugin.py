@@ -698,8 +698,11 @@ class SubscribeAssistantEnhancedPlugin(PluginBase):
         from .compat.oper import SubscribeOper
 
         guard = getattr(instance, "_modules", {}).get("guard")
-        oper = SubscribeOper()
+        if guard is None:
+            # 守卫模块未装载时直接跳过，避免每个 tick 空转遍历订阅并做无效识别
+            return
         rows = rt.config_service.get_subscriptions() or []
+        oper = SubscribeOper()
         for raw in rows:
             try:
                 if not isinstance(raw, dict):

@@ -476,6 +476,9 @@ class PtDepilerPlugin(PluginBase):
             status = str(stats.get("status") or "").strip().lower()
             if values or status not in {"unavailable", "pending", ""}:
                 last_check["ok"] = True
+            if stamp in (None, "") and (values or last_check.get("ok")):
+                # 网关未返回 checked_at 时用本次采集时间补齐，避免页面显示过期与判定失真
+                last_check["checked_at"] = int(time.time() * 1000)
 
         tasks = [asyncio.create_task(enrich_one(uid, site, flag)) for uid, site, flag in targets]
         done, pending = await asyncio.wait(tasks, timeout=50.0)
@@ -844,6 +847,9 @@ class PtDepilerPlugin(PluginBase):
         if trigger == "scheduled" and not settings["cron"]:
             return {"status": "skipped", "reason": "no_cron"}
         payload = await self._page_payload(context, dict(context.config or {}), refresh=True)
+        if not payload.get("rows"):
+            context.logger.warning("PT 站点保号状态：未读取到已启用的 PT 站点，跳过本次计算")
+            return {"status": "skipped", "reason": "no_sites", "trigger": trigger}
         self._save_snapshot(context, payload)
         try:
             context.state.scoped(NAMESPACE).set(

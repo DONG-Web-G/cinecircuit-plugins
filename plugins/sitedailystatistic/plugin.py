@@ -40,7 +40,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     if not _normalize_config(context.config).get("enabled", True):
         errors.append("请先在插件配置中开启「启用定时统计」")
     return errors

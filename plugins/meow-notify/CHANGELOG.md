@@ -2,6 +2,10 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [2.1.19] - 2026-12-23
+
+- 页面/历史接口保持只读；配置校验安全读取 context.config。
+
 ## [2.1.6] - 2026-12-22
 
 - 修复停用插件后打开统计/历史页面（`disabled_read_actions`）触发 `_bind`/`init_plugin` 重新拉起后台轮询与 AI 回复线程的问题。

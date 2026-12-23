@@ -1,7 +1,7 @@
 {
   "id": "meow-notify",
   "name": "MeoW消息通知（自用）",
-  "version": "2.1.18",
+  "version": "2.1.19",
   "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
   "icon": "mdi-message-badge-outline",
   "api_version": 1,

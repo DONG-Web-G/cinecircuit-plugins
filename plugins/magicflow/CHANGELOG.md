@@ -1,5 +1,9 @@
 # 更新日志
 
+## [1.1.26] - 2026-12-23
+
+- run_job/run/on_event 返回的状态值统一为宿主契约（completed/failed/skipped），初始化未就绪时返回 failed。
+
 ## [1.1.13] - 2026-12-22
 
 - 修复 `set_torrents_tag` 覆盖语义误删原有标签（改为追加语义）、Transmission `get_torrents` 忽略 `ids`/`tags` 筛选、`add_torrent` 忽略 `is_paused`/丢失 `labels`/返回值不兼容及限速 1024 倍单位错位问题。

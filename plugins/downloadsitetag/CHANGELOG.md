@@ -3,6 +3,11 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.1.14] - 2026-12-23
+
+- 定时任务未启用、未配置 cron 或找不到下载器时返回 idle 静默跳过，不再写入 completed 运行记录。
+- PLUGIN_VERSION 改为直接读取 manifest 版本，避免与发布版本不一致。
+
 ## [1.1.2] - 2026-12-22
 
 - 修复 `_process_qb`/`_process_tr` 缺少 `context` 参数导致开启媒体识别时触发 `NameError` 并中断当前种子标签与分类处理的问题。

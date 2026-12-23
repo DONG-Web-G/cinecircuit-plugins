@@ -700,6 +700,9 @@ class SeedCleanerPlugin(PluginBase):
 
     manifest = manifest
     disabled_read_actions = ("config", "templates", "history")
+
+    def __init__(self) -> None:
+        self._collection_lock = asyncio.Lock()
     api_action_timeouts = {
         "config": 20,
         "overview": 60,
@@ -722,6 +725,21 @@ class SeedCleanerPlugin(PluginBase):
 
     # ------------------------------------------------------------------ 采集
     async def _collect_snapshots(
+        self,
+        context: PluginContext,
+        check_transferred: bool = True,
+        include_trackers: bool = True,
+    ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any], List[str]]:
+        # 清理任务与页面概览共用同一份下载器采集状态（_prepare_downloaders 会在实例字典上挂
+        # transfer_checker 等临时属性），串行化避免并发执行时互相覆盖或读到半初始化状态。
+        async with self._collection_lock:
+            return await self._collect_snapshots_locked(
+                context,
+                check_transferred=check_transferred,
+                include_trackers=include_trackers,
+            )
+
+    async def _collect_snapshots_locked(
         self,
         context: PluginContext,
         check_transferred: bool = True,
@@ -773,7 +791,9 @@ class SeedCleanerPlugin(PluginBase):
                     fetched.append((downloader_id, name, dtype, tasks, True))
                 except Exception as sdk_error:  # noqa: BLE001
                     errors.append(f"下载器 {name} 采集失败：{sdk_error}")
-                    context.logger.error("保种管家采集下载器 %s 失败：%s", name, sdk_error)
+                    context.logger.error(
+                        "保种管家采集下载器 %s 失败：%s（直采错误：%s）", name, sdk_error, error
+                    )
                 continue
             if check_transferred:
                 for raw in raw_tasks:

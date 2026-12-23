@@ -20,6 +20,18 @@ from app.modules.plugins.contracts import (
 from .manifest import manifest
 
 
+def _consume_run_once(context: PluginContext) -> bool:
+    """检查并复位一次性「立即运行一次」开关；宿主不支持时返回 False。"""
+    try:
+        sdk = getattr(context, "sdk", None)
+        gateway = sdk.require("configuration") if sdk is not None else None
+        if gateway is not None and hasattr(gateway, "consume_switch"):
+            return bool(gateway.consume_switch("run_once"))
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def _required_field_errors(config: object) -> list[str]:
     values = config if isinstance(config, dict) else {}
     errors: list[str] = []
@@ -38,13 +50,13 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     if not _normalize_config(context.config).get("enabled", False):
         errors.append("请先在插件配置中开启「启用插件」")
     return errors
 
 NAMESPACE = "subscribereminder"
-PLUGIN_VERSION = "1.0.13"
+PLUGIN_VERSION = str(getattr(manifest, "version", "1.0.0") or "1.0.0")
 LAST_RUN_KEY = "last_run"
 SUBTYPE_VALUES = {"movie", "tv"}
 # 与 MoviePilot MessageType 枚举一致，顺序也保持相同。
@@ -488,11 +500,17 @@ class SubscribeReminderPlugin(PluginBase):
         cfg = _normalize_config(dict(context.config or {}))
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
         now = datetime.now()
-        if trigger == "scheduled" and not cfg["enabled"]:
-            return {"status": "skipped", "reason": "disabled"}
+        run_once = _consume_run_once(context)
+        if trigger == "scheduled" and not cfg["enabled"] and not run_once:
+            # 未启用时定时唤醒返回 idle，宿主不会写入运行记录
+            return {"status": "idle", "reason": "disabled"}
+        if trigger == "scheduled" and not run_once and not str(cfg.get("cron") or "").strip():
+            return {"status": "idle", "reason": "no_schedule"}
         today = now.date().isoformat()
         selected = set(cfg["subtype"])
         if not selected:
+            if trigger == "scheduled":
+                return {"status": "idle", "reason": "empty_subtype"}
             return {"status": "skipped", "reason": "empty_subtype"}
 
         subscriptions = await _load_subscriptions(context)

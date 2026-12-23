@@ -74,7 +74,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     config = dict(context.config or {})
     if not bool(config.get("enabled", False)):
         errors.append("请先在插件配置中开启「启用插件」")

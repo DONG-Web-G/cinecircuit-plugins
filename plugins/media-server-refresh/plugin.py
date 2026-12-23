@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -26,7 +27,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     config = dict(context.config or {})
     if not bool(config.get("enabled", False)):
         errors.append("请先在插件配置中开启「启用插件」")
@@ -58,6 +59,10 @@ class MediaServerRefreshPlugin(PluginBase):
     """入库后自动刷新 Emby/Jellyfin/Plex 服务器海报墙。"""
 
     manifest = manifest
+
+    def __init__(self) -> None:
+        # 串行化 pending 队列的读取/写回，避免并发事件排程与 drain 之间互相覆盖丢路径
+        self._drain_lock = asyncio.Lock()
 
     async def on_lifecycle(
         self, event: str, context: PluginContext, previous_version: str = ""
@@ -127,11 +132,12 @@ class MediaServerRefreshPlugin(PluginBase):
         delay = self._delay_seconds(context)
 
         store = context.state.scoped("media-server-refresh")
-        pending = self._pending_paths(store)
-        for path in paths:
-            if path not in pending:
-                pending.append(path)
-        store.set(PENDING_KEY, pending)
+        async with self._drain_lock:
+            pending = self._pending_paths(store)
+            for path in paths:
+                if path not in pending:
+                    pending.append(path)
+            store.set(PENDING_KEY, pending)
 
         if delay <= 0:
             return await self._drain(context)
@@ -148,6 +154,10 @@ class MediaServerRefreshPlugin(PluginBase):
         return {"status": "pending", "delay_seconds": delay}
 
     async def _drain(self, context: PluginContext) -> dict[str, Any]:
+        async with self._drain_lock:
+            return await self._drain_locked(context)
+
+    async def _drain_locked(self, context: PluginContext) -> dict[str, Any]:
         store = context.state.scoped("media-server-refresh")
         paths = self._pending_paths(store)
         if not paths:

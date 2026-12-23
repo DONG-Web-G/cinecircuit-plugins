@@ -44,14 +44,14 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     cfg = _normalize_config(dict(context.config or {}))
     if not cfg.get("enabled"):
         errors.append("请先在插件配置中开启「启用插件」")
     return errors
 
 NAMESPACE = "downloadsitetag"
-PLUGIN_VERSION = "1.1.2"
+PLUGIN_VERSION = str(getattr(manifest, "version", "1.0.0") or "1.0.0")
 LAST_RUN_KEY = "last_run"
 # 任务入库后立即补打标签，不再等下一次每日定时任务。
 DOWNLOAD_ADDED_EVENT = "download.added"
@@ -1018,11 +1018,12 @@ class DownloadSiteTagPlugin(PluginBase):
         trigger = str(getattr(context, "trigger", "manual") or "manual").strip().lower()
         if trigger == "scheduled":
             if not cfg["enabled"]:
-                return {"status": "skipped", "reason": "disabled"}
+                # 未启用时定时唤醒返回 idle，宿主不写入运行记录
+                return {"status": "idle", "reason": "disabled"}
             # run_once（一次性任务）由宿主以 trigger="scheduled" 触发，
             # 此时不应被 cron 留空（禁用定时）的 no_schedule 门控拦下。
             if not cfg["cron"] and not cfg["run_once"]:
-                return {"status": "skipped", "reason": "no_schedule"}
+                return {"status": "idle", "reason": "no_schedule"}
 
         downloaders = self._active_downloaders(cfg)
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1030,6 +1031,8 @@ class DownloadSiteTagPlugin(PluginBase):
             record = {"time": now, "trigger": trigger, "downloaders": [], "tagged": 0, "torrents": 0, "errors": []}
             self._save_last_run(context, record)
             context.logger.warning("下载任务分类与标签：未找到可用的 qBittorrent / Transmission 下载器")
+            if trigger == "scheduled":
+                return {"status": "idle", "reason": "no_downloader"}
             return {"status": "completed", "downloaders": 0, "torrents": 0, "tagged": 0, "errors": []}
 
         history = self._load_history()

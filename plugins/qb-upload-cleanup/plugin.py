@@ -10,6 +10,11 @@ from app.modules.plugins.permissions import PluginPermission as P
 from .manifest import manifest
 
 
+def _config(context: PluginContext) -> dict[str, Any]:
+    value = getattr(context, "config", None)
+    return value if isinstance(value, dict) else {}
+
+
 def _required_field_errors(config: object) -> list[str]:
     values = config if isinstance(config, dict) else {}
     errors: list[str] = []
@@ -28,8 +33,8 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
-    config = dict(context.config or {})
+    config = _config(context)
+    errors = _required_field_errors(config)
     if not bool(config.get("enabled", False)):
         errors.append("请先在插件配置中开启「启用上传后联动清理」")
     if not _downloader_ids(config):
@@ -272,7 +277,7 @@ class QbUploadCleanupPlugin(PluginBase):
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
         trigger = str(getattr(context, "trigger", "manual") or "manual")
-        if trigger != "manual" and not bool(context.config.get("enabled", False)):
+        if trigger != "manual" and not bool(_config(context).get("enabled", False)):
             return {"status": "skipped", "reason": "disabled"}
         candidates, scanned, downloader_ids, names = await self._collect_candidates(context)
         summary = await self._execute(
@@ -282,7 +287,7 @@ class QbUploadCleanupPlugin(PluginBase):
             downloader_ids=downloader_ids,
             names=names,
             trigger=trigger,
-            dry_run=bool(context.config.get("dry_run", False)),
+            dry_run=bool(_config(context).get("dry_run", False)),
         )
         return summary
 
@@ -293,13 +298,13 @@ class QbUploadCleanupPlugin(PluginBase):
         kind = str(data.get("organizer_kind") or "").strip().lower()
         if kind != "upload":
             return {"status": "skipped", "reason": "unsupported_organizer_kind"}
-        if not bool(context.config.get("enabled", False)):
+        if not bool(_config(context).get("enabled", False)):
             return {"status": "skipped", "reason": "disabled"}
 
         source = _norm_path(data.get("source"))
         if not source or not source.startswith("/"):
             return {"status": "skipped", "reason": "missing_source"}
-        required, excluded, roots = _settings(context.config)
+        required, excluded, roots = _settings(_config(context))
         if roots is not None and not roots:
             context.logger.warning("「清理范围目录」配置无效（无有效绝对路径），已跳过本次清理")
             return {"status": "skipped", "reason": "invalid_scan_roots"}
@@ -308,7 +313,7 @@ class QbUploadCleanupPlugin(PluginBase):
         if os.path.lexists(source):
             return {"status": "skipped", "reason": "source_still_exists"}
 
-        downloader_ids = _downloader_ids(context.config)
+        downloader_ids = _downloader_ids(_config(context))
         if not downloader_ids:
             return {"status": "skipped", "reason": "no_downloader"}
 
@@ -362,7 +367,7 @@ class QbUploadCleanupPlugin(PluginBase):
                     )
                 )
 
-        dry_run = bool(context.config.get("dry_run", False))
+        dry_run = bool(_config(context).get("dry_run", False))
         summary = await self._execute(
             context,
             candidates,
@@ -400,7 +405,7 @@ class QbUploadCleanupPlugin(PluginBase):
                 downloader_ids=downloader_ids,
                 names=names,
                 trigger="manual",
-                dry_run=bool(context.config.get("dry_run", False)),
+                dry_run=bool(_config(context).get("dry_run", False)),
             )
             return {"success": True, "data": summary}
         if action == "clear_history" and method == "POST":
@@ -423,7 +428,7 @@ class QbUploadCleanupPlugin(PluginBase):
     async def _collect_candidates(
         self, context: PluginContext
     ) -> tuple[list[dict[str, Any]], int, list[str], dict[str, str]]:
-        config = context.config
+        config = _config(context)
         required, excluded, roots = _settings(config)
         if roots is not None and not roots:
             context.logger.warning("「清理范围目录」配置无效（无有效绝对路径），已跳过本次扫描")
@@ -578,7 +583,7 @@ class QbUploadCleanupPlugin(PluginBase):
             summary["source"] = event_source
         await _record_state(context, records, summary)
 
-        if removed and not dry_run and bool(context.config.get("notification_enabled", False)):
+        if removed and not dry_run and bool(_config(context).get("notification_enabled", False)):
             try:
                 removed_records = [item for item in records if item["status"] == "removed"]
                 lines = [f"已移除 {removed} 个 qB 任务（本地源文件已由 CineCircuit 删除）："]
@@ -592,7 +597,7 @@ class QbUploadCleanupPlugin(PluginBase):
         return summary
 
     async def _page_snapshot(self, context: PluginContext) -> dict[str, Any]:
-        config = context.config
+        config = _config(context)
         required, excluded, roots = _settings(config)
         downloader_ids = _downloader_ids(config)
         names = await _downloader_names(context)

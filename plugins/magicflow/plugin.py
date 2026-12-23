@@ -1068,18 +1068,25 @@ class MagicFlowPlugin(PluginBase):
         except Exception:
             pass
         snap = sched.snapshot()
+        ready = bool(host_state().mf_ready)
         return {
-            "status": "ok",
+            "status": "completed" if ready else "failed",
             "plugin": "magicflow",
             "version": str(getattr(manifest, "version", "")),
-            "ready": bool(host_state().mf_ready),
+            "ready": ready,
             "jobs": len(snap),
             "init_error": host_state().init_error or "",
         }
 
     async def run(self, context: PluginContext) -> Dict[str, Any]:
-        mf = await asyncio.to_thread(_ensure_runtime, context)
-        return {"status": "ok", "plugin": "magicflow", "ready": bool(host_state().mf_ready)}
+        await asyncio.to_thread(_ensure_runtime, context)
+        ready = bool(host_state().mf_ready)
+        return {
+            "status": "completed" if ready else "failed",
+            "plugin": "magicflow",
+            "ready": ready,
+            "init_error": host_state().init_error or "",
+        }
 
     # ------------------------------------------------------------ 事件
     async def on_event(self, event: Any, context: PluginContext) -> Dict[str, Any]:
@@ -1091,7 +1098,7 @@ class MagicFlowPlugin(PluginBase):
         data = dict(getattr(event, "data", None) or {})
         mapped = _CC_EVENT_MAP.get(etype)
         if not mapped:
-            return {"status": "ignored", "type": etype}
+            return {"status": "skipped", "reason": "unsupported_event", "type": etype}
         try:
             from .compat.core_shim import dispatch_event
             from .compat.chains_shim import run_async
@@ -1099,7 +1106,7 @@ class MagicFlowPlugin(PluginBase):
             # 转换 CC 载荷 → MP transfer.complete 期望结构（尽量兼容）
             payload = _cc_event_payload_to_mp(mapped, data)
             count = await asyncio.to_thread(dispatch_event, mapped, payload)
-            return {"status": "ok", "event": mapped, "handled": count}
+            return {"status": "completed", "event": mapped, "handled": count}
         except Exception as err:
             try:
                 LOGGER.warning(f"处理事件 {etype} 失败: {err}")

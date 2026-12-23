@@ -1,7 +1,7 @@
 {
   "id": "emby-meta-refresh",
   "name": "Emby元数据刷新",
-  "version": "1.2.18",
+  "version": "1.2.19",
   "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
   "icon": "mdi-movie-open-cog-outline",
   "api_version": 1,

@@ -2,6 +2,11 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.0.21] - 2026-12-23
+
+- 定时唤醒无事可做时归一为 idle，避免每次唤醒生成运行记录；执行结果状态统一为 completed/failed。
+- PLUGIN_VERSION 与 manifest 同步。
+
 ## [1.0.13] - 2026-12-22
 
 - 修复 `sync_retry` 遇到本地统计未就绪时未清除 `sync_at` 导致的 30 秒无限重试死循环，以及清空 `api_key` 或关闭推送后残留重试的问题。

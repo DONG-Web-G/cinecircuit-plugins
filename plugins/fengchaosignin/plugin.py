@@ -86,7 +86,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     config = dict(context.config or {})
     if not safe_config_bool(config.get("enabled", True), True):
         errors.append("请先在插件配置中开启「启用蜂巢」")
@@ -517,7 +517,12 @@ class FengchaoSigninPlugin(PluginBase):
     # ------------------------------------------------------------------ 入口
     async def run(self, context: PluginContext) -> Dict[str, Any]:
         trigger = str(context.trigger or "manual")
-        return await self._dispatch(context, trigger=trigger, legacy_scheduled=True)
+        result = await self._dispatch(context, trigger=trigger, legacy_scheduled=True)
+        if trigger == "scheduled" and result.get("status") == "idle":
+            # 宿主只对 idle 的计划运行静默丢弃；把无事可做的定时唤醒归一为 idle，
+            # 避免在运行记录里产生大量「nothing_due」噪音（与 run_job 事件路径一致）。
+            return {"status": "idle", "reason": result.get("reason") or "nothing_due"}
+        return result
 
     async def run_job(self, job: Any, context: PluginContext) -> Dict[str, Any]:
         name = str(getattr(job, "name", "") or "").strip().lower()
@@ -765,7 +770,10 @@ class FengchaoSigninPlugin(PluginBase):
                 },
             )
             return {
-                "status": "ok" if record_status == "ok" else "partial",
+                # 宿主以 status=completed/failed/skipped/idle/pending 判定运行结果；
+                # 原先返回的 ok/partial 会让部分成功的结果被记成未知状态
+                "status": "completed" if record_status == "ok" else "failed",
+                "record_status": record_status,
                 "trigger": trigger,
                 "executed": executed,
                 "finished_at": finished_at,

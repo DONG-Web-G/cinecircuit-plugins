@@ -147,7 +147,7 @@ def _required_field_errors(config: object) -> List[str]:
 
 
 def _enable_config_errors(context: PluginContext) -> List[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     config = dict(context.config or {})
     if not safe_bool(config.get("enabled", True), True):
         errors.append("请先在插件配置中开启「启用定时签到」")
@@ -780,6 +780,15 @@ class HdhavenSigninPlugin(PluginBase):
         if not (run_retry or run_manual or run_scheduled):
             # 今天已成功：不重复签到
             self._ensure_tick(context, cfg, state)
+            if trigger == "scheduled":
+                # 宿主不会把 idle 的计划运行写入运行记录，避免每小时产生一条噪音记录
+                return {
+                    "status": "idle",
+                    "reason": "already_checked_in",
+                    "trigger": trigger,
+                    "already_checked_in": True,
+                    "summary": "今日已签到，跳过",
+                }
             return {
                 "status": "completed",
                 "trigger": trigger,
@@ -867,7 +876,6 @@ class HdhavenSigninPlugin(PluginBase):
         method = str(request.method or "GET").upper()
         cfg = self._settings(context)
         state = self._state(context)
-        payload = request.payload if isinstance(request.payload, dict) else {}
 
         if action == "page" and method == "GET":
             return {"success": True, "message": "", "data": self._page_payload(cfg, state)}

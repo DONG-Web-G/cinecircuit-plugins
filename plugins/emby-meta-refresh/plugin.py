@@ -79,7 +79,7 @@ def _resolve_emby_connection(config: dict[str, Any]) -> tuple[str, str]:
 
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
-    errors = _required_field_errors(context.config)
+    errors = _required_field_errors(getattr(context, "config", None))
     config = dict(context.config or {})
     if not bool(config.get("enabled", False)):
         errors.append("请先在插件配置中开启「启用插件」")
@@ -181,7 +181,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
         if getattr(context, "trigger", "manual") == "scheduled" and not bool(
             config.get("enabled", False)
         ):
-            return self._finish(context, {"status": "skipped", "reason": "disabled"})
+            return self._finish(context, {"status": "idle", "reason": "disabled"})
 
         base, api_key = _resolve_emby_connection(config)
         if not base or not api_key:
@@ -210,7 +210,7 @@ class EmbyMetaRefreshPlugin(PluginBase):
                 interval = 5
         if not await self._server_selected(context, config):
             return self._finish(
-                context, {"status": "skipped", "reason": "no_selected_emby_server"}
+                context, {"status": "idle", "reason": "no_selected_emby_server"}
             )
 
         started = time.monotonic()
@@ -1219,8 +1219,9 @@ class EmbyMetaRefreshPlugin(PluginBase):
         return True
 
     def _finish(self, context: PluginContext, summary: dict[str, Any]) -> dict[str, Any]:
-        try:
-            context.state.scoped("emby-meta-refresh").set("last_run", summary)
-        except Exception:  # noqa: BLE001
-            pass
+        if summary.get("status") != "idle":
+            try:
+                context.state.scoped("emby-meta-refresh").set("last_run", summary)
+            except Exception:  # noqa: BLE001
+                pass
         return summary
