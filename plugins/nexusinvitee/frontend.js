@@ -1,7 +1,7 @@
 // CineCircuit frontend extension for 后宫管理系统 (nexusinvitee).
 // Port of madrays/MoviePilot-Plugins plugins.v3/nexusinvitee detail page & dashboard.
 export function install(sdk) {
-  const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent } = sdk.vue;
+  const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent, watch } = sdk.vue;
   const PLUGIN_ID = "nexusinvitee";
   const BASE = "/plugins/" + PLUGIN_ID + "/api/";
   const api = (action, options) => sdk.request(BASE + action, options);
@@ -103,13 +103,118 @@ export function install(sdk) {
 }
 `;
 
+  const STATS_CSS = `
+.nix-root,.nix-root *{box-sizing:border-box}
+.nix-root{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
+.nix-card{background:rgb(var(--v-theme-surface));border:1px solid rgba(var(--v-theme-on-surface),.10);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.nix-head{display:flex;align-items:center;gap:8px;padding:9px 12px 0;flex:0 0 auto}
+.nix-head__icon{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:rgba(var(--v-theme-primary),.12);color:rgb(var(--v-theme-primary));flex-shrink:0}
+.nix-head__title{font-size:13px;font-weight:700;white-space:nowrap}
+.nix-body{padding:8px 12px 10px;min-height:0}
+.nix-spacer{flex:1 1 auto;min-width:0}
+.nix-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:10.5px;line-height:1.5;font-weight:600;white-space:nowrap;max-width:100%}
+.nix-chip--primary{background:rgba(var(--v-theme-primary),.13);color:rgb(var(--v-theme-primary))}
+.nix-chip--success{background:rgba(var(--v-theme-success),.13);color:rgb(var(--v-theme-success))}
+.nix-chip--warning{background:rgba(var(--v-theme-warning),.15);color:rgb(var(--v-theme-warning))}
+.nix-chip--error{background:rgba(var(--v-theme-error),.13);color:rgb(var(--v-theme-error))}
+.nix-chip--default{background:rgba(var(--v-theme-on-surface),.07);color:rgba(var(--v-theme-on-surface),.62)}
+.nix-chip--outline{background:transparent;border:1px solid rgba(var(--v-theme-on-surface),.18);color:rgba(var(--v-theme-on-surface),.62)}
+.nix-top{position:relative;flex:0 0 auto;padding:10px 14px;border-radius:12px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:radial-gradient(120% 160% at 0% 0%,rgba(var(--v-theme-primary),.14),rgba(var(--v-theme-primary),0) 55%),rgb(var(--v-theme-surface))}
+.nix-top__row{display:flex;align-items:center;gap:10px;min-width:0}
+.nix-ico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:linear-gradient(140deg,rgba(var(--v-theme-primary),.22),rgba(var(--v-theme-primary),.06));color:rgb(var(--v-theme-primary))}
+.nix-who{min-width:0;flex:1 1 auto}
+.nix-who__name{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-who__sub{font-size:11px;color:rgba(var(--v-theme-on-surface),.6);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.nix-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.nix-fact{min-width:0;padding:6px 9px;border-radius:9px;background:rgba(var(--v-theme-on-surface),.035);border:1px solid rgba(var(--v-theme-on-surface),.10);display:flex;flex-direction:column;gap:1px}
+.nix-fact__label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-fact__value{font-size:16px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-fact__hint{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+.nix-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
+.nix-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
+.nix-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:10px;align-items:stretch}
+.nix-grid>*{min-width:0;min-height:0}
+.nix-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.nix-col>.nix-card{flex:0 1 auto;min-height:0}
+.nix-col>.nix-card.nix-grow{flex:1 1 auto}
+.nix-col>.nix-card.nix-grow .nix-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
+.nix-scrollshell{position:relative;min-width:0;max-width:100%;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+.nix-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;min-width:0;flex:1 1 auto;min-height:0}
+.nix-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+.nix-thumbtrack{position:absolute;top:2px;right:2px;bottom:2px;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.08);pointer-events:none;z-index:3;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s}
+.nix-scrollshell--active .nix-thumbtrack{opacity:1;visibility:visible;transition:opacity .12s ease}
+.nix-thumb{position:absolute;left:0;width:8px;border-radius:999px;background:rgba(var(--v-theme-on-surface),.42);pointer-events:auto;cursor:grab;min-height:16px}
+.nix-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
+.nix-presc-wrap .nix-scroll{max-height:160px}
+.nix-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.nix-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 6px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
+.nix-table td{padding:6px 6px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle;min-width:0}
+.nix-table tbody tr:hover{background:rgba(var(--v-theme-on-surface),.035)}
+.nix-table tbody tr:last-child td{border-bottom:0}
+.nix-ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-good{color:rgb(var(--v-theme-success));font-weight:650}
+.nix-warn{color:rgb(var(--v-theme-warning));font-weight:650}
+.nix-bad{color:rgb(var(--v-theme-error));font-weight:650}
+.nix-muted{color:rgba(var(--v-theme-on-surface),.55)}
+.nix-sites{display:flex;flex-direction:column;min-height:0}
+.nix-sites .nix-scroll{display:flex;flex-direction:column}
+.nix-site{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-height:52px;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);cursor:pointer;transition:border-color .12s ease,background .12s ease}
+.nix-site:hover{border-color:rgba(var(--v-theme-primary),.45)}
+.nix-site--active{border-color:rgb(var(--v-theme-primary));background:rgba(var(--v-theme-primary),.08)}
+.nix-site__row{display:flex;align-items:center;gap:6px;min-width:0}
+.nix-site__name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-site__sub{font-size:10.5px;color:rgba(var(--v-theme-on-surface),.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nix-site__link{font-size:10.5px;color:rgb(var(--v-theme-primary));text-decoration:none;flex:0 0 auto}
+.nix-tabs{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0 0 6px;flex:0 0 auto}
+.nix-tabs::-webkit-scrollbar{width:0;height:0;display:none}
+.nix-tab{flex:0 0 auto;padding:3px 9px;border-radius:999px;border:1px solid rgba(var(--v-theme-on-surface),.14);font-size:10.5px;font-weight:600;color:rgba(var(--v-theme-on-surface),.68);background:transparent;cursor:pointer;white-space:nowrap}
+.nix-tab:hover{border-color:rgba(var(--v-theme-primary),.45)}
+.nix-tab--active{border-color:rgb(var(--v-theme-primary));background:rgba(var(--v-theme-primary),.12);color:rgb(var(--v-theme-primary))}
+.nix-tab__dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:rgb(var(--v-theme-success));margin-left:4px;vertical-align:middle}
+.nix-records .nix-body{padding:8px 12px 10px}
+.nix-records .nix-scrollshell{border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
+.nix-records .nix-scroll{padding-right:12px}
+.nix-records .nix-table{height:100%}
+.nix-records .nix-table tbody{height:100%}
+.nix-table--inv th:nth-child(1),.nix-table--inv td:nth-child(1){width:27%}
+.nix-table--inv th:nth-child(2),.nix-table--inv td:nth-child(2){width:12%}
+.nix-table--inv th:nth-child(3),.nix-table--inv td:nth-child(3){width:12%}
+.nix-table--inv th:nth-child(4),.nix-table--inv td:nth-child(4){width:10%}
+.nix-table--inv th:nth-child(5),.nix-table--inv td:nth-child(5){width:6%}
+.nix-table--inv th:nth-child(6),.nix-table--inv td:nth-child(6){width:9%}
+.nix-table--inv th:nth-child(7),.nix-table--inv td:nth-child(7){width:6%}
+.nix-table--inv th:nth-child(8),.nix-table--inv td:nth-child(8){width:7%}
+.nix-table--inv th:nth-child(9),.nix-table--inv td:nth-child(9){width:11%}
+.nix-inv__name{color:rgb(var(--v-theme-on-surface));font-size:11.5px;font-weight:600;line-height:1.35}
+.nix-inv__sub{display:block;font-size:10px;color:rgba(var(--v-theme-on-surface),.45);line-height:1.3}
+.nix-empty{padding:22px 12px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 auto;justify-content:center}
+.nix-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45;flex:0 0 auto;background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
+@media (max-width:860px){
+.nix-root{height:auto!important;flex:0 0 auto}
+.nix-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
+.nix-col>.nix-card.nix-grow{flex:0 0 auto}
+.nix-scrollshell{flex:0 0 auto}
+.nix-presc-wrap .nix-scroll{max-height:200px}
+.nix-sites .nix-scroll{max-height:260px}
+.nix-records .nix-scroll{max-height:330px}
+}
+@media (max-width:640px){
+.nix-root{gap:8px}
+.nix-top{padding:9px 11px}
+.nix-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.nix-bar__meta{margin-left:0}
+.nix-ico{width:34px;height:34px}
+.nix-table th,.nix-table td{padding:5px 6px}
+}
+`;
+
   function ensureStyle() {
     if (typeof document === "undefined") return;
-    if (document.getElementById("ni-style")) return;
-    const el = document.createElement("style");
-    el.id = "ni-style";
-    el.textContent = CSS;
-    document.head.appendChild(el);
+    let el = document.getElementById("ni-style");
+    if (!el) { el = document.createElement("style"); el.id = "ni-style"; document.head.appendChild(el); }
+    el.textContent = CSS + STATS_CSS;
   }
 
   function textOf(value, fallback) {
@@ -523,53 +628,512 @@ export function install(sdk) {
     name: "NiStatistics",
     props: { context: { type: Object, required: false } },
     setup(props) {
-      const RC = resolveComponent;
+      const ui = sdk.ui.components;
+      const tokens = sdk.ui.tokens;
+      const VIcon = resolveComponent("VIcon");
       const mobile = useMobile(640);
-      const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
-      return () => {
+      const payload = ref({});
+      const loading = ref(false);
+      const refreshing = ref(false);
+      const error = ref("");
+      const message = ref("");
+      const selectedSite = ref("");
+      let pollTimer = null;
+      let pollResolve = null;
+      let disposed = false;
+
+      const prescScroll = ref(null);
+      const prescThumb = ref(0);
+      const prescThumbH = ref(100);
+      const siteScroll = ref(null);
+      const siteThumb = ref(0);
+      const siteThumbH = ref(100);
+      const invScroll = ref(null);
+      const invThumb = ref(0);
+      const invThumbH = ref(100);
+
+      function icon(name, size) {
+        return h(VIcon, { icon: name, size: size || 15 });
+      }
+      function chip(text, color) {
+        return h("span", { class: "nix-chip nix-chip--" + (color || "default") }, text);
+      }
+      function fmtTime(text) {
+        const s = String(text || "");
+        return s.length >= 16 ? s.slice(5, 16) : (s || "—");
+      }
+      function healthClass(invitee) {
+        const hval = invitee && invitee.ratio_health;
+        if (hval === "excellent" || hval === "good") return "nix-good";
+        if (hval === "warning") return "nix-warn";
+        if (hval === "danger") return "nix-bad";
+        return "nix-muted";
+      }
+      function statusChip(site) {
+        if (site.error) return chip("获取失败", "error");
+        if (site.can_invite) return chip("可邀请", "success");
+        return chip("不可邀请", "default");
+      }
+
+      function updateThumb(el, topRef, hRef) {
+        if (!el) return;
+        const visible = el.clientHeight;
+        const total = el.scrollHeight;
+        if (total <= visible + 1) { topRef.value = 0; hRef.value = 0; return; }
+        const ratio = visible / total;
+        hRef.value = Math.max(18, Math.min(100, ratio * 100));
+        const maxScroll = total - visible;
+        const pct = maxScroll > 0 ? el.scrollTop / maxScroll : 0;
+        topRef.value = pct * (100 - hRef.value);
+      }
+      function scrollEl(ev, fallbackRef) {
+        const t = ev && (ev.currentTarget || ev.target);
+        return (t && typeof t.scrollTop === "number") ? t : (fallbackRef && fallbackRef.value) || null;
+      }
+      const thumbTimers = new WeakMap();
+      const activeThumbTimers = new Set();
+      function showThumb(el) {
+        const shell = el && typeof el.closest === "function" ? el.closest(".nix-scrollshell") : null;
+        if (!shell || !shell.classList) return;
+        shell.classList.add("nix-scrollshell--active");
+        const prev = thumbTimers.get(shell);
+        if (prev) { clearTimeout(prev); activeThumbTimers.delete(prev); }
+        const timer = setTimeout(() => {
+          shell.classList.remove("nix-scrollshell--active");
+          thumbTimers.delete(shell);
+          activeThumbTimers.delete(timer);
+        }, 900);
+        thumbTimers.set(shell, timer);
+        activeThumbTimers.add(timer);
+      }
+      function onPrescScroll(ev) { const el = scrollEl(ev, prescScroll); updateThumb(el, prescThumb, prescThumbH); showThumb(el); }
+      function onSiteScroll(ev) { const el = scrollEl(ev, siteScroll); updateThumb(el, siteThumb, siteThumbH); showThumb(el); }
+      function onInvScroll(ev) { const el = scrollEl(ev, invScroll); updateThumb(el, invThumb, invThumbH); showThumb(el); }
+      function thumbDrag(ev, elRef, topRef, hRef) {
+        const el = elRef && elRef.value;
+        const track = ev && ev.currentTarget && ev.currentTarget.parentElement;
+        if (!el || !track) return;
+        ev.preventDefault();
+        showThumb(el);
+        const rect = track.getBoundingClientRect();
+        if (!rect.height) return;
+        const startY = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) || 0;
+        const startTop = topRef.value || 0;
+        const move = (e2) => {
+          const y = (e2.touches && e2.touches[0] ? e2.touches[0].clientY : e2.clientY) || 0;
+          const deltaPct = ((y - startY) / rect.height) * 100;
+          const maxTop = Math.max(0, 100 - (hRef.value || 10));
+          const next = Math.max(0, Math.min(maxTop, startTop + deltaPct));
+          const maxScroll = el.scrollHeight - el.clientHeight;
+          el.scrollTop = maxScroll > 0 ? (next / maxTop) * maxScroll : 0;
+          updateThumb(el, topRef, hRef);
+          showThumb(el);
+        };
+        const end = () => {
+          showThumb(el);
+          if (typeof window !== "undefined") {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", end);
+            window.removeEventListener("touchmove", move);
+            window.removeEventListener("touchend", end);
+          }
+        };
+        if (typeof window !== "undefined") {
+          window.addEventListener("mousemove", move);
+          window.addEventListener("mouseup", end);
+          window.addEventListener("touchmove", move, { passive: false });
+          window.addEventListener("touchend", end);
+        }
+      }
+      function scrollThumbStyle(topRef, hRef) {
+        return { top: topRef.value + "%", height: hRef.value + "%", display: hRef.value > 0 ? null : "none" };
+      }
+      function refreshThumbs() {
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => {
+            updateThumb(prescScroll.value, prescThumb, prescThumbH);
+            updateThumb(siteScroll.value, siteThumb, siteThumbH);
+            updateThumb(invScroll.value, invThumb, invThumbH);
+          });
+        }
+      }
+      function thumbTrack(elRef, topRef, hRef) {
+        return h("div", { class: "nix-thumbtrack" }, [
+          h("div", {
+            class: "nix-thumb", style: scrollThumbStyle(topRef, hRef),
+            onMousedown: (ev) => thumbDrag(ev, elRef, topRef, hRef),
+            onTouchstart: (ev) => thumbDrag(ev, elRef, topRef, hRef),
+          }),
+        ]);
+      }
+
+      function cancelPoll() {
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        if (pollResolve) { const resolve = pollResolve; pollResolve = null; resolve(); }
+      }
+      function sleep(ms) {
+        return new Promise((resolve) => {
+          if (disposed) { resolve(); return; }
+          pollResolve = resolve;
+          pollTimer = setTimeout(() => { pollTimer = null; pollResolve = null; resolve(); }, ms);
+        });
+      }
+      async function load(silent) {
+        if (disposed) return;
+        if (!silent) loading.value = true;
+        try {
+          const res = await api("page", { method: "GET" });
+          if (disposed) return;
+          payload.value = (res && res.data) || {};
+          refreshing.value = !!payload.value.refreshing;
+          error.value = payload.value.last_error || "";
+        } catch (e) {
+          if (!disposed && !silent) error.value = String((e && e.message) || e || "加载失败");
+        } finally {
+          if (!disposed && !silent) loading.value = false;
+        }
+      }
+      async function doRefresh() {
+        if (refreshing.value || disposed) return;
+        refreshing.value = true;
+        error.value = "";
+        message.value = "已提交刷新任务…";
+        try {
+          const res = await api("refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          if (disposed) return;
+          if (res && res.success === false) {
+            message.value = "";
+            error.value = res.message || "刷新失败";
+            return;
+          }
+          message.value = (res && res.message) || "已开始刷新";
+          const started = Date.now();
+          for (let i = 0; i < 70; i++) {
+            await sleep(1500);
+            if (disposed) return;
+            await load(true);
+            if (disposed) return;
+            if (!refreshing.value) break;
+            if (Date.now() - started > 105000) break;
+          }
+          if (!disposed) message.value = new Date().toLocaleTimeString() + " 已更新";
+        } catch (e) {
+          if (!disposed) { message.value = ""; error.value = String((e && e.message) || e || "刷新失败"); }
+        } finally {
+          if (!disposed) refreshing.value = false;
+        }
+      }
+      async function copyPrescription() {
+        const text = payload.value.prescription_text || "";
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            message.value = "药单已复制";
+            return;
+          }
+        } catch (e) { /* 非安全上下文回退 */ }
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand && document.execCommand("copy");
+          document.body.removeChild(ta);
+          message.value = ok ? "药单已复制" : "复制失败，请手动选择文本复制";
+        } catch (e) {
+          message.value = "复制失败，请手动选择文本复制";
+        }
+      }
+
+      onMounted(() => {
+        ensureStyle();
+        load(false);
+        refreshThumbs();
+        if (typeof window !== "undefined") window.addEventListener("resize", refreshThumbs);
+      });
+      if (typeof onUnmounted === "function") onUnmounted(() => {
+        disposed = true;
+        cancelPoll();
+        activeThumbTimers.forEach((t) => clearTimeout(t));
+        activeThumbTimers.clear();
+        if (typeof window !== "undefined") window.removeEventListener("resize", refreshThumbs);
+      });
+      if (typeof watch === "function") {
+        try {
+          watch(() => {
+            const d = payload.value || {};
+            const presc = ((d.prescription && d.prescription.details) || []).length;
+            const sitesLen = (d.sites || []).length;
+            const invLen = (d.sites || []).reduce((n, s) => n + ((s && s.invitees && s.invitees.length) || 0), 0);
+            return presc + ":" + sitesLen + ":" + invLen + ":" + selectedSite.value;
+          }, () => refreshThumbs(), { flush: "post" });
+        } catch (e) {}
+      }
+
+      function activeSite(sites) {
+        const picked = sites.find((s) => s.site === selectedSite.value);
+        if (picked) return picked;
+        return sites.find((s) => (s.invitees || []).length) || sites[0] || null;
+      }
+
+      function renderTop(snap) {
+        const s = snap.summary || {};
+        const presc = (snap.prescription && snap.prescription.total) || {};
+        const busy = refreshing.value || !!snap.refreshing;
+        const facts = [
+          { label: "站点数量", value: s.sites || 0, hint: "已纳入管理" },
+          { label: "后宫成员", value: s.invitees || 0, hint: "邀请入站" },
+          { label: "永久邀请", value: s.permanent || 0, hint: "剩余名额" },
+          { label: "临时邀请", value: s.temporary || 0, hint: "可购买 " + (presc.can_buy || 0) },
+        ];
+        return h("div", { class: "nix-top" }, [
+          h("div", { class: "nix-top__row" }, [
+            h("div", { class: "nix-ico" }, [icon("mdi-account-group-outline", 20)]),
+            h("div", { class: "nix-who" }, [
+              h("div", { class: "nix-who__name" }, "后宫管理系统"),
+              h("div", { class: "nix-chips" }, [
+                chip(busy ? "刷新中…" : "最后更新 " + fmtTime(snap.last_update), busy ? "warning" : "success"),
+                chip("总剩余 " + (presc.remain || 0), "primary"),
+                presc.failed ? chip("失败 " + presc.failed, "error") : null,
+                message.value ? chip(message.value, "info") : null,
+              ]),
+            ]),
+          ]),
+          h("div", { class: "nix-strip" }, facts.map((f) => h("div", { class: "nix-fact" }, [
+            h("div", { class: "nix-fact__label" }, f.label),
+            h("div", { class: "nix-fact__value" }, String(f.value)),
+            h("div", { class: "nix-fact__hint" }, f.hint),
+          ]))),
+          h("div", { class: "nix-bar" }, [
+            h(ui.Button, { size: "x-small", variant: "tonal", color: "primary", prependIcon: "mdi-refresh", loading: busy, disabled: busy, onClick: doRefresh }, () => "刷新数据"),
+            h(ui.Button, { size: "x-small", variant: "tonal", prependIcon: "mdi-content-copy", onClick: copyPrescription }, () => "复制药单"),
+            h(ui.Button, { size: "x-small", variant: "tonal", prependIcon: "mdi-reload", loading: loading.value, onClick: () => load(false) }, () => "重新加载"),
+            h("div", { class: "nix-bar__meta" }, [
+              h("span", null, "低分享率 ", h("b", null, s.low_ratio || 0)),
+              h("span", null, "已禁用 ", h("b", null, s.banned || 0)),
+              h("span", null, "无数据 ", h("b", null, s.no_data || 0)),
+              h("span", null, "失败 ", h("b", null, presc.failed || 0)),
+            ]),
+          ]),
+        ]);
+      }
+
+      function renderPrescription(snap) {
+        const presc = snap.prescription || {};
+        const total = presc.total || {};
+        const details = (presc.details || []).slice(0, 50);
+        return h("div", { class: "nix-card nix-presc-wrap" }, [
+          h("div", { class: "nix-head" }, [
+            h("span", { class: "nix-head__icon" }, [icon("mdi-clipboard-list-outline", 14)]),
+            h("span", { class: "nix-head__title" }, "药单信息"),
+            h("div", { class: "nix-spacer" }),
+            chip("剩余 " + (total.remain || 0), "primary"),
+            chip("可购 " + (total.can_buy || 0), "success"),
+          ]),
+          h("div", { class: "nix-body" }, [
+            h("div", { class: "nix-scrollshell" }, [
+              h("div", {
+                class: "nix-scroll", ref: prescScroll, tabIndex: 0,
+                onScroll: onPrescScroll, onWheel: onPrescScroll,
+              }, details.length
+                ? [h("table", { class: "nix-table" }, [
+                    h("thead", null, [h("tr", null, [
+                      h("th", null, "站点"),
+                      h("th", null, "剩余"),
+                      h("th", null, "可购买"),
+                    ])]),
+                    h("tbody", null, details.map((d, i) => h("tr", { key: (d.site || "") + "-" + i }, [
+                      h("td", { class: "nix-ellip", title: String(d.site || "-") }, String(d.site || "-")),
+                      h("td", { class: "nix-ellip" }, d.error ? "获取失败" : String(d.remain || 0)),
+                      h("td", { class: "nix-ellip", title: String(d.error || d.can_buy || 0) }, d.error ? "—" : String(d.can_buy || 0)),
+                    ]))),
+                  ])]
+                : [h("div", { class: "nix-empty" }, "暂无药单数据")]),
+              thumbTrack(prescScroll, prescThumb, prescThumbH),
+            ]),
+          ]),
+        ]);
+      }
+
+      function renderSites(snap, sites, current) {
+        return h("div", { class: "nix-card nix-grow" }, [
+          h("div", { class: "nix-head" }, [
+            h("span", { class: "nix-head__icon" }, [icon("mdi-domain", 14)]),
+            h("span", { class: "nix-head__title" }, "站点状态"),
+            h("div", { class: "nix-spacer" }),
+            chip("共 " + sites.length + " 个 · 点击查看", "outline"),
+          ]),
+          h("div", { class: "nix-body" }, [
+            h("div", { class: "nix-scrollshell" }, [
+              h("div", {
+                class: "nix-scroll nix-sites", ref: siteScroll, tabIndex: 0,
+                onScroll: onSiteScroll, onWheel: onSiteScroll,
+              }, sites.length ? sites.map((s) => {
+                const url = safeUrl(s.url);
+                const parts = [
+                  "永久 " + (s.permanent_count || 0),
+                  "临时 " + (s.temporary_count || 0),
+                  "成员 " + (s.invite_count || 0),
+                ];
+                if (s.low_ratio) parts.push("低分享率 " + s.low_ratio);
+                if (s.banned) parts.push("禁用 " + s.banned);
+                if (s.no_data) parts.push("无数据 " + s.no_data);
+                if (s.bonus) parts.push("魔力 " + Number(s.bonus).toFixed(1));
+                if (s.mt_buyable) parts.push("可购 " + s.mt_buyable);
+                return h("div", {
+                  key: String(s.site || ""),
+                  class: "nix-site" + (current && current.site === s.site ? " nix-site--active" : ""),
+                  onClick: () => { selectedSite.value = s.site; },
+                }, [
+                  h("div", { class: "nix-site__row" }, [
+                    h("span", { class: "nix-site__name" }, String(s.site || "-")),
+                    statusChip(s),
+                    h("div", { class: "nix-spacer" }),
+                    url ? h("a", {
+                      class: "nix-site__link", href: url, target: "_blank", rel: "noopener noreferrer",
+                      onClick: (ev) => { ev.stopPropagation(); },
+                    }, "打开") : null,
+                  ]),
+                  h("div", { class: "nix-site__sub", title: String(s.reason || "") }, String(s.reason || (s.error ? "获取失败" : "—"))),
+                  h("div", { class: "nix-site__sub", title: parts.join(" · ") }, parts.join(" · ")),
+                ]);
+              }) : [h("div", { class: "nix-empty" }, "暂无站点数据")]),
+              thumbTrack(siteScroll, siteThumb, siteThumbH),
+            ]),
+          ]),
+        ]);
+      }
+
+      function renderInvitees(snap, sites, current) {
+        const inv = (current && current.invitees) || [];
         const isMobile = mobile.value;
-        return h(RC("VDialog"), {
+        const headers = isMobile
+          ? ["用户名", "分享率", "状态"]
+          : ["用户名 / 邮箱", "上传量", "下载量", "分享率", "做种", "做种体积", "加成", "最后报告", "状态"];
+        const cols = isMobile
+          ? [
+              { cls: "", content: (it) => h("a", {
+                href: safeUrl(it.profile_url) || undefined, target: "_blank", rel: "noopener noreferrer",
+                style: { color: "inherit", textDecoration: "underline" },
+              }, textOf(it.username)) },
+              { cls: "", content: (it) => h("span", { class: healthClass(it) }, textOf(it.ratio)) },
+              { cls: "", content: (it) => String(it.enabled || "").toLowerCase() === "no" ? "已禁用" : textOf(it.status, "正常") },
+            ]
+          : [
+              { cls: "", content: (it) => h("div", null, [
+                  h("div", { class: "nix-inv__name nix-ellip", title: String(it.username || "-") }, safeUrl(it.profile_url)
+                    ? h("a", { href: safeUrl(it.profile_url), target: "_blank", rel: "noopener noreferrer", style: { color: "inherit", textDecoration: "none" } }, textOf(it.username))
+                    : textOf(it.username)),
+                  h("span", { class: "nix-inv__sub nix-ellip", title: String(it.email || "-") }, textOf(it.email)),
+                ]) },
+              { cls: "nix-ellip", content: (it) => textOf(it.uploaded) },
+              { cls: "nix-ellip", content: (it) => textOf(it.downloaded) },
+              { cls: "nix-ellip", content: (it) => h("span", { class: healthClass(it) }, textOf(it.ratio)) },
+              { cls: "nix-ellip", content: (it) => textOf(it.seeding) },
+              { cls: "nix-ellip", content: (it) => textOf(it.seeding_size) },
+              { cls: "nix-ellip", content: (it) => textOf(it.seed_bonus !== undefined ? it.seed_bonus : (it.bonus !== undefined ? it.bonus : it.magic)) },
+              { cls: "nix-ellip", content: (it) => textOf(it.last_seed_report !== undefined ? it.last_seed_report : it.last_report) },
+              { cls: "nix-ellip", content: (it) => String(it.enabled || "").toLowerCase() === "no" ? h("span", { class: "nix-bad" }, "已禁用") : h("span", { class: "nix-good" }, textOf(it.status, "正常")) },
+            ];
+        return h("div", { class: "nix-card nix-grow nix-records" }, [
+          h("div", { class: "nix-head" }, [
+            h("span", { class: "nix-head__icon" }, [icon("mdi-account-multiple-outline", 14)]),
+            h("span", { class: "nix-head__title" }, "后宫成员"),
+            h("div", { class: "nix-spacer" }),
+            chip(current ? String(current.site) : "未选择站点", "primary"),
+            chip("成员 " + inv.length, "outline"),
+          ]),
+          h("div", { class: "nix-body" }, [
+            h("div", { class: "nix-tabs" }, sites.map((s) => h("button", {
+              key: String(s.site || ""), type: "button",
+              class: "nix-tab" + (current && current.site === s.site ? " nix-tab--active" : ""),
+              onClick: () => { selectedSite.value = s.site; },
+            }, [
+              String(s.site || "-"),
+              (s.invitees || []).length ? h("span", { class: "nix-tab__dot" }) : null,
+            ]))),
+            h("div", { class: "nix-scrollshell" }, [
+              h("div", {
+                class: "nix-scroll", ref: invScroll, tabIndex: 0,
+                onScroll: onInvScroll, onWheel: onInvScroll,
+              }, inv.length
+                ? [h("table", { class: "nix-table nix-table--inv" }, [
+                    h("thead", null, [h("tr", null, headers.map((name, i) => h("th", { key: "h" + i }, name)))]),
+                    h("tbody", null, inv.map((it, idx) => h("tr", { key: String(it.username || "") + "-" + idx }, cols.map((col, ci) => h("td", {
+                      key: "c" + ci, class: col.cls, title: ci === 0 ? String(it.username || "") : undefined,
+                    }, [col.content(it)]))))),
+                  ])]
+                : [h("div", { class: "nix-empty" }, [
+                    icon("mdi-account-off-outline", 26),
+                    h("span", null, "该站点暂无后宫成员数据"),
+                    current && current.reason ? h("span", { style: { fontSize: "11px", opacity: ".7" } }, String(current.reason)) : null,
+                  ])]),
+              thumbTrack(invScroll, invThumb, invThumbH),
+            ]),
+          ]),
+        ]);
+      }
+
+      return () => {
+        ensureStyle();
+        const snap = payload.value || {};
+        const sites = Array.isArray(snap.sites) ? snap.sites : [];
+        const current = activeSite(sites);
+        const isMobile = mobile.value;
+        const close = () => { if (props.context && typeof props.context.close === "function") props.context.close(); };
+        const body = [];
+        if (loading.value && !sites.length) {
+          body.push(h("div", { class: "nix-card nix-loading", style: { padding: "38px 16px", textAlign: "center", fontSize: "13px", color: "rgba(var(--v-theme-on-surface),.62)" } }, "正在加载后宫数据…"));
+        } else {
+          body.push(renderTop(snap));
+          body.push(error.value ? h("div", { class: "nix-alert" }, [icon("mdi-alert-circle-outline", 15), h("span", null, error.value)]) : null);
+          body.push(h("div", { class: "nix-grid" }, [
+            h("div", { class: "nix-col" }, [renderPrescription(snap), renderSites(snap, sites, current)]),
+            h("div", { class: "nix-col" }, [renderInvitees(snap, sites, current)]),
+          ]));
+        }
+        return h(ui.Dialog, {
           "model-value": true,
-          "max-width": isMobile ? "100%" : 1280,
+          "max-width": isMobile ? "100%" : 1120,
           width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
-          scrollable: true,
           "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
-          default: () => h(RC("VCard"), {
+          default: () => [h(ui.Card, {
             style: {
-              height: isMobile ? "calc(100dvh - 24px)" : "88dvh",
-              maxHeight: isMobile ? "calc(100dvh - 24px)" : "88dvh",
-              display: "flex",
-              flexDirection: "column",
-              borderRadius: isMobile ? "14px" : undefined,
+              display: "flex", flexDirection: "column",
+              height: isMobile ? "calc(100dvh - 24px)" : "min(92dvh, 780px)",
+              maxHeight: isMobile ? "calc(100dvh - 24px)" : "92dvh",
+              overflow: "hidden",
+              border: "1px solid " + tokens.border, borderRadius: isMobile ? "14px" : "16px",
+              background: tokens.surface, color: tokens.text, padding: 0,
             },
           }, {
             default: () => [
-              h(RC("VCardTitle"), {
+              h("header", {
                 style: {
-                  display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto",
-                  padding: isMobile ? "8px 12px 2px" : undefined,
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  gap: "12px", minHeight: "50px", padding: isMobile ? "10px 12px" : "10px 16px",
+                  borderBottom: "1px solid " + tokens.border, boxSizing: "border-box", flex: "0 0 auto",
                 },
               }, [
-                h("span", { style: { fontSize: isMobile ? "15px" : "16px", fontWeight: 600 } }, "后宫管理系统 · 数据统计"),
-                h(RC("VBtn"), { icon: "mdi-close", variant: "text", size: "small", onClick: close }),
+                h("div", { style: { minWidth: 0 } }, [
+                  h("h2", { style: { margin: 0, fontSize: "15px", fontWeight: 600, lineHeight: 1.2, color: tokens.text } }, "后宫管理系统 · 数据统计"),
+                  h("div", { style: { marginTop: "2px", fontSize: "11px", color: tokens.mutedText, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
+                    "共 " + (snap.summary && snap.summary.sites || sites.length) + " 个站点 · 后宫成员 " + (snap.summary && snap.summary.invitees || 0) + " 人"),
+                ]),
+                h("div", { style: { display: "flex", alignItems: "center", gap: "2px", flex: "0 0 auto" } }, [
+                  h(ui.Button, { icon: "mdi-refresh", variant: "text", size: "small", loading: loading.value, "aria-label": "刷新", onClick: () => load(false) }),
+                  h(ui.Button, { icon: "mdi-close", variant: "text", size: "small", "aria-label": "关闭", onClick: close }),
+                ]),
               ]),
-              h(RC("VCardText"), {
-                style: {
-                  flex: "1 1 auto",
-                  height: isMobile ? "calc(100dvh - 64px)" : "calc(88dvh - 56px)",
-                  minHeight: 0,
-                  overflow: isMobile ? "auto" : "hidden",
-                  display: "flex",
-                  flexDirection: "column",
-                  padding: isMobile ? "2px 10px 10px" : undefined,
-                  paddingTop: isMobile ? "2px" : "4px",
-                },
-              }, {
-                default: () => [h(NiView, { scrollBody: !isMobile })],
-              }),
+              h("main", {
+                style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
+              }, [h("div", { class: "nix-root" }, body)]),
             ],
-          }),
+          })],
         });
       };
     },
