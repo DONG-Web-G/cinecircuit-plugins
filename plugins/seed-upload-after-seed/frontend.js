@@ -119,6 +119,11 @@ const __DW2_CSS = `
 .__P__-dlval{flex:0 0 auto;font-weight:600;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
 @container (max-width:280px){.__P__-hval{font-size:21px}.__P__-hside{max-width:52%;padding-left:8px;gap:0}.__P__-hsval{max-width:58%}.__P__-chip{display:none}.__P__-hhint{display:none}.__P__-hval{max-width:100%}}
 @container (max-height:305px){.__P__-head{padding:11px 13px 5px;gap:8px}.__P__-ico{width:26px;height:26px;flex-basis:26px;border-radius:7px}.__P__-name{font-size:12.5px}.__P__-sub{font-size:10px}.__P__-hero{padding:1px 13px 8px;gap:10px}.__P__-hval{font-size:23px}.__P__-hlab{font-size:10px}.__P__-hside{padding-left:10px;gap:0}.__P__-hslab{font-size:10px}.__P__-hsval{font-size:11px}.__P__-secbar{margin:0 13px;padding:6px 0 4px;font-size:10px}.__P__-seccount{font-size:10px}.__P__-shell{margin:0 6px}.__P__-row{min-height:30px;padding:4px 6px;gap:7px}.__P__-rp{font-size:11px}.__P__-rs{font-size:9.5px}.__P__-rv{font-size:11px}.__P__-foot{margin:0 13px;padding:6px 0 9px;font-size:10px}.__P__-chart{margin:0 13px;padding:7px 0 8px}.__P__-card.__P__-haschart .__P__-secbar,.__P__-card.__P__-haschart .__P__-shell{display:none}.__P__-card.__P__-haschart .__P__-chart{flex:1 1 auto;justify-content:center}.__P__-card.__P__-haschart .__P__-bars{height:auto;min-height:34px}.__P__-card.__P__-haschart .__P__-dring{flex-basis:58px;width:58px;height:58px}.__P__-card.__P__-haschart .__P__-dring svg{width:58px;height:58px}.__P__-card.__P__-haschart .__P__-hblab{flex-basis:58px;max-width:58px}}
+
+:root[data-theme=glass] .__P__-card{background:var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)));border-color:var(--app-border,rgb(112 114 118 / .58));color:var(--app-text,#e7edf6);-webkit-backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%);backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%)}
+:root[data-theme=glass] .__P__-card:hover{box-shadow:0 8px 22px rgba(0,0,0,.32);border-color:rgba(255,255,255,.20)}
+:root[data-theme=glass] .__P__-actions{background:var(--app-overlay-surface,rgb(29 30 32 / .9));box-shadow:0 2px 8px rgba(0,0,0,.35)}
+:root[data-theme=glass] .__P__-footr{color:rgb(var(--v-theme-primary))}
 `;
 
 function __dw2EnsureStyle(prefix, accent) {
@@ -717,31 +722,29 @@ export function install(sdk) {
 .seu-grid>*{min-width:0;min-height:0}
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .seu-col>.seu-card{flex:0 1 auto;min-height:0}
-.seu-topcards{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:10px;align-items:start;flex:0 0 auto}
-.seu-topcards>*{min-width:0}
-.seu-card--pairs{flex:0 0 auto;min-height:0;overflow:visible}
-.seu-card--pairs .seu-body{display:flex;flex-direction:column;min-height:0}
-.seu-pairs-area{display:flex;flex-direction:column;min-height:0;flex:0 0 auto}
-.seu-pairs-area .seu-scrollshell{max-height:150px}
-.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-.seu-card--strategy .seu-body{padding-top:2px}
+.seu-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;align-items:stretch}
+.seu-main>*{min-width:0;min-height:0}
+.seu-card--strategy,.seu-card--pairs{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.seu-card--strategy .seu-body,.seu-card--pairs .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding-top:2px}
 .seu-card--strategy .seu-kv{margin-top:0}
-.seu-col>.seu-card.seu-grow,.seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
-.seu-col>.seu-card.seu-grow:not(.seu-records){min-height:150px}
-.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
-.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-scrollshell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
-.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait-list{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:none}
-.seu-col>.seu-card.seu-grow:not(.seu-records) .seu-wait{flex:1 0 auto}
+.seu-pairs-area{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.seu-pairs-area .seu-scrollshell{flex:1 1 auto;min-height:0;max-height:150px}
+.seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.seu-wait-card,.seu-records,.seu-records-card{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.seu-wait-card .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 12px 10px}
+.seu-wait-card .seu-scrollshell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+.seu-wait-card .seu-wait-list{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:none}
+.seu-wait-card .seu-wait{flex:1 0 auto}
 .seu-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seu-kv__item{min-width:0;padding:6px 8px;border-radius:9px;border:1px solid rgba(var(--v-theme-on-surface),.10);background:rgba(var(--v-theme-on-surface),.035);display:flex;flex-direction:column;gap:1px}
 .seu-kv__label{font-size:10px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seu-kv__value{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
 .seu-kv__sub{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seu-records{display:flex;flex-direction:column;min-height:0}
-.seu-records .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 0 0}
-.seu-records .seu-scrollshell{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.seu-records .seu-scrollshell>.seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:12px}
-.seu-records .seu-scrollshell>.seu-thumbtrack{top:4px;bottom:4px;right:2px}
+.seu-records .seu-body,.seu-records-card .seu-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:8px 0 0}
+.seu-records .seu-scrollshell,.seu-records-card .seu-scrollshell{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.seu-records .seu-scrollshell>.seu-scroll,.seu-records-card .seu-scrollshell>.seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:12px}
+.seu-records .seu-scrollshell>.seu-thumbtrack,.seu-records-card .seu-scrollshell>.seu-thumbtrack{top:4px;bottom:4px;right:2px}
 .seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid rgba(var(--v-theme-on-surface),.10);scrollbar-width:none}
 .seu-scroll::-webkit-scrollbar{width:0;height:0;display:none}
 .seu-table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
@@ -794,6 +797,7 @@ export function install(sdk) {
 .seu-wait-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--v-theme-on-surface),.45)}
 @media (max-width:860px){
 .seu-root{height:auto!important;flex:0 0 auto}
+.seu-main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
 .seu-topcards{grid-template-columns:minmax(0,1fr)}
 .seu-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
 .seu-grow{flex:0 0 auto}
@@ -1141,7 +1145,7 @@ export function install(sdk) {
       function renderWaiting(snap) {
         const waiting = (snap.waiting || []);
         const scrollable = waiting.length > 2;
-        return h("div", { class: "seu-card seu-grow" }, [
+        return h("div", { class: "seu-card seu-wait-card" }, [
           h("div", { class: "seu-head" }, [
             h("span", { class: "seu-head__icon" }, [icon("mdi-timer-sand", 14)]),
             h("span", { class: "seu-head__title" }, "保种等待中"),
@@ -1174,9 +1178,10 @@ export function install(sdk) {
       }
 
       function renderRecords(snap) {
-        const history = (snap.history || []).slice(0, 50);
+        // 只展示实际移动（stage=moved）的记录，巡检（done）记录不在此列表显示
+        const history = (snap.history || []).filter((x) => x && x.stage === "moved").slice(0, 50);
         const isMobile = mobile.value;
-        return h("div", { class: "seu-card seu-grow seu-records" }, [
+        return h("div", { class: "seu-card seu-records-card" }, [
           h("div", { class: "seu-head" }, [
             h("span", { class: "seu-head__icon" }, [icon("mdi-history", 14)]),
             h("span", { class: "seu-head__title" }, "移动记录"),
@@ -1229,13 +1234,11 @@ export function install(sdk) {
         } else {
           body.push(renderTop(snap));
           body.push(renderAlerts(snap));
-          body.push(h("div", { class: "seu-topcards" }, [
+          body.push(h("div", { class: "seu-main" }, [
             renderStrategy(snap),
             renderPairsCard(),
-          ]));
-          body.push(h("div", { class: "seu-grid" }, [
-            h("div", { class: "seu-col" }, [renderWaiting(snap)]),
-            h("div", { class: "seu-col" }, [renderRecords(snap)]),
+            renderWaiting(snap),
+            renderRecords(snap),
           ]));
         }
         return h(ui.Dialog, {

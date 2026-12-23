@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.27",
+        "version": "1.1.0",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -97,8 +97,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.27-43406d1357fb045d.zip",
-      "sha256": "43406d1357fb045d89b2ad18b04e02732534e380e950317f4422ea4eeb19ecf7",
+      "package_url": "packages/qb-upload-cleanup-1.1.0-de30400832504876.zip",
+      "sha256": "de304008325048769ce5f820b6f95b36d54e4ba0930db02044e2b53fcef353c7",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"
@@ -108,7 +108,7 @@
       "manifest": {
         "id": "savept",
         "name": "Vue-PT监护室",
-        "version": "1.0.27",
+        "version": "1.1.0",
         "description": "展示 PT 站点运行状态、病危通知与站庆预告。",
         "icon": "mdi-heart-pulse",
         "api_version": 1,
@@ -206,8 +206,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/savept-1.0.27-bfd78ac5b266b169.zip",
-      "sha256": "bfd78ac5b266b169562f8ca6574e0a76cf4352e05ea86e3ca987a69421bff454",
+      "package_url": "packages/savept-1.1.0-23637cb2a1dd61db.zip",
+      "sha256": "23637cb2a1dd61dbd7dfbe5d65bdd77cffc45380149ec9f9755d71169bb6c93c",
       "documentation": {
         "readme": "plugins/savept/README.md",
         "changelog": "plugins/savept/CHANGELOG.md"
@@ -217,7 +217,7 @@
       "manifest": {
         "id": "fengchaosignin",
         "name": "蜂巢论坛签到",
-        "version": "1.0.21",
+        "version": "1.1.0",
         "description": "蜂巢论坛签到。",
         "icon": "mdi-calendar-check-outline",
         "api_version": 2,
@@ -517,8 +517,8 @@
           }
         ]
       },
-      "package_url": "packages/fengchaosignin-1.0.21-078b251aba512abc.zip",
-      "sha256": "078b251aba512abcd58b201d4032d43d0009fe8c26f233c2058d97996513ee59",
+      "package_url": "packages/fengchaosignin-1.1.0-cad47be70a73a411.zip",
+      "sha256": "cad47be70a73a41187f813cf893152feb43c0057548276a19151b19b2f4a6729",
       "documentation": {
         "readme": "plugins/fengchaosignin/README.md",
         "changelog": "plugins/fengchaosignin/CHANGELOG.md"
@@ -528,7 +528,7 @@
       "manifest": {
         "id": "ptdepilermp",
         "name": "PT 站点保号状态",
-        "version": "1.0.37",
+        "version": "1.1.0",
         "description": "展示 PT 站点当前等级、保号等级和保号缺口。",
         "icon": "mdi-shield-check-outline",
         "api_version": 1,
@@ -602,8 +602,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/ptdepilermp-1.0.37-29c9f901c01d2553.zip",
-      "sha256": "29c9f901c01d2553c0b1e34e55e4161cfd127187d70030e9a7cb98c53ae40c1f",
+      "package_url": "packages/ptdepilermp-1.1.0-5ca02dc9b575394b.zip",
+      "sha256": "5ca02dc9b575394ba0388896e5e66317a24f9e7920c4ed8e92489b0e957d79d2",
       "documentation": {
         "readme": "plugins/ptdepilermp/README.md",
         "changelog": "plugins/ptdepilermp/CHANGELOG.md"
@@ -613,7 +613,7 @@
       "manifest": {
         "id": "seedcleaner",
         "name": "保种删种管家",
-        "version": "1.0.29",
+        "version": "1.1.0",
         "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
         "icon": "mdi-broom",
         "api_version": 1,
@@ -753,8 +753,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seedcleaner-1.0.29-4b6cb24df17fe108.zip",
-      "sha256": "4b6cb24df17fe1085fbe65ebbbbb09962d353e0deb3fbcbea9fe948277d9c871",
+      "package_url": "packages/seedcleaner-1.1.0-4007ca01062a742a.zip",
+      "sha256": "4007ca01062a742a336d1605dd22081a2d3c8030b204041aff9645ad4a331b13",
       "documentation": {
         "readme": "plugins/seedcleaner/README.md",
         "changelog": "plugins/seedcleaner/CHANGELOG.md"
@@ -764,7 +764,7 @@
       "manifest": {
         "id": "subscribereminder",
         "name": "订阅提醒",
-        "version": "1.0.26",
+        "version": "1.1.0",
         "description": "推送当天订阅更新内容。",
         "icon": "mdi-bell-ring-outline",
         "api_version": 1,
@@ -900,8 +900,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/subscribereminder-1.0.26-5c5ac92ff6f4f9bf.zip",
-      "sha256": "5c5ac92ff6f4f9bf56f151b047e4aa99178e6d18152243af70143b1919099d22",
+      "package_url": "packages/subscribereminder-1.1.0-1b13c23977bfa8cc.zip",
+      "sha256": "1b13c23977bfa8ccff4f03ee7dcb81e1b9bbc49d439af63f091a515e92296574",
       "documentation": {
         "readme": "plugins/subscribereminder/README.md",
         "changelog": "plugins/subscribereminder/CHANGELOG.md"
@@ -911,7 +911,7 @@
       "manifest": {
         "id": "sitedailystatistic",
         "name": "站点每日数据统计",
-        "version": "1.0.34",
+        "version": "1.1.0",
         "description": "站点统计数据图表及当天累计站点数据通知",
         "icon": "mdi-chart-box-outline",
         "api_version": 1,
@@ -1023,8 +1023,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/sitedailystatistic-1.0.34-085047f2960d832d.zip",
-      "sha256": "085047f2960d832dcdc2e1ec09c12cbcd727182aacc5fcb8827e28672930996e",
+      "package_url": "packages/sitedailystatistic-1.1.0-f0e6cd632b3517aa.zip",
+      "sha256": "f0e6cd632b3517aa7314d393e04e65906bd5fe8a04c439cb20a77693ac4dad09",
       "documentation": {
         "readme": "plugins/sitedailystatistic/README.md",
         "changelog": "plugins/sitedailystatistic/CHANGELOG.md"
@@ -1034,7 +1034,7 @@
       "manifest": {
         "id": "downloadsitetag",
         "name": "下载任务分类与标签",
-        "version": "1.1.14",
+        "version": "1.2.0",
         "description": "自动给下载任务分类与打站点标签、剧集名称标签",
         "icon": "mdi-tag-text-outline",
         "api_version": 1,
@@ -1224,8 +1224,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/downloadsitetag-1.1.14-89fa3edacead3857.zip",
-      "sha256": "89fa3edacead38577ca361dbfe3509d7e73340636837b39ca9aa7f8557a1a5bc",
+      "package_url": "packages/downloadsitetag-1.2.0-3f902da9bf1063bd.zip",
+      "sha256": "3f902da9bf1063bd4341a85b6c6807971e91648efc6177c5ae83fe84b9f1084a",
       "documentation": {
         "readme": "plugins/downloadsitetag/README.md",
         "changelog": "plugins/downloadsitetag/CHANGELOG.md"
@@ -1235,7 +1235,7 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.1.19",
+        "version": "2.2.0",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-message-badge-outline",
         "api_version": 1,
@@ -1522,8 +1522,8 @@
           "icon": "mdi-message-badge-outline"
         }
       },
-      "package_url": "packages/meow-notify-2.1.19-38ae78e9e1101538.zip",
-      "sha256": "38ae78e9e110153830d887520c5ef809e40b42eacf27307779d692c184af5217",
+      "package_url": "packages/meow-notify-2.2.0-47d23588b76376de.zip",
+      "sha256": "47d23588b76376de213e864dfd9f51a5ed3cef63921ec94db264131f3f792e7d",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"
@@ -1533,7 +1533,7 @@
       "manifest": {
         "id": "media-library-scraper",
         "name": "媒体库刮削",
-        "version": "1.2.21",
+        "version": "1.3.0",
         "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
         "icon": "mdi-movie-search-outline",
         "api_version": 1,
@@ -1651,8 +1651,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/media-library-scraper-1.2.21-9d5d636d3e998ca9.zip",
-      "sha256": "9d5d636d3e998ca91f7aaee48e358e2b1c0cd3c0be3b427039bdacaf899b46ef",
+      "package_url": "packages/media-library-scraper-1.3.0-6327b85e326faf90.zip",
+      "sha256": "6327b85e326faf901d986130ac86c8bf977c5f1c113a4c6507085c3c0dd3bd78",
       "documentation": {
         "readme": "plugins/media-library-scraper/README.md",
         "changelog": "plugins/media-library-scraper/CHANGELOG.md"
@@ -1662,7 +1662,7 @@
       "manifest": {
         "id": "media-server-refresh",
         "name": "媒体库服务器刷新",
-        "version": "1.1.19",
+        "version": "1.2.0",
         "description": "入库后自动刷新Emby/Jellyfin/Plex服务器海报墙。",
         "icon": "mdi-refresh",
         "api_version": 1,
@@ -1745,8 +1745,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/media-server-refresh-1.1.19-edce4a9474d46977.zip",
-      "sha256": "edce4a9474d46977e9008102bdad21f1ff34ef5a63251d3437524d45d1a22187",
+      "package_url": "packages/media-server-refresh-1.2.0-b5f9a78a3bed4071.zip",
+      "sha256": "b5f9a78a3bed4071556e34dedb51330869931f250b88185eaaeb35da6c8172be",
       "documentation": {
         "readme": "plugins/media-server-refresh/README.md",
         "changelog": "plugins/media-server-refresh/CHANGELOG.md"
@@ -1756,7 +1756,7 @@
       "manifest": {
         "id": "person-meta",
         "name": "演职人员刮削",
-        "version": "1.1.22",
+        "version": "1.2.0",
         "description": "刮削演职人员图片以及中文名称。",
         "icon": "mdi-account-star-outline",
         "api_version": 1,
@@ -1874,8 +1874,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/person-meta-1.1.22-2204d4b152cbdd86.zip",
-      "sha256": "2204d4b152cbdd860e94bbf3cfc7dfd246126f0bd4c8aa6eb6eff1caf686d39d",
+      "package_url": "packages/person-meta-1.2.0-e071906b3081cc83.zip",
+      "sha256": "e071906b3081cc83006672751b254b94d81687088b403669a33bcde3700494ec",
       "documentation": {
         "readme": "plugins/person-meta/README.md",
         "changelog": "plugins/person-meta/CHANGELOG.md"
@@ -1885,7 +1885,7 @@
       "manifest": {
         "id": "emby-meta-refresh",
         "name": "Emby元数据刷新",
-        "version": "1.2.19",
+        "version": "1.3.0",
         "description": "移植自 thsrite/MoviePilot-Plugins「Emby元数据刷新」v1.7.5：定时刷新 Emby 媒体库元数据与演职人员中文。CineCircuit 无 MoviePilot「神医助手」插件，未提供联动独占模式（exclusiveExtract）；优先复用 CineCircuit 已选中的 Emby 媒体服务器连接信息，也可在插件配置中手动填写 Emby 地址与 API Key。",
         "icon": "mdi-movie-open-cog-outline",
         "api_version": 1,
@@ -2064,8 +2064,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/emby-meta-refresh-1.2.19-85f35545c88a09c7.zip",
-      "sha256": "85f35545c88a09c73075622ef0cc8c0ec6f6fcfe8404fb32cf64e358f7dd128f",
+      "package_url": "packages/emby-meta-refresh-1.3.0-7dd0c23dc0a247d5.zip",
+      "sha256": "7dd0c23dc0a247d5875070d71436b4b961e064282550abe65d941b38d698d69d",
       "documentation": {
         "readme": "plugins/emby-meta-refresh/README.md",
         "changelog": "plugins/emby-meta-refresh/CHANGELOG.md"
@@ -2075,7 +2075,7 @@
       "manifest": {
         "id": "nexusinvitee",
         "name": "后宫管理系统",
-        "version": "1.0.36",
+        "version": "1.1.0",
         "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
         "icon": "mdi-account-group-outline",
         "api_version": 1,
@@ -2170,8 +2170,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/nexusinvitee-1.0.36-4ac31dcbcf6e4e73.zip",
-      "sha256": "4ac31dcbcf6e4e73fbb22da33cfda16c1ed6ac26df7436574d5bfdba9dce08ed",
+      "package_url": "packages/nexusinvitee-1.1.0-a8c0d75471b05043.zip",
+      "sha256": "a8c0d75471b05043649dfa9851506d329f196410dc8ae744856f9989a4bc799e",
       "documentation": {
         "readme": "plugins/nexusinvitee/README.md",
         "changelog": "plugins/nexusinvitee/CHANGELOG.md"
@@ -2181,7 +2181,7 @@
       "manifest": {
         "id": "bilibili-explore",
         "name": "B站探索",
-        "version": "1.0.16",
+        "version": "1.1.0",
         "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
         "icon": "mdi-television-classic",
         "api_version": 2,
@@ -2267,8 +2267,8 @@
           }
         ]
       },
-      "package_url": "packages/bilibili-explore-1.0.16-a5c79fb6148907c8.zip",
-      "sha256": "a5c79fb6148907c860e782d74ff10199c1f1d51b864679573ed01bc4bcc7b121",
+      "package_url": "packages/bilibili-explore-1.1.0-6b4c221aaf61ab0c.zip",
+      "sha256": "6b4c221aaf61ab0ceaaeafc6fd95f41659013f7ed0fe9a8a109dc4c818c146db",
       "documentation": {
         "readme": "plugins/bilibili-explore/README.md",
         "changelog": "plugins/bilibili-explore/CHANGELOG.md"
@@ -2278,7 +2278,7 @@
       "manifest": {
         "id": "magicflow",
         "name": "魔流",
-        "version": "1.1.26",
+        "version": "1.2.0",
         "description": "PT 自动选种与做种管理：魔力养护 + 刷流双模式（完整移植自 MoviePilot-Plugins 魔流 19.17.69）",
         "icon": "mdi-lightning-bolt-outline",
         "api_version": 2,
@@ -2450,8 +2450,8 @@
           }
         ]
       },
-      "package_url": "packages/magicflow-1.1.26-7915d942fe9314ca.zip",
-      "sha256": "7915d942fe9314ca416a517c2a9ff57207c482ca3537773a1ac6a9019f22335a",
+      "package_url": "packages/magicflow-1.2.0-d0c5f2e4c2d5cd54.zip",
+      "sha256": "d0c5f2e4c2d5cd54c7e7f3c4da87a70ca5908148e90c608a9e83d9344299c68c",
       "documentation": {
         "readme": "plugins/magicflow/README.md",
         "changelog": "plugins/magicflow/CHANGELOG.md"
@@ -2461,7 +2461,7 @@
       "manifest": {
         "id": "subscribeassistantenhanced",
         "name": "订阅助手（增强版）",
-        "version": "0.8.1.27",
+        "version": "0.9.0",
         "description": "多场景管理订阅，实现订阅全生命周期管理：待定/暂停/洗版/删种/完结守卫/识别增强/自动纠错（移植自 InfinityPacer/MoviePilot-Plugins 订阅助手（增强版）v0.8.1）",
         "icon": "mdi-format-list-checks",
         "api_version": 2,
@@ -3463,8 +3463,8 @@
           }
         ]
       },
-      "package_url": "packages/subscribeassistantenhanced-0.8.1.27-c1488149b8b0df71.zip",
-      "sha256": "c1488149b8b0df71aba4338c65e5c9354c499116316ae6dcc5d6f1878ba2278b",
+      "package_url": "packages/subscribeassistantenhanced-0.9.0-2df2867714223248.zip",
+      "sha256": "2df2867714223248047d0988e945517da542a07c0de5466c86a1ae66aacb2e6d",
       "documentation": {
         "readme": "plugins/subscribeassistantenhanced/README.md",
         "changelog": "plugins/subscribeassistantenhanced/CHANGELOG.md"
@@ -3474,7 +3474,7 @@
       "manifest": {
         "id": "seed-upload-after-seed",
         "name": "保种到期移到 115 上传目录",
-        "version": "1.6.54",
+        "version": "1.7.0",
         "description": "监控 qBittorrent / Transmission 中本地保种目录的已完成种子，达到设定保种时长后，按目录对应关系把本地源文件移动到 115 上传目录（CC「上传整理」监控目录），由 CineCircuit 自动上传到 115 网盘。",
         "icon": "mdi-cloud-upload-outline",
         "api_version": 1,
@@ -3645,8 +3645,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/seed-upload-after-seed-1.6.54-48db4e719aad30dd.zip",
-      "sha256": "48db4e719aad30dd48eb53328e002ba30a15835f6a5250ab786fc7a24f7f7715",
+      "package_url": "packages/seed-upload-after-seed-1.7.0-2de08d8d32725fc6.zip",
+      "sha256": "2de08d8d32725fc6f835be3640ee60dc5904e9928412bc0b57d97265acb72d88",
       "documentation": {
         "readme": "plugins/seed-upload-after-seed/README.md",
         "changelog": "plugins/seed-upload-after-seed/CHANGELOG.md"
@@ -3656,7 +3656,7 @@
       "manifest": {
         "id": "hdhavensignin",
         "name": "栖影签到",
-        "version": "1.3.17",
+        "version": "1.4.0",
         "description": "栖影（HDHaven）每日自动签到，支持普通签到与赌狗签到，附带账号数据与签到记录展示。",
         "icon": "mdi-movie-open-outline",
         "api_version": 2,
@@ -3834,8 +3834,8 @@
         "navigation": {},
         "jobs": []
       },
-      "package_url": "packages/hdhavensignin-1.3.17-4d0f955faf9627c0.zip",
-      "sha256": "4d0f955faf9627c01efb3717fad561f38f90e0d714c175b5974663d370b5e79f",
+      "package_url": "packages/hdhavensignin-1.4.0-547029b8cd3527ce.zip",
+      "sha256": "547029b8cd3527cefa3fab229e8bbebdcbe1cc48f20cab35b57a6e7febe44239",
       "documentation": {
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"

@@ -3,6 +3,10 @@
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；
 后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [1.1.0] - 2026-12-24
+
+- 组件卡片、操作栏等适配 CC 透明（glass）主题：随主题变量切换半透明背景与毛玻璃模糊效果。
+
 ## [1.0.26] - 2026-12-23
 
 - 定时跳过统一返回 idle；支持通过 consume_switch("run_once") 立即运行一次；PLUGIN_VERSION 改为读取 manifest。

@@ -122,6 +122,11 @@ const __DW2_CSS = `
 .__P__-dlval{flex:0 0 auto;font-weight:600;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
 @container (max-width:280px){.__P__-hval{font-size:21px}.__P__-hside{max-width:52%;padding-left:8px;gap:0}.__P__-hsval{max-width:58%}.__P__-chip{display:none}.__P__-hhint{display:none}.__P__-hval{max-width:100%}}
 @container (max-height:305px){.__P__-head{padding:11px 13px 5px;gap:8px}.__P__-ico{width:26px;height:26px;flex-basis:26px;border-radius:7px}.__P__-name{font-size:12.5px}.__P__-sub{font-size:10px}.__P__-hero{padding:1px 13px 8px;gap:10px}.__P__-hval{font-size:23px}.__P__-hlab{font-size:10px}.__P__-hside{padding-left:10px;gap:0}.__P__-hslab{font-size:10px}.__P__-hsval{font-size:11px}.__P__-secbar{margin:0 13px;padding:6px 0 4px;font-size:10px}.__P__-seccount{font-size:10px}.__P__-shell{margin:0 6px}.__P__-row{min-height:30px;padding:4px 6px;gap:7px}.__P__-rp{font-size:11px}.__P__-rs{font-size:9.5px}.__P__-rv{font-size:11px}.__P__-foot{margin:0 13px;padding:6px 0 9px;font-size:10px}.__P__-chart{margin:0 13px;padding:7px 0 8px}.__P__-card.__P__-haschart .__P__-secbar,.__P__-card.__P__-haschart .__P__-shell{display:none}.__P__-card.__P__-haschart .__P__-chart{flex:1 1 auto;justify-content:center}.__P__-card.__P__-haschart .__P__-bars{height:auto;min-height:34px}.__P__-card.__P__-haschart .__P__-dring{flex-basis:58px;width:58px;height:58px}.__P__-card.__P__-haschart .__P__-dring svg{width:58px;height:58px}.__P__-card.__P__-haschart .__P__-hblab{flex-basis:58px;max-width:58px}}
+
+:root[data-theme=glass] .__P__-card{background:var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)));border-color:var(--app-border,rgb(112 114 118 / .58));color:var(--app-text,#e7edf6);-webkit-backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%);backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%)}
+:root[data-theme=glass] .__P__-card:hover{box-shadow:0 8px 22px rgba(0,0,0,.32);border-color:rgba(255,255,255,.20)}
+:root[data-theme=glass] .__P__-actions{background:var(--app-overlay-surface,rgb(29 30 32 / .9));box-shadow:0 2px 8px rgba(0,0,0,.35)}
+:root[data-theme=glass] .__P__-footr{color:rgb(var(--v-theme-primary))}
 `;
 
 function __dw2EnsureStyle(prefix, accent) {
@@ -787,9 +792,27 @@ export function install(sdk) {
         const key = row.site_name;
         expanded.value = { ...expanded.value, [key]: !expanded.value[key] };
       }
+      function isHttpUrl(u) {
+        try {
+          const x = new URL(String(u || ""), window.location.href);
+          return x.protocol === "http:" || x.protocol === "https:";
+        } catch (e) { return false; }
+      }
+      function openSiteUrls(urls, label) {
+        const list = (urls || []).filter(isHttpUrl);
+        if (!list.length) return 0;
+        let blocked = 0;
+        list.forEach((u) => {
+          let w = null;
+          try { w = window.open(u, "_blank"); } catch (e) { w = null; }
+          if (!w || w.closed) { blocked += 1; return; }
+          try { w.opener = null; } catch (e) {}
+        });
+        return blocked;
+      }
       function openGroup(kind) {
         const list = rows.value.filter((r) => r.site_url && (kind === "all" || r.status !== "retained"));
-        list.forEach((r) => window.open(r.site_url, "_blank", "noopener,noreferrer"));
+        openSiteUrls(list.map((r) => r.site_url), kind === "all" ? "打开所有站点" : "打开未保号站点");
       }
       function statusLabel(row) {
         if (row.stale) return "数据陈旧";
@@ -1278,9 +1301,32 @@ export function install(sdk) {
         return h("span", { class: "pts-chip pts-chip--" + (tone || "default") }, text);
       }
 
+      function isHttpUrl(u) {
+        try {
+          const x = new URL(String(u || ""), window.location.href);
+          return x.protocol === "http:" || x.protocol === "https:";
+        } catch (e) { return false; }
+      }
+      function openSiteUrls(urls, label) {
+        const list = (urls || []).filter(isHttpUrl);
+        if (!list.length) return 0;
+        let blocked = 0;
+        list.forEach((u) => {
+          let w = null;
+          try { w = window.open(u, "_blank"); } catch (e) { w = null; }
+          if (!w || w.closed) { blocked += 1; return; }
+          try { w.opener = null; } catch (e) {}
+        });
+        return blocked;
+      }
       function openGroup(kind) {
         const list = rows.value.filter((r) => r.site_url && (kind === "all" || r.status !== "retained"));
-        list.forEach((r) => { try { window.open(r.site_url, "_blank", "noopener,noreferrer"); } catch (e) {} });
+        const blocked = openSiteUrls(list.map((r) => r.site_url), kind === "all" ? "打开所有站点" : "打开未保号站点");
+        if (blocked > 0) {
+          error.value = "浏览器弹窗拦截了其余 " + blocked + " 个站点：请在地址栏左侧「网站权限 / 阻止的弹窗」中允许本站弹出窗口后重试。";
+        } else if (error.value && error.value.indexOf("浏览器弹窗拦截") === 0) {
+          error.value = "";
+        }
       }
       function selectFilter(key) {
         activeFilter.value = key;
@@ -1342,7 +1388,7 @@ export function install(sdk) {
               onClick: () => openGroup("unretained"),
             }, () => "打开未保号站点(" + rows.value.filter((r) => r.site_url && r.status !== "retained").length + ")"),
             h(UI.Button || "button", {
-              size: "small", variant: "text", prependIcon: "mdi-open-in-new",
+              size: "small", variant: "outlined", prependIcon: "mdi-open-in-new",
               disabled: !rows.value.filter((r) => r.site_url).length,
               onClick: () => openGroup("all"),
             }, () => "打开所有站点(" + rows.value.filter((r) => r.site_url).length + ")"),
@@ -1362,7 +1408,7 @@ export function install(sdk) {
           { key: "unretained", label: "未保号", tone: "warning", value: c.unretained },
           { key: "unknown", label: "无法判断", tone: "default", value: c.unknown },
         ];
-        return h("div", { class: "pts-card" }, [
+        return h("div", { class: "pts-card pts-grow" }, [
           h("div", { class: "pts-head" }, [
             h("span", { class: "pts-head__icon" }, [icon("mdi-filter-variant", 14)]),
             h("span", { class: "pts-head__title" }, "筛选与排序"),
