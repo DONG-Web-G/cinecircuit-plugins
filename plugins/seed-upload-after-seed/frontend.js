@@ -745,15 +745,19 @@ export function install(sdk) {
 .seu-records .seu-scrollshell>.seu-thumbtrack{top:4px;bottom:4px;right:2px}
 .seu-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid rgba(var(--v-theme-on-surface),.10);scrollbar-width:none}
 .seu-scroll::-webkit-scrollbar{width:0;height:0;display:none}
-.seu-table{width:100%;border-collapse:collapse;font-size:12px}
-.seu-table th{text-align:left;font-weight:600;font-size:11px;color:rgba(var(--v-theme-on-surface),.62);padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
-.seu-table td{padding:6px 10px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle}
+.seu-table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.seu-table th{text-align:left;font-weight:600;font-size:10px;color:rgba(var(--v-theme-on-surface),.62);padding:4px 8px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
+.seu-table td{padding:4px 8px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle;min-width:0;overflow:hidden}
+.seu-table th:nth-child(1),.seu-table td:nth-child(1){width:70px}
+.seu-table th:nth-child(2),.seu-table td:nth-child(2){width:auto}
+.seu-table th:nth-child(3),.seu-table td:nth-child(3){width:62px}
+.seu-table th:nth-child(4),.seu-table td:nth-child(4){width:34%}
 .seu-table tbody tr:hover{background:rgba(var(--v-theme-on-surface),.035)}
 .seu-table tbody tr:last-child td{border-bottom:0}
-.seu-table__time{white-space:nowrap;color:rgba(var(--v-theme-on-surface),.62);font-size:11px}
-.seu-table__name{color:rgb(var(--v-theme-on-surface));overflow-wrap:anywhere;line-height:1.4}
-.seu-table__meta{display:block;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.42);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seu-table__msg{color:rgba(var(--v-theme-on-surface),.62);line-height:1.4;overflow-wrap:anywhere}
+.seu-table__time{white-space:nowrap;color:rgba(var(--v-theme-on-surface),.62);font-size:10px}
+.seu-table__name{color:rgb(var(--v-theme-on-surface));line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-table__meta{display:block;font-size:9.5px;color:rgba(var(--v-theme-on-surface),.42);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seu-table__msg{color:rgba(var(--v-theme-on-surface),.62);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seu-empty{padding:20px 12px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .seu-loading{padding:38px 16px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:13px}
 .seu-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45}
@@ -1182,11 +1186,11 @@ export function install(sdk) {
                     h("tbody", null, history.map((item, index) => h("tr", { key: String(index) }, [
                       h("td", { class: "seu-table__time" }, fmtTime(item.time)),
                       isMobile ? null : h("td", null, [
-                        h("div", { class: "seu-table__name" }, String(item.name || "-")),
-                        h("div", { class: "seu-table__meta" }, String(item.downloader_name || "-") + (item.destination ? " · " + String(item.destination) : "")),
+                        h("div", { class: "seu-table__name", title: String(item.name || "-") }, String(item.name || "-")),
+                        h("div", { class: "seu-table__meta", title: String(item.downloader_name || "-") + (item.destination ? " · " + String(item.destination) : "") }, String(item.downloader_name || "-") + (item.destination ? " · " + String(item.destination) : "")),
                       ]),
                       h("td", null, [h(ui.Chip, { size: "x-small", variant: "tonal", color: statusColor(item) }, () => statusLabel(item))]),
-                      isMobile ? null : h("td", { class: "seu-table__msg" }, String(item.detail || "—")),
+                      isMobile ? null : h("td", { class: "seu-table__msg", title: String(item.detail || "—") }, String(item.detail || "—")),
                     ]))),
                   ]),
                   ]),
