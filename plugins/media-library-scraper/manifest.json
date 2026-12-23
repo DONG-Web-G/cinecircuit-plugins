@@ -1,7 +1,7 @@
 {
   "id": "media-library-scraper",
   "name": "媒体库刮削",
-  "version": "1.2.9",
+  "version": "1.2.20",
   "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。",
   "icon": "mdi-movie-search-outline",
   "api_version": 1,
@@ -28,6 +28,14 @@
         "label": "启用插件",
         "default": false,
         "icon": "mdi-toggle-switch-outline"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "run_once",
@@ -106,5 +114,6 @@
         "description": "每行一条「本地存储根目录=本地存储 UID」。CineCircuit 刮削工作流会校验媒体路径必须位于所选本地存储的 root_path 内，按最长前缀匹配。"
       }
     ]
-  }
+  },
+  "frontend_module": "frontend.js"
 }

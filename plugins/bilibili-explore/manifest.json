@@ -1,7 +1,7 @@
 {
   "id": "bilibili-explore",
   "name": "B站探索",
-  "version": "1.0.3",
+  "version": "1.0.14",
   "description": "在探索中浏览哔哩哔哩番剧、国创、电影、电视剧、纪录片与综艺片库。",
   "icon": "mdi-television-classic",
   "api_version": 2,
@@ -15,7 +15,7 @@
   ],
   "events": [],
   "schedule_seconds": 0,
-  "frontend_module": "",
+  "frontend_module": "frontend.js",
   "navigation": {},
   "jobs": [],
   "config_schema": {
@@ -31,6 +31,14 @@
         "input_type": "switch",
         "label": "哔哩哔哩",
         "default": true
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "bilibili_order",

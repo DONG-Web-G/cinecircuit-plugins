@@ -1,7 +1,7 @@
 {
   "id": "nexusinvitee",
   "name": "后宫管理系统",
-  "version": "1.0.24",
+  "version": "1.0.35",
   "description": "多体系 PT 站点邀请管理：支持 NexusPHP、Gazelle、TTG、UNIT3D，统一展示名额、后宫成员与健康状态",
   "icon": "mdi-account-group-outline",
   "api_version": 1,
@@ -40,7 +40,7 @@
         "key": "dashboard_widget",
         "input_type": "switch",
         "label": "打开组件",
-        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
         "default": false,
         "icon": "mdi-view-dashboard-outline"
       },

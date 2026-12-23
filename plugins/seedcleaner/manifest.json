@@ -1,7 +1,7 @@
 {
   "id": "seedcleaner",
   "name": "保种删种管家",
-  "version": "1.0.17",
+  "version": "1.0.28",
   "description": "多维条件与正则清理规则、模拟干跑、磁盘低水位应急保盘，支持 qBittorrent 与 Transmission。",
   "icon": "mdi-broom",
   "api_version": 1,
@@ -59,7 +59,7 @@
         "key": "dashboard_widget",
         "input_type": "switch",
         "label": "打开组件",
-        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
         "default": false,
         "icon": "mdi-view-dashboard-outline"
       },

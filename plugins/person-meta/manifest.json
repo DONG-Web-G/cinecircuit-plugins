@@ -1,7 +1,7 @@
 {
   "id": "person-meta",
   "name": "演职人员刮削",
-  "version": "1.1.10",
+  "version": "1.1.21",
   "description": "刮削演职人员图片以及中文名称。",
   "icon": "mdi-account-star-outline",
   "api_version": 1,
@@ -38,6 +38,14 @@
         "label": "启用插件",
         "default": false,
         "icon": "mdi-toggle-switch-outline"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "run_once",
@@ -107,5 +115,6 @@
         "icon": "mdi-account-remove-outline"
       }
     ]
-  }
+  },
+  "frontend_module": "frontend.js"
 }

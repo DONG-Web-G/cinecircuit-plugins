@@ -1,7 +1,7 @@
 {
   "id": "downloadsitetag",
   "name": "下载任务分类与标签",
-  "version": "1.1.2",
+  "version": "1.1.13",
   "description": "自动给下载任务分类与打站点标签、剧集名称标签",
   "icon": "mdi-tag-text-outline",
   "api_version": 1,
@@ -31,6 +31,14 @@
         "label": "启用插件",
         "default": false,
         "icon": "mdi-power"
+      },
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
       },
       {
         "key": "enabled_tag",
@@ -179,5 +187,6 @@
         "icon": "mdi-map-marker-path"
       }
     ]
-  }
+  },
+  "frontend_module": "frontend.js"
 }

@@ -1,7 +1,7 @@
 {
   "id": "qb-upload-cleanup",
   "name": "qB 上传联动清理",
-  "version": "1.0.13",
+  "version": "1.0.24",
   "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
   "icon": "mdi-delete-sweep-outline",
   "api_version": 1,
@@ -38,7 +38,7 @@
         "key": "dashboard_widget",
         "input_type": "switch",
         "label": "打开组件",
-        "description": "在仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
+        "description": "开启后在 CC 仪表盘「插件组件」区域显示该插件的数据卡片（默认关闭）",
         "default": false,
         "icon": "mdi-view-dashboard-outline"
       },
