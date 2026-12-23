@@ -598,7 +598,7 @@ export function install(sdk) {
 .qbc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
 .qbc-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:10px;color:rgba(var(--v-theme-on-surface),.42)}
 .qbc-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
-.qbc-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:8px;align-items:stretch}
+.qbc-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:8px;align-items:stretch}
 .qbc-grid>*{min-width:0;min-height:0}
 .qbc-col{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
 .qbc-col>.qbc-card{flex:0 1 auto;min-height:0}
@@ -612,7 +612,7 @@ export function install(sdk) {
 .qbc-kv__sub{font-size:9px;color:rgba(var(--v-theme-on-surface),.42);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qbc-records .qbc-body{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;padding:6px 0 0}
 .qbc-scrollshell{position:relative;min-width:0;max-width:100%}
-.qbc-records{flex:0 0 auto !important;align-self:flex-start}
+.qbc-records{flex:0 0 auto !important;align-self:stretch}
 .qbc-records .qbc-scrollshell{display:flex;flex-direction:column;flex:0 0 auto;min-height:0;overflow:hidden;max-height:228px}
 .qbc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;border-top:1px solid rgba(var(--v-theme-on-surface),.10)}
 .qbc-scrollshell>.qbc-scroll{padding-right:12px}
@@ -622,9 +622,9 @@ export function install(sdk) {
 .qbc-thumb:hover{background:rgba(var(--v-theme-on-surface),.62)}
 .qbc-scroll::-webkit-scrollbar,.qbc-cand-list::-webkit-scrollbar{width:0;height:0;display:none}
 .qbc-table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
-.qbc-table th:nth-child(1),.qbc-table td:nth-child(1){width:76px}
-.qbc-table th:nth-child(2),.qbc-table td:nth-child(2){width:44%}
-.qbc-table th:nth-child(3),.qbc-table td:nth-child(3){width:72px}
+.qbc-table th:nth-child(1),.qbc-table td:nth-child(1){width:70px}
+.qbc-table th:nth-child(2),.qbc-table td:nth-child(2){width:52%}
+.qbc-table th:nth-child(3),.qbc-table td:nth-child(3){width:62px}
 .qbc-table th{text-align:left;font-weight:600;font-size:10px;color:rgba(var(--v-theme-on-surface),.62);padding:4px 8px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.10);white-space:nowrap;position:sticky;top:0;z-index:1;background:rgb(var(--v-theme-surface))}
 .qbc-table td{padding:4px 8px;border-bottom:1px solid rgba(var(--v-theme-on-surface),.06);vertical-align:middle;min-width:0}
 .qbc-table tbody tr:hover{background:rgba(var(--v-theme-on-surface),.035)}
@@ -1206,8 +1206,8 @@ export function install(sdk) {
         }
         return h(ui.Dialog, {
           "model-value": true,
-          "max-width": isMobile ? "100%" : 1120,
-          width: isMobile ? "calc(100vw - 16px)" : "calc(100vw - 32px)",
+          "max-width": isMobile ? "100%" : 900,
+          width: isMobile ? "calc(100vw - 16px)" : "min(900px, calc(100vw - 32px))",
           "onUpdate:modelValue": (open) => { if (!open) close(); },
         }, {
           default: () => [h(ui.Card, {

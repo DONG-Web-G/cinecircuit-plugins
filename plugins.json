@@ -4,7 +4,7 @@
       "manifest": {
         "id": "qb-upload-cleanup",
         "name": "qB 上传联动清理",
-        "version": "1.0.26",
+        "version": "1.0.27",
         "description": "PT 资源上传到 115 网盘并删除本地源文件后，自动联动移除 qBittorrent 中对应的已完成种子任务。",
         "icon": "mdi-delete-sweep-outline",
         "api_version": 1,
@@ -97,8 +97,8 @@
         "frontend_module": "frontend.js",
         "navigation": {}
       },
-      "package_url": "packages/qb-upload-cleanup-1.0.26-67e3c247bcca6a1d.zip",
-      "sha256": "67e3c247bcca6a1da2497cccbdc13afa28a8a1d424a09be42e78595f2953e1ae",
+      "package_url": "packages/qb-upload-cleanup-1.0.27-43406d1357fb045d.zip",
+      "sha256": "43406d1357fb045d89b2ad18b04e02732534e380e950317f4422ea4eeb19ecf7",
       "documentation": {
         "readme": "plugins/qb-upload-cleanup/README.md",
         "changelog": "plugins/qb-upload-cleanup/CHANGELOG.md"

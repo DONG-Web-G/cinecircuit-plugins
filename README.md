@@ -7,7 +7,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 <!-- PLUGIN-TABLE-START -->
 | 插件 ID | 名称 | 版本 |
 |---------|------|------|
-| qb-upload-cleanup | qB 上传联动清理 | 1.0.26 |
+| qb-upload-cleanup | qB 上传联动清理 | 1.0.27 |
 | savept | Vue-PT监护室 | 1.0.27 |
 | fengchaosignin | 蜂巢论坛签到 | 1.0.21 |
 | ptdepilermp | PT 站点保号状态 | 1.0.37 |
