@@ -121,7 +121,8 @@ export function install(sdk) {
   }
 
   // ---- 统计页样式（单屏 v2）----
-  const SEED_STATS_CSS = `.seu-root{display:flex;flex-direction:column;gap:10px;min-height:0;height:100%;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
+  const SEED_STATS_CSS = `.seu-root,.seu-root *{box-sizing:border-box}
+.seu-root{display:flex;flex-direction:column;gap:10px;min-height:0;height:100%;flex:1 1 auto;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
 .seu-root *,.seu-root *::before,.seu-root *::after{box-sizing:border-box}
 .seu-card{background:rgb(var(--v-theme-surface));border:1px solid rgba(var(--v-theme-on-surface),.10);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .seu-grow{flex:1 1 auto;min-height:0}
@@ -156,9 +157,9 @@ export function install(sdk) {
 .seu-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:stretch}
 .seu-grid>*{min-width:0;min-height:0}
 .seu-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
-.seu-col>.seu-card{flex:0 0 auto}
+.seu-col>.seu-card{flex:0 1 auto;min-height:0}
 .seu-col>.seu-card--pairs{flex:0 0 auto}
-.seu-col>.seu-card.seu-grow{flex:0 0 auto}
+.seu-col>.seu-card.seu-grow{flex:0 1 auto;min-height:0}
 .seu-col>.seu-card.seu-records{flex:1 1 auto;min-height:0}
 .seu-pair-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
 .seu-pair-list--scroll{max-height:120px}
