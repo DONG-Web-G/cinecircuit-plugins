@@ -131,7 +131,7 @@ function __dw2ScopeCss(css) {
   const scoped = (sel) => sel.split(",").map((s) => {
     const t = s.trim();
     if (!t) return t;
-    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile|:root\[)/.test(t) || t.startsWith("@")) return t;
     return ".dw2-root " + t;
   }).join(",");
   while (i < css.length) {

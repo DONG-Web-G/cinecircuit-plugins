@@ -132,7 +132,7 @@ function __dw2ScopeCss(css) {
   const scoped = (sel) => sel.split(",").map((s) => {
     const t = s.trim();
     if (!t) return t;
-    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile|:root\[)/.test(t) || t.startsWith("@")) return t;
     return ".dw2-root " + t;
   }).join(",");
   while (i < css.length) {
@@ -841,6 +841,9 @@ export function install(sdk) {
 .seu-fact{padding:5px 8px}
 .seu-fact__value{font-size:14px}
 .seu-table th,.seu-table td{padding:5px 8px}
+}
+:root[data-theme=glass] .seu-card,:root[data-theme=glass] .seu-top{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+:root[data-theme=glass] .seu-table th{background:rgba(255,255,255,.06)}
 }`;
 
   function injectSeedStatsCss() {

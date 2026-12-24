@@ -133,7 +133,7 @@ function __dw2ScopeCss(css) {
   const scoped = (sel) => sel.split(",").map((s) => {
     const t = s.trim();
     if (!t) return t;
-    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile|:root\[)/.test(t) || t.startsWith("@")) return t;
     return ".dw2-root " + t;
   }).join(",");
   while (i < css.length) {
@@ -683,6 +683,9 @@ export function install(sdk) {
 .srm-fact{padding:5px 8px}
 .srm-fact__value{font-size:14px}
 .srm-table th,.srm-table td{padding:5px 8px}
+}
+:root[data-theme=glass] .srm-card,:root[data-theme=glass] .srm-top{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+:root[data-theme=glass] .srm-table th{background:rgba(255,255,255,.06)}
 }`;
 
   function injectCss() {

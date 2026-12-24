@@ -245,6 +245,9 @@ const HDH_CSS = `/* ═══════════ 栖影签到 · 数据统�
   .hdh-table th, .hdh-table td { padding: 5px 8px; }
   .hdh-hide-sm { display: none; }
 }
+:root[data-theme=glass] .hdh-root{--hdh-bg:rgba(255,255,255,.045);--hdh-border:rgba(255,255,255,.10)}
+:root[data-theme=glass] .hdh-head{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+:root[data-theme=glass] .hdh-table th{background:rgba(255,255,255,.06)}
 `;
 
 function injectHdhavenStyle() {
@@ -390,7 +393,7 @@ function __dw2ScopeCss(css) {
   const scoped = (sel) => sel.split(",").map((s) => {
     const t = s.trim();
     if (!t) return t;
-    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile|:root\[)/.test(t) || t.startsWith("@")) return t;
     return ".dw2-root " + t;
   }).join(",");
   while (i < css.length) {

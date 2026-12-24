@@ -135,7 +135,7 @@ function __dw2ScopeCss(css) {
   const scoped = (sel) => sel.split(",").map((s) => {
     const t = s.trim();
     if (!t) return t;
-    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile|:root\[)/.test(t) || t.startsWith("@")) return t;
     return ".dw2-root " + t;
   }).join(",");
   while (i < css.length) {
@@ -1147,6 +1147,9 @@ export function install(sdk) {
 .pts-fact__value{font-size:14px}
 .pts-table th,.pts-table td{padding:5px 8px}
 .pts-hide-sm{display:none}
+}
+:root[data-theme=glass] .pts-card,:root[data-theme=glass] .pts-top{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+:root[data-theme=glass] .pts-table th{background:rgba(255,255,255,.06)}
 }`;
 
   function ensurePtdStatsCss() {
