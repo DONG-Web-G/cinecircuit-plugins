@@ -27,7 +27,7 @@ CineCircuit（CC）插件仓库，插件从 MoviePilot 移植而来。
 | seed-upload-after-seed | 保种到期移到 115 上传目录 | 1.7.3 |
 | hdhavensignin | 栖影签到 | 1.4.3 |
 | embyusermanager | Emby 用户管理 | 1.3.4 |
-| barkmsg | Bark消息通知 | 1.4.1 |
+| barkmsg | Bark消息通知 | 1.5.0 |
 | subtitlemanualupload | 海拉鲁字幕大师 | 0.1.109 |
 <!-- PLUGIN-TABLE-END -->
 

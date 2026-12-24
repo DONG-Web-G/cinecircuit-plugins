@@ -117,6 +117,9 @@ class BarkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sent[0][1]["title"], "Bark消息测试通知")
         self.assertEqual(self.sent[0][1]["body"], "Bark消息通知插件已启用")
         request.method = "GET"
+        with self.assertRaisesRegex(ValueError, "POST"):
+            await self.channel.handle_api(request, self.ctx)
+        request.action = "unknown"
         with self.assertRaises(KeyError):
             await self.channel.handle_api(request, self.ctx)
         self.ctx.trigger = "scheduled"

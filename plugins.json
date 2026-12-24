@@ -3984,7 +3984,7 @@
       "manifest": {
         "id": "barkmsg",
         "name": "Bark消息通知",
-        "version": "1.4.1",
+        "version": "1.5.0",
         "description": "支持使用Bark发送消息通知。",
         "icon": "mdi-bell-outline",
         "api_version": 1,
@@ -4012,7 +4012,7 @@
             {
               "key": "run_once",
               "input_type": "switch",
-              "label": "测试插件（立即运行）",
+              "label": "测试通知",
               "default": false
             },
             {
@@ -4027,19 +4027,19 @@
               "key": "params",
               "input_type": "text",
               "label": "附加参数",
-              "placeholder": "如 group=CC&sound=bell&level=active",
+              "placeholder": "例如 group=CC&sound=bell",
               "default": "",
               "description": "可留空；特殊字符请做 URL 编码。title、body、device_key 由插件自动填入"
             },
             {
               "key": "apikey",
               "input_type": "textarea",
-              "label": "密钥",
+              "label": "设备密钥",
               "placeholder": "每行一个用户密钥",
-              "description": "每行一个 Bark 设备密钥。保存后不回显明文，点输入框末尾的眼睛图标可查看并编辑",
+              "description": "每行一个 Bark 设备密钥。点击「查看密钥」可编辑原列表",
               "secret": true,
               "default": "",
-              "rows": 5
+              "rows": 3
             },
             {
               "key": "msgtypes",
@@ -4096,8 +4096,8 @@
           "icon": "mdi-bell-outline"
         }
       },
-      "package_url": "packages/barkmsg-1.4.1-0cc12be55594128c.zip",
-      "sha256": "0cc12be55594128c516998c50ff2bcea2e734901b53dcff22d78cc16c2939b3f",
+      "package_url": "packages/barkmsg-1.5.0-8b9a0bcc313deaee.zip",
+      "sha256": "8b9a0bcc313deaee9264c19dea5d00392c3bec26cc81189c888566b3801f03c0",
       "documentation": {
         "readme": "plugins/barkmsg/README.md",
         "changelog": "plugins/barkmsg/CHANGELOG.md"

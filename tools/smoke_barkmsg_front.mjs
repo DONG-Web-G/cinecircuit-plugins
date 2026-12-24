@@ -51,23 +51,48 @@ async function open() {
   });
   render().props.ref.value = { closest: () => dialog };
   await mount();
-  return () => render().children.slice(1).flatMap(row => row.children || row).map(node => node.props);
+  return render;
 }
-const controls = await open();
-assert.deepEqual(controls().map(c => c.label), ["启用插件", "测试插件（立即运行）", "服务器", "附加参数", "密钥", "消息类型"]);
-assert.equal(controls()[2].modelValue, "https://api.day.app");
-assert.equal(controls()[5].items.length, 9);
-assert.ok(controls()[5].multiple && controls()[5].chips);
-const change = (i, value) => controls()[i]["onUpdate:modelValue"](value);
+
+function walk(node) {
+  if (!node?.type) return [];
+  return [node, ...(Array.isArray(node.children) ? node.children.flatMap(walk) : [])];
+}
+
+let render = await open();
+const controls = () => walk(render()).filter(n => ["input", "textarea", "button"].includes(n.type));
+const find = label => {
+  const node = controls().find(n => n.props["aria-label"] === label || n.children?.includes(label));
+  assert.ok(node, label);
+  return node.props;
+};
+const change = (label, value) => find(label).onInput({ target: { value } });
+const click = label => find(label).onClick();
+assert.equal(find("服务器").value, "https://api.day.app");
+assert.equal(controls().filter(n => "aria-pressed" in n.props).length, 10);
+assert.equal(find("全部")["aria-pressed"], true);
+click("启用插件");
+assert.equal(find("启用插件")["aria-checked"], true);
+click("订阅");
+click("插件");
+assert.deepEqual(props.modelValue.msgtypes, ["Subscribe", "Plugin"]);
+click("订阅");
+assert.deepEqual(props.modelValue.msgtypes, ["Plugin"]);
+click("全部");
+assert.deepEqual(props.modelValue.msgtypes, []);
+props.modelValue.msgtypes = "Download";
+assert.equal(find("资源下载")["aria-pressed"], true);
+click("资源下载");
+assert.equal(find("全部")["aria-pressed"], true);
 let prevented = 0;
 const save = () => listener({
   target: { closest: () => true }, preventDefault: () => prevented++, stopImmediatePropagation() {},
 });
 await save();
 assert.equal(prevented, 0);
-change(4, "one\ntwo");
-change(5, ["Download"]);
-change(1, true);
+change("设备密钥", "one\ntwo");
+click("资源下载");
+click("测试通知");
 failSave = true;
 await save();
 assert.equal(requests.length, 1);
@@ -75,22 +100,30 @@ assert.equal(notices.at(-1).tone, "error");
 assert.equal(props.modelValue.run_once, true);
 failSave = false;
 await Promise.all([save(), save()]);
+assert.equal(prevented, 3);
 assert.equal(requests.length, 3);
+assert.deepEqual(JSON.parse(requests[1][1].body).config.msgtypes, ["Download"]);
 assert.equal(notices.at(-1).tone, "success");
 assert.equal(props.modelValue.run_once, false);
 assert.equal(props.modelValue.apikey, "");
-change(4, "replacement");
-change(4, "  ");
+change("设备密钥", "replacement");
+change("设备密钥", "  ");
 assert.equal(props.modelValue.apikey, "");
 assert.equal(props.modelValue.apikey_clear, false);
-await controls()[4]["onClick:appendInner"]();
+await click("查看密钥");
 assert.equal(props.modelValue.apikey, "one\ntwo");
-change(4, "");
+change("设备密钥", "edited");
+await click("隐藏密钥");
+assert.equal(controls().some(n => n.type === "textarea"), false);
+await click("查看密钥");
+assert.equal(find("设备密钥").value, "edited");
+assert.equal(requests.filter(([path]) => path.endsWith("/secret/apikey")).length, 1);
+change("设备密钥", "");
 assert.equal(props.modelValue.apikey_clear, true);
 unmount();
 assert.equal(listener, null);
-await open();
+render = await open();
 assert.equal(props.modelValue.apikey_clear, false);
-assert.equal(props.modelValue.apikey, "");
+assert.equal(find("设备密钥").value, "");
 unmount();
 console.log("Bark editor smoke test passed");
