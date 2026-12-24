@@ -81,6 +81,8 @@ for (const pid of manifestDirs) {
   const mp = path.join(repoRoot, "plugins", pid, "manifest.json");
   const manifest = readJsonSafe(mp, {});
   const switchField = (manifest.config_schema?.fields || []).find((f) => f.key === "dashboard_widget");
+  // Standalone configuration editors need no dashboard or widget toggle.
+  if (!switchField && manifest.capabilities?.length === 1 && manifest.capabilities[0] === "configuration_only") continue;
   if (!switchField || switchField.input_type !== "switch" || switchField.default !== false) {
     failures.push(`${pid}: missing or invalid dashboard_widget switch in manifest`);
     continue;

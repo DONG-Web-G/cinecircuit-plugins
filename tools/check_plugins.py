@@ -71,7 +71,9 @@ def main():
     )
     verify_packages(ids)
     subprocess.run(
-        [sys.executable, "-m", "unittest", "tools.test_plugin_regressions"], cwd=ROOT, check=True
+        [sys.executable, "-m", "unittest", "tools.test_plugin_regressions", "tools.test_barkmsg"],
+        cwd=ROOT,
+        check=True,
     )
     for name in (
         "downloadsitetag",
@@ -92,6 +94,7 @@ def main():
             input=(ROOT / "plugins" / pid / "frontend.js").read_bytes(),
         )
     subprocess.run(["node", "tools/smoke_dashboard_widgets.mjs", "tools", *ids], cwd=ROOT, check=True)
+    subprocess.run(["node", "tools/smoke_barkmsg_front.mjs"], cwd=ROOT, check=True)
     for panel in ("dst", "ptd", "savept", "sd", "seed", "sr", "fengchao", "hdh"):
         subprocess.run(["node", f"../tools/smoke_{panel}_front.mjs"], cwd=ROOT / "plugins", check=True)
     subprocess.run(["node", "../tools/smoke_fengchao_front_empty.mjs"], cwd=ROOT / "plugins", check=True)

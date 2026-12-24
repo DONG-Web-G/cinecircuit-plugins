@@ -3979,6 +3979,126 @@
         "readme": "plugins/embyusermanager/README.md",
         "changelog": "plugins/embyusermanager/CHANGELOG.md"
       }
+    },
+    {
+      "manifest": {
+        "id": "barkmsg",
+        "name": "Bark消息通知",
+        "version": "1.4.0",
+        "description": "支持使用Bark发送消息通知。",
+        "icon": "mdi-bell-outline",
+        "api_version": 1,
+        "entrypoint": "plugin:BarkMsg",
+        "permissions": [
+          "notification:receive"
+        ],
+        "capabilities": [
+          "configuration_only"
+        ],
+        "events": [],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "editor_width": 900,
+          "layout": {
+            "columns": 1
+          },
+          "fields": [
+            {
+              "key": "enabled",
+              "input_type": "switch",
+              "label": "启用插件",
+              "default": false
+            },
+            {
+              "key": "run_once",
+              "input_type": "switch",
+              "label": "测试插件（立即运行）",
+              "default": false
+            },
+            {
+              "key": "server",
+              "input_type": "text",
+              "label": "服务器",
+              "placeholder": "https://api.day.app",
+              "default": "https://api.day.app"
+            },
+            {
+              "key": "params",
+              "input_type": "text",
+              "label": "附加参数",
+              "placeholder": "",
+              "default": ""
+            },
+            {
+              "key": "apikey",
+              "input_type": "textarea",
+              "label": "密钥",
+              "placeholder": "每行一个用户密钥",
+              "secret": true,
+              "default": "",
+              "rows": 5
+            },
+            {
+              "key": "msgtypes",
+              "input_type": "select",
+              "label": "消息类型",
+              "multiple": true,
+              "chips": true,
+              "default": [],
+              "options": [
+                {
+                  "value": "Download",
+                  "label": "资源下载"
+                },
+                {
+                  "value": "Organize",
+                  "label": "整理入库"
+                },
+                {
+                  "value": "Subscribe",
+                  "label": "订阅"
+                },
+                {
+                  "value": "SiteMessage",
+                  "label": "站点"
+                },
+                {
+                  "value": "MediaServer",
+                  "label": "媒体服务器"
+                },
+                {
+                  "value": "Manual",
+                  "label": "手动处理"
+                },
+                {
+                  "value": "Plugin",
+                  "label": "插件"
+                },
+                {
+                  "value": "Agent",
+                  "label": "智能体"
+                },
+                {
+                  "value": "Other",
+                  "label": "其它"
+                }
+              ]
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {},
+        "notification_channel": {
+          "label": "Bark消息通知",
+          "icon": "mdi-bell-outline"
+        }
+      },
+      "package_url": "packages/barkmsg-1.4.0-155b57ef735aebdb.zip",
+      "sha256": "155b57ef735aebdb25d76fafd1d9349995c523e2ac0f22e7a18462a032278565",
+      "documentation": {
+        "readme": "plugins/barkmsg/README.md",
+        "changelog": "plugins/barkmsg/CHANGELOG.md"
+      }
     }
   ]
 }
