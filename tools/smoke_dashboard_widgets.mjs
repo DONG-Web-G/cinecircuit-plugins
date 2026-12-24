@@ -34,6 +34,13 @@ function fixtureFor(url, currentPid) {
   const mApi = clean.match(/^\/plugins\/([^/]+)\/api\/([^/]+)$/);
   if (mApi) {
     const pid = mApi[1];
+    if (pid === "embyusermanager") {
+      if (mApi[2] === "widget_status") return { success: true, data: { enabled: true } };
+      if (mApi[2] === "dashboard") return { success: true, data: {
+        total: 5, allowed: 3, blocked: 1, disabled: 1, registered: 4,
+        subscriptions: 6, pending: 2, available: 1, servers: 1,
+      } };
+    }
     if (pid === "magicflow") {
       return { data: { ready: true, version: "1.1.15", services: [
         { id: "s1", name: "订阅检索", cron: "*/30 * * * *", running: false },
@@ -108,6 +115,7 @@ for (const pid of manifestDirs) {
     },
   });
 
+  globalThis.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__ = sdk.vue;
   const modPath = path.join(repoRoot, "plugins", pid, "frontend.js");
   const mod = await import(pathToFileURL(modPath).href + "?v=" + Date.now() + "_" + pid);
   if (typeof mod.install !== "function") {
@@ -145,7 +153,13 @@ for (const pid of manifestDirs) {
   const hrow = Array.isArray(hmain?.children) ? hmain.children[1] : null;
   const hval = hrow?.children?.[0]?.children ?? hmain?.children?.[1]?.children ?? "?";
   const sideRows = Array.isArray(hero?.children?.[1]?.children) ? hero.children[1].children : [];
-  const metricVals = [hval ?? "?", ...sideRows.map((r) => (r?.children?.[1]?.children) ?? "?")];
+  const metricVals = pid === "embyusermanager"
+    ? texts.filter(text => /^\d+$/.test(text))
+    : [hval ?? "?", ...sideRows.map((r) => (r?.children?.[1]?.children) ?? "?")];
+  if (pid === "embyusermanager" && metricVals.join(",") !== "5,3,1,1,4,6,2") {
+    failures.push(pid + ": unexpected user distribution or totals");
+    continue;
+  }
   console.log(`OK ${pid.padEnd(28)} metrics=[${metricVals.join(", ")}] rowsSample=${texts.slice(-6).join(" / ").slice(0, 90)}`);
   tested++;
 }

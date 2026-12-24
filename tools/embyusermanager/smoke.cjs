@@ -26,7 +26,10 @@ async function check(browser, width) {
       stats:{cc_registered_count:1},approvals:[{id:'r1',status:'pending',username:'Alice',type:'电影',title:'Demo'}]}
     window.calls = []
     window.notes = []
-    let root, editor
+    let root, editor, widget
+    window.summary={total:28,allowed:22,blocked:4,disabled:2,registered:24,subscriptions:136,pending:3,available:2,servers:2}
+    const local={...user,username:'Lee',user_id:12,server_accounts:{},emby_servers:[],access_status:'blocked'}
+    overview.users.push(local)
     overview.config = {enabled:true, allow_emby_admin:true, allow_mode:'all',
       whitelist:[], blacklist:[], allowed_servers:[], subscribe_approval_enabled:false,
       approval_notify_telegram:true, approval_tg_chat_id:'', approval_bypass_users:[], revision:3}
@@ -38,6 +41,7 @@ async function check(browser, width) {
         editor=e.component
       },
       registerContribution(c){
+        if(c.slot==='dashboard.widget') {widget=c;return}
         if(c.slot !== 'plugin.statistics' || c.presentation !== 'dialog') throw Error('bad slot')
         root=c.component
       },
@@ -56,6 +60,8 @@ async function check(browser, width) {
           if (!body) data.cc_options=window.savedOptions || Vue.toRaw(options.value)
           return {success:true,data}
         }
+        if (action==='widget_status') return {success:true,data:{enabled:false}}
+        if (action==='dashboard') return window.unavailable ? {success:false} : {success:true,data:{...window.summary}}
         if (action==='overview') return {success:true,data:overview}
         if (action==='emby_user') return {success:true,data:{username:'Alice',user_id:'abc',policy:acc}}
         if (action==='user_subscribes') return {success:true,data:[{name:'Example movie',type:'电影',id:'m1'}]}
@@ -67,9 +73,11 @@ async function check(browser, width) {
     const {h,ref}=Vue
     const {VApp,VDialog,VCard,VCardText,VForm}=Vuetify.components
     const config=ref(true), stats=ref(false)
-    const options=ref({manage_emby:false,manage_cc:false,notification_enabled:true,
+    const options=ref({dashboard_widget:false,manage_emby:false,manage_cc:false,notification_enabled:true,
       telegram_bot_token:'',telegram_bot_token_configured:true,telegram_bot_token_clear:false})
     Vue.createApp({render:()=>h(VApp,{},()=>[
+      h('section',{'data-extension-slot':'dashboard.widget',style:{width:'min(380px,100%)'}},
+        widget.when() ? [h(widget.component,{context:{snapshot:{}}})] : []),
       h('section',{class:'installed-section'},[
         h('button',{class:'plugin-library-card__card-action','aria-label':'查看 Emby 用户管理 数据统计',
           onClick:()=>stats.value=true},'数据统计'),
@@ -97,7 +105,10 @@ async function check(browser, width) {
   await whitelist.waitFor()
   await page.evaluate(()=>document.fonts.ready)
   if (process.env.CC_SCREEN) await page.screenshot({path:process.env.CC_SCREEN+'config'+width+'.png'})
-  assert.equal(await form.locator('.v-switch').count(),4)
+  assert.equal(await form.locator('.v-switch').count(),5)
+  const widget = page.locator('.eum-dashboard')
+  assert.equal(await widget.count(),0)
+  assert.equal(await page.evaluate(()=>calls.filter(c=>c.action==='dashboard').length),0)
   assert.equal(await page.locator('.standard-config-dialog-actions').isVisible(),false)
   assert.ok(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.querySelector('.emby-config__footer').getBoundingClientRect().bottom<=innerHeight+1))
   await whitelist.fill('do not save')
@@ -106,7 +117,7 @@ async function check(browser, width) {
   await whitelist.waitFor()
   assert.equal(await whitelist.inputValue(),'')
   await whitelist.fill('Alice，Bob\nAlice')
-  await form.locator('.v-switch input').nth(2).check({force:true})
+  await form.locator('input[aria-label="开启订阅审批"]').check({force:true})
   await click('保存')
   await form.waitFor({state:'hidden'})
   const saved = await page.evaluate(()=>calls.find(c=>c.action==='config' && c.body).body)
@@ -117,23 +128,72 @@ async function check(browser, width) {
   await click('打开配置')
   await whitelist.waitFor()
   assert.equal(await whitelist.inputValue(),'Alice, Bob')
+  await form.locator('input[aria-label="打开组件"]').check({force:true})
   await click('CC 设置')
-  await form.locator('.v-switch input').nth(1).check({force:true})
+  await form.locator('input[aria-label="允许修改 Emby 账号"]').check({force:true})
   await click('保存')
   await form.waitFor({state:'hidden'})
   const options = await page.evaluate(()=>savedOptions)
   assert.equal(options.manage_emby,true)
+  assert.equal(options.dashboard_widget,true)
+  await widget.getByText('28',{exact:true}).waitFor()
+  await page.evaluate(()=>{document.documentElement.dataset.theme='glass'})
+  await page.addStyleTag({content:`
+    :root[data-theme=glass]{--app-surface-inset:transparent;--app-glass-opacity:.62;--app-text:#ecf1fa;--app-text-secondary:#b5c1d4;--app-success-text:#6ed7bb;--app-warning-text:#f0bd62}
+    [data-theme=glass] .v-application{background:linear-gradient(120deg,#1f4760,#574666)}
+    [data-theme=glass] .v-card.statistics-dialog{background:rgba(22,23,25,.78);backdrop-filter:blur(10px)}
+    [data-extension-slot]{margin:0 auto}
+  `})
+  for(const w of [260,320,380,760,1160]){
+    await widget.evaluate((el,w)=>{el.parentNode.style.width='min('+w+'px,100%)'},w)
+    assert.ok(await widget.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.clientHeight<=226 && el.scrollHeight<=el.clientHeight+1))
+    if(process.env.CC_SCREEN) await widget.screenshot({path:process.env.CC_SCREEN+'widget'+width+'-'+w+'.png'})
+  }
+  await widget.evaluate(el=>{el.parentNode.style.width='min(380px,100%)'})
+  await widget.getByRole('button',{name:'准入拦截 4'}).click()
+  await page.locator('.eum-details').getByText('Lee',{exact:true}).waitFor()
+  assert.equal(await page.locator('.eum-details .emby-card').count(),1)
+  await page.getByLabel('关闭数据统计').click()
+  await page.locator('.eum-details').waitFor({state:'hidden'})
+  await widget.getByRole('button',{name:'待审批 3'}).click()
+  await page.locator('.eum-details .emby-approval-card').waitFor()
+  await page.getByLabel('关闭数据统计').click()
+  await page.locator('.eum-details').waitFor({state:'hidden'})
+  await page.evaluate(()=>{window.unavailable=true})
+  await widget.getByLabel('刷新用户统计').click()
+  await widget.getByText('刷新失败 · 上次数据').waitFor()
+  await page.evaluate(()=>{window.unavailable=false;Object.keys(summary).forEach(k=>summary[k]=0)})
+  await widget.getByLabel('刷新用户统计').click()
+  await widget.getByText('未配置实例').waitFor()
+  assert.equal(await widget.locator('.eum-ring circle').count(),1)
+  await click('打开配置')
+  await whitelist.waitFor()
+  await form.locator('input[aria-label="打开组件"]').uncheck({force:true})
+  await click('保存')
+  await widget.waitFor({state:'detached'})
+  assert.equal(await page.evaluate(()=>savedOptions.dashboard_widget),false)
   assert.equal(options.telegram_bot_token_clear,false)
   assert.ok(!('whitelist' in options))
   await click('打开配置')
   await whitelist.waitFor()
   await click('CC 设置')
-  assert.ok(await form.locator('.v-switch input').nth(1).isChecked())
+  assert.ok(await form.locator('input[aria-label="允许修改 Emby 账号"]').isChecked())
   await click('查看用户与审批')
   await page.locator('.statistics-dialog .emby-page').waitFor()
   await page.getByText('Alice',{exact:true}).waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2))
   if (process.env.CC_SCREEN) await page.screenshot({path:process.env.CC_SCREEN + width + '.png'})
+  if (process.env.CC_SCREEN) {
+    const cards = await page.locator('.emby-card').evaluateAll(items=>items.map(c=>c.getBoundingClientRect().toJSON()))
+    const first=cards[0], last=cards.at(-1)
+    await page.screenshot({path:process.env.CC_SCREEN+'glass'+width+'.png',clip:{
+      x:first.left-10, y:first.top-10, width:last.right-first.left+20, height:last.bottom-first.top+20,
+    }})
+  }
+  const colors=()=>page.locator('.statistics-dialog .emby-card').evaluateAll(cards=>cards.map(el=>getComputedStyle(el).backgroundColor))
+  assert.deepEqual(await colors(),['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)'])
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark'})
+  assert.ok((await colors()).every(c=>c.startsWith('rgb(')))
   await page.locator('.emby-search input').fill('Bob')
   await page.getByText('未找到匹配的用户').waitFor()
   await page.locator('.emby-search input').fill('')
@@ -149,7 +209,7 @@ async function check(browser, width) {
   await click('编辑')
   await click('保存修改')
   await dialog.waitFor({state:'hidden'})
-  await page.locator('.emby-card__subs').click()
+  await page.locator('.emby-card__subs').first().click()
   await page.getByText('Example movie').waitFor()
   await close()
   await click('准入与审批策略')

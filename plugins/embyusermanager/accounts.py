@@ -126,8 +126,13 @@ class Accounts:
     def policy_snapshot(self):
         return {**self.config, "revision": self.revision}
 
+    @property
+    def widget_enabled(self):
+        return self.options.get("dashboard_widget") is True
+
     def editor_options(self):
         return {
+            "dashboard_widget": self.widget_enabled,
             "manage_cc": self.options.get("manage_cc") is True,
             "manage_emby": self.options.get("manage_emby") is True,
             "notification_enabled": self.options.get("notification_enabled", True),
@@ -188,7 +193,10 @@ class Accounts:
             user["id"], {"enabled": flag(value)}, self.context.owner_user_id
         )
 
-    async def overview(self, approvals):
+    async def overview(self, approvals, *, summary_only=False):
+        """Use the same identity and access rules for statistics and dashboard."""
+        if summary_only and not self.widget_enabled:
+            raise Problem("仪表盘组件未开启")
         cfg = self.config
         local = {u["username"]: u for u in self.auth.list_users() if not u["is_admin"]}
         by_id = {u["id"]: n for n, u in local.items()}
@@ -200,7 +208,11 @@ class Accounts:
         pending = Counter(r["username"] for r in approvals if r["status"] == "pending")
         connections = self.connections()
         results = await asyncio.gather(
-            *(s.snapshot() for s in connections.values()), return_exceptions=True
+            *(
+                s.users() if summary_only else s.snapshot()
+                for s in connections.values()
+            ),
+            return_exceptions=True,
         )
         instances, errors = [], []
         grouped = defaultdict(dict)
@@ -210,12 +222,13 @@ class Accounts:
                     str(result) if isinstance(result, Problem) else f"{server} 无法读取"
                 )
                 continue
-            rows, folders = result
+            rows, folders = (result, []) if summary_only else result
             templates = []
             for u in rows:
                 name = u["Name"]
                 grouped[name][server] = account(server, u)
-                templates.append({"name": name, "id": str(u["Id"])})
+                if not summary_only:
+                    templates.append({"name": name, "id": str(u["Id"])})
             instances.append(
                 {
                     "name": server,
@@ -225,11 +238,15 @@ class Accounts:
                 }
             )
         users = []
+        statuses = Counter()
         for name in sorted(set(local) | set(grouped) | set(pending), key=str.casefold):
             u = local.get(name, {})
             accounts = list(grouped[name].values())
             active = u.get("enabled", True)
             status, reason = access(cfg, name, active, accounts)
+            statuses[status] += 1
+            if summary_only:
+                continue
             users.append(
                 {
                     "username": name,
@@ -256,6 +273,19 @@ class Accounts:
                     "access_reason": reason,
                 }
             )
+        if summary_only:
+            # Never send identifiers, policy lists or individual requests to the dashboard.
+            return {
+                "total": sum(statuses.values()),
+                "allowed": statuses["allowed"],
+                "blocked": statuses["blocked"],
+                "disabled": statuses["disabled"],
+                "registered": len(local),
+                "subscriptions": sum(sum(c.values()) for c in counts.values()),
+                "pending": sum(pending.values()),
+                "available": len(instances),
+                "servers": len(connections),
+            }
         return {
             "users": users,
             "servers": instances,

@@ -1,7 +1,7 @@
 {
   "id": "embyusermanager",
   "name": "Emby 用户管理",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "管理 Emby 账号、媒体库权限与同名 CC 普通账号，查看订阅并审批 /emby_request 申请。",
   "icon": "mdi-account-group-outline",
   "api_version": 2,
@@ -23,6 +23,14 @@
   "config_schema": {
     "editor_width": 960,
     "fields": [
+      {
+        "key": "dashboard_widget",
+        "input_type": "switch",
+        "label": "打开组件",
+        "description": "在 CC 仪表盘的「插件组件」中显示用户准入、订阅和待审批统计。",
+        "default": false,
+        "icon": "mdi-view-dashboard-outline"
+      },
       {
         "key": "manage_cc",
         "input_type": "switch",

@@ -181,9 +181,11 @@ const loading = ref(false)
 let detailsRequest = 0
 let overviewRequest = 0
 const savingConfig = ref(false)
-const activeTab = ref<'users' | 'approvals'>('users')
+const activeTab = ref<'users' | 'approvals'>(props.navKey === 'approvals' ? 'approvals' : 'users')
 const keyword = ref('')
-const statusFilter = ref<'all' | 'allowed' | 'blocked' | 'disabled' | 'registered'>('all')
+type StatusFilter = 'all' | 'allowed' | 'blocked' | 'disabled' | 'registered'
+const filters: StatusFilter[] = ['allowed', 'blocked', 'disabled', 'registered']
+const statusFilter = ref<StatusFilter>(filters.find(key => key === props.navKey) || 'all')
 const approvalFilter = ref<'pending' | 'approved' | 'manual' | 'rejected' | 'all'>('pending')
 const actingApprovalIds = ref<Record<string, boolean>>({})
 const batchApproving = ref(false)
@@ -2192,7 +2194,7 @@ onMounted(() => {
 /* 3. 三段式用户卡片网格 */
 .emby-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(296px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(296px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -2642,5 +2644,26 @@ onMounted(() => {
     width: 100%;
     flex: 1 1 100%;
   }
+}
+</style>
+
+
+<style>
+/* The CC glass dialog already provides the backdrop. Keep nested cards translucent. */
+:root[data-theme="glass"] .emby-page :is(.emby-card, .emby-approval-card) {
+  background: var(--app-surface-inset, transparent);
+  border-color: var(--app-border-subtle, rgb(255 255 255 / .14));
+  color: var(--app-text, inherit);
+  transition: border-color .16s, background-color .16s;
+}
+:root[data-theme="glass"] .emby-page :is(.emby-card, .emby-approval-card):is(:hover, :focus-within) {
+  background: var(--app-surface-hover, rgb(255 255 255 / .055));
+  border-color: var(--app-border, rgb(255 255 255 / .24));
+}
+:root[data-theme="glass"] .emby-page .emby-approval-card.is-pending {
+  border-color: var(--app-info-border, rgb(60 137 255 / .48));
+}
+:root[data-theme="glass"] .emby-page .emby-card__stats {
+  background: var(--app-icon-surface, rgb(255 255 255 / .05));
 }
 </style>

@@ -253,6 +253,57 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Problem):
             self.a.local("ADMIN")
 
+    async def test_widget_opt_in(self):
+        self.assertFalse(self.a.editor_options()["dashboard_widget"])
+        with self.assertRaises(Problem):
+            await self.a.overview([], summary_only=True)
+        self.client.users.assert_not_awaited()
+        self.a.options["dashboard_widget"] = True
+        self.assertTrue(self.a.editor_options()["dashboard_widget"])
+
+    async def test_widget_summary_matches_overview_without_private_data(self):
+        self.a.options["dashboard_widget"] = True
+        self.client.users.return_value = [
+            self.user,
+            {"Name": "Sam", "Id": "s", "Policy": {"IsDisabled": True}},
+        ]
+        self.a.cc.get_subscriptions.return_value = [
+            {"owner_user_id": 2, "media_type": "movie"},
+            {"owner_user_id": 1, "media_type": "tv"},
+        ]
+        approvals = [{"username": "Bob", "status": "pending"}]
+        summary = await self.a.overview(approvals, summary_only=True)
+        self.client.folders.assert_not_awaited()
+        self.assertEqual(
+            summary,
+            {
+                "total": 3,
+                "allowed": 1,
+                "blocked": 1,
+                "disabled": 1,
+                "registered": 1,
+                "subscriptions": 1,
+                "pending": 1,
+                "available": 1,
+                "servers": 1,
+            },
+        )
+        detail = await self.a.overview(approvals)
+        self.assertEqual(summary["total"], len(detail["users"]))
+        self.assertEqual(
+            summary["subscriptions"], detail["stats"]["total_subscribe_count"]
+        )
+        self.assertEqual(summary["pending"], detail["stats"]["pending_approval_count"])
+
+    async def test_widget_deduplicates_names_and_reports_partial_data(self):
+        self.a.options["dashboard_widget"] = True
+        other = NS(users=AsyncMock(return_value=[self.user]))
+        failed = NS(users=AsyncMock(side_effect=Problem("server unavailable")))
+        self.a.connections = lambda: {"A": self.client, "B": other, "C": failed}
+        summary = await self.a.overview([], summary_only=True)
+        self.assertEqual((summary["available"], summary["servers"]), (2, 3))
+        self.assertEqual(summary["total"], 1)
+
     async def test_overview_owner_mapping(self):
         self.a.cc.get_subscriptions.return_value = [
             {"owner_user_id": 2, "username": "wrong", "media_type": "movie"}

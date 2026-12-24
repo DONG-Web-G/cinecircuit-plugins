@@ -1,0 +1,110 @@
+/* The host clips resized tiles. Scroll only outlets containing this widget. */
+[data-dashboard-tile="extensions"] [data-extension-slot="dashboard.widget"]:has(> .eum-dashboard) {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.eum-dashboard {
+  --eum-track: rgba(var(--v-theme-on-surface), .085);
+  --eum-muted: var(--app-text-secondary, rgba(var(--v-theme-on-surface), .7));
+  --eum-stroke: var(--app-border-subtle, rgba(var(--v-theme-on-surface), .12));
+  --eum-accent: var(--app-success-text, #199c84);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 226px;
+  padding: 10px 15px;
+  box-sizing: border-box;
+  border: 1px solid var(--eum-stroke);
+  border-radius: 15px;
+  color: var(--app-text, rgb(var(--v-theme-on-surface)));
+  background: radial-gradient(ellipse at left top, #21c5aa14, transparent 64%), var(--app-surface, rgb(var(--v-theme-surface)));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+:root[data-theme="glass"] .eum-dashboard {
+  background: radial-gradient(ellipse at left top, #21c5aa12, transparent 65%), var(--app-page-surface, rgb(22 23 25 / var(--app-glass-opacity,.68)));
+  backdrop-filter: blur(var(--app-glass-blur, 12px));
+}
+.eum-dashboard button, .eum-details-head button {
+  cursor: pointer; color: inherit; font: inherit; border: none;
+  border-radius: 8px; background: none;
+}
+.eum-dashboard button:is(:hover,:focus-visible), .eum-details-head button:hover {
+  background-color: var(--eum-track, #8882);
+}
+.eum-dashboard button:focus-visible { outline: 2px solid var(--eum-accent); }
+.eum-head, .eum-details-head {
+  display: flex; align-items: center; gap: 8px; font-size: 14px;
+}
+.eum-head strong { flex-shrink: 0; }
+.eum-mark, .eum-icon-button {
+  display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0;
+}
+.eum-mark { background: #26b99d22; color: var(--eum-accent); border-radius: 9px; }
+.eum-head .eum-icon-button { color: var(--eum-muted); }
+.eum-icon-button:disabled { opacity: .45; cursor: wait; }
+.eum-status {
+  min-width: 0; margin-left: auto; font-size: 11px; color: var(--eum-accent);
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+.eum-status::before { content: ''; display: inline-block; height: 6px; width: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: currentColor; }
+.eum-dashboard :is(.eum-warn,.eum-attention) { color: var(--app-warning-text, #db8d22); }
+.eum-breakdown {
+  flex: 1; display: grid; align-items: center;
+  grid-template-columns: minmax(0, 42fr) minmax(120px, 58fr); gap: clamp(6px, 4cqi, 24px);
+}
+.eum-dashboard .eum-ring {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  aspect-ratio: 1; width: min(100%, 104px); margin-inline: auto; border-radius: 50%; padding: 0;
+}
+.eum-ring svg { position: absolute; inset: 0; height: 100%; width: 100%; transform: rotate(-90deg); }
+.eum-ring strong { line-height: 1.18; letter-spacing: -.03em; }
+.eum-ring span { color: var(--eum-muted); font-size: 11px; }
+.eum-legend { display: grid; gap: 2px; }
+.eum-dashboard .eum-row { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px; }
+.eum-row i { width: 8px; height: 8px; border-radius: 3px; }
+.eum-row span { color: var(--eum-muted); }
+.eum-row strong { margin-inline-start: auto; font-size: 14px; }
+.eum-row svg { opacity: .46; }
+.eum-metrics { display: grid; grid-template-columns: 1.2fr 1fr 1fr; border-top: 1px solid var(--eum-stroke); padding-top: 7px; }
+.eum-dashboard .eum-metric {
+  display: grid; justify-content: center; grid-template-columns: auto auto; align-items: center;
+  gap: 3px 5px; min-width: 0; padding: 2px 0; font-size: 11px;
+}
+.eum-metric:not(.eum-attention) :is(svg,span) { color: var(--eum-muted); }
+.eum-metric strong { grid-column: 1/-1; font-size: 17px; text-align: center; }
+.eum-empty { display: grid; place-items: center; flex: 1; color: var(--eum-muted); }
+.eum-dashboard .eum-retry { padding: 8px 14px; background: var(--eum-track); }
+.eum-details-head { padding: 10px 16px; justify-content: space-between; border-bottom: 1px solid var(--app-border-subtle,#8883); }
+@container (min-width: 540px) {
+  .eum-dashboard .eum-breakdown { grid-template-columns: 1fr 1.25fr; }
+  .eum-dashboard .eum-metrics { grid-template-columns: repeat(3, 1fr); }
+  .eum-dashboard .eum-metric { display: flex; gap: 8px; padding-block: 6px; }
+  .eum-dashboard .eum-legend { margin-right: 8%; }
+}
+@container (max-width: 265px) {
+  .eum-head, .eum-dashboard .eum-row { gap: 4px; }
+  .eum-status::before, .eum-metric svg { display: none; }
+  .eum-metric span { grid-column: 1/-1; text-align: center; }
+  .eum-head { font-size: 12px; }
+  .eum-ring span { font-size: 10px; }
+}
+
+.eum-status-compact { display: none; }
+@container (max-width: 285px) {
+  .eum-status-full { display: none; }
+  .eum-status-compact { display: inline; }
+}
+@container (min-width: 800px) {
+  .eum-dashboard .eum-breakdown { width: min(100%, 880px); grid-template-columns: 1fr minmax(500px, 2fr); margin-inline: auto; }
+  .eum-dashboard .eum-legend { display: flex; gap: 12px; margin: 0; }
+  .eum-dashboard .eum-row { min-width: 146px; gap: 6px; padding: 12px 9px; white-space: nowrap; background: var(--eum-track); }
+  .eum-dashboard .eum-row:hover { box-shadow: inset 0 0 0 1px var(--eum-stroke); }
+}
+@media (max-width: 600px) {
+  .eum-details .v-card-text { padding: 10px !important; }
+}

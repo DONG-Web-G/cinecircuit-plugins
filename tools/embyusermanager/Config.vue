@@ -116,6 +116,15 @@ async function save() {
         {{ error }} <v-btn size="small" @click="load">重试</v-btn>
       </div>
       <template v-if="policy">
+        <div class="emby-settings-group">
+          <div class="emby-settings-row">
+            <div class="emby-settings-row__meta">
+              <div class="emby-settings-row__title">打开组件</div>
+              <div class="emby-settings-row__desc">在仪表盘「插件组件」中查看准入分布、订阅和待审批申请</div>
+            </div>
+            <v-switch aria-label="打开组件" v-model="options.dashboard_widget" color="primary" inset density="compact" hide-details />
+          </div>
+        </div>
         <template v-if="advanced">
           <div class="emby-config__section-label">CC 账号权限与通知</div>
           <div class="emby-settings-group">

@@ -68,6 +68,10 @@ class Plugin(PluginBase):
         queue = Approvals(accounts)
         if request.method == "GET":
             data = request.query
+            if action == "widget_status":
+                return ok({"enabled": accounts.widget_enabled})
+            if action == "dashboard":
+                return ok(await accounts.overview(queue.public(), summary_only=True))
             if action == "overview":
                 return ok(await accounts.overview(queue.public()))
             if action == "config":
