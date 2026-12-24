@@ -591,7 +591,18 @@ function __dw2RunRows(d) {
   });
 }
 
+// Make the selected cron time/date item clearly visible (CC only adds a 0.12 overlay).
+function __ccCronActiveStyle() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("cc-cron-active-style")) return;
+  const el = document.createElement("style");
+  el.id = "cc-cron-active-style";
+  el.textContent = ".v-overlay--active.v-menu .v-list .v-list-item.v-list-item--active,.v-overlay--active.v-menu .v-list-item.v-list-item--active{background:var(--app-selection-soft,rgba(142,178,255,.22))!important;color:var(--app-selection-active,#8eb2ff)!important;font-weight:700!important}.v-overlay--active.v-menu .v-list-item--active .v-list-item__overlay{opacity:0!important}:root[data-theme=\"glass\"] .v-overlay--active.v-menu .v-list .v-list-item.v-list-item--active,:root[data-theme=\"glass\"] .v-overlay--active.v-menu .v-list-item.v-list-item--active{background:#1c3153!important;color:#d8e6ff!important}";
+  document.head.appendChild(el);
+}
+
 export function install(sdk) {
+  try { __ccCronActiveStyle(); } catch (e) {}
   const __dwW = __dw2CreateWidget(sdk, { id: "media-library-scraper", prefix: "mls", name: "MlsDashboardWidgetV2", title: "媒体库刮削", icon: "mdi-image-search-outline", fetch: (sdk) => __dw2Runs(sdk, "media-library-scraper"),
   subtitle: (d) => (d.config || {}).cron ? "周期 " + (d.config || {}).cron : "定时补齐媒体库元数据",
   chips: (d) => [{ text: (d.config || {}).mode === "overwrite" ? "覆盖模式" : "补齐缺失", tone: "primary" }],

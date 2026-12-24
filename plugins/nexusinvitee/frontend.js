@@ -593,7 +593,18 @@ function __dw2RunRows(d) {
   });
 }
 
+// Make the selected cron time/date item clearly visible (CC only adds a 0.12 overlay).
+function __ccCronActiveStyle() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("cc-cron-active-style")) return;
+  const el = document.createElement("style");
+  el.id = "cc-cron-active-style";
+  el.textContent = ".v-overlay--active.v-menu .v-list .v-list-item.v-list-item--active,.v-overlay--active.v-menu .v-list-item.v-list-item--active{background:var(--app-selection-soft,rgba(142,178,255,.22))!important;color:var(--app-selection-active,#8eb2ff)!important;font-weight:700!important}.v-overlay--active.v-menu .v-list-item--active .v-list-item__overlay{opacity:0!important}:root[data-theme=\"glass\"] .v-overlay--active.v-menu .v-list .v-list-item.v-list-item--active,:root[data-theme=\"glass\"] .v-overlay--active.v-menu .v-list-item.v-list-item--active{background:#1c3153!important;color:#d8e6ff!important}";
+  document.head.appendChild(el);
+}
+
 export function install(sdk) {
+  try { __ccCronActiveStyle(); } catch (e) {}
   // 模块加载后立即注入样式：避免首次打开统计页时样式晚到一次、需要刷新才正常
   try { ensureStyle(); } catch (e) {}
   const { defineComponent, h, ref, computed, onMounted, onUnmounted, resolveComponent, watch } = sdk.vue;
