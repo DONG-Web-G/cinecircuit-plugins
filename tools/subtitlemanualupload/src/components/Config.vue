@@ -20,7 +20,6 @@ const manualStrmPathPlaceholder = `/vol2/1000/raid/2/links2
 /vol1/1000/media-strm`
 const localConfig = ref({
   enabled: false,
-  show_sidebar_nav: true,
   online_providers: [...defaultOnlineProviderIds],
   online_use_proxy: false,
   traditional_to_simplified: false,
@@ -226,8 +225,7 @@ function normalizeConfig(input) {
   const providers = normalizeProviders(input?.online_providers)
   const autoStrategy = normalizeAutoStrategy(input?.auto_transfer_subtitle_strategy)
   return {
-    enabled: Boolean(input?.enabled),
-    show_sidebar_nav: input?.show_sidebar_nav !== false,
+    enabled: input?.enabled !== false,
     online_providers: providers,
     online_use_proxy: Boolean(input?.online_use_proxy),
     dashboard_widget: !!input?.dashboard_widget,
@@ -363,12 +361,6 @@ onMounted(() => {
             <VSwitch
               v-model="localConfig.dashboard_widget"
               label="在仪表盘显示字幕状态"
-              color="primary"
-              hide-details
-            />
-            <VSwitch
-              v-model="localConfig.show_sidebar_nav"
-              label="显示侧边栏入口"
               color="primary"
               hide-details
             />
@@ -894,7 +886,8 @@ onMounted(() => {
   position: sticky;
   top: 0;
   z-index: 4;
-  background: rgb(var(--v-theme-surface));
+  backdrop-filter: blur(var(--app-glass-blur, 12px));
+  background: var(--smu-config-surface, rgb(var(--v-theme-surface)));
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
@@ -1109,7 +1102,7 @@ onMounted(() => {
   padding: 0 6px;
   border: 1px solid var(--smu-border);
   border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
+  background: var(--smu-config-surface, rgb(var(--v-theme-surface)));
   color: var(--smu-text);
   font: inherit;
   font-size: 14px;

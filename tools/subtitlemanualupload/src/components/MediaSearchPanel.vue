@@ -73,7 +73,7 @@ const mediaTypeItems = [
           density="comfortable"
           hide-details
           clearable
-          @keyup.enter="$emit('submit')"
+          @keyup="$event.key === 'Enter' && !$event.isComposing && $emit('submit')"
         />
         <VSelect
           v-model="mediaTypeModel"

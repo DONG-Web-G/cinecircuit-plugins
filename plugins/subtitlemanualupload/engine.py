@@ -44,7 +44,7 @@ class SubtitleManualUpload(Storage):
     plugin_name = "海拉鲁字幕大师"
     plugin_desc = "脱胎自 ChineseSubFinder，支持字幕搜索、上传、匹配、改名与智能调轴。"
     plugin_icon = "https://raw.githubusercontent.com/ifsherlock/MoviePilot-Plugins/main/icons/hyrule-subtitle-master.png"
-    plugin_version = "0.1.109"
+    plugin_version = "0.1.110"
     plugin_author = "ifsherlock"
     author_url = "https://github.com/ifsherlock"
     plugin_config_prefix = "subtitlemanualupload_"
@@ -52,7 +52,6 @@ class SubtitleManualUpload(Storage):
     auth_level = 1
 
     _enabled = False
-    _show_sidebar_nav = True
     _rar_dependency_mode = "none"
     _rar_tool_path = DEFAULT_RAR_TOOL_PATH
     _default_online_provider_ids = list(DEFAULT_ONLINE_PROVIDER_IDS)

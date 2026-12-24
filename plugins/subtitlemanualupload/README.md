@@ -1,11 +1,11 @@
 # 海拉鲁字幕大师
 
-基于 [ifsherlock/MoviePilot-Plugins 的 V2 版 0.1.109](https://github.com/ifsherlock/MoviePilot-Plugins/tree/565dcdfee7c9821d99b775234a107778f5016d29/plugins.v2/subtitlemanualupload) 移植，目标为 CineCircuit 1.6.3 插件 API v2。沿用上游桌面、手机和配置页面的 Vue 源码，接入 CC 插件库、侧栏、权限、配置和整理事件。
+基于 [ifsherlock/MoviePilot-Plugins 的 V2 版 0.1.109](https://github.com/ifsherlock/MoviePilot-Plugins/tree/565dcdfee7c9821d99b775234a107778f5016d29/plugins.v2/subtitlemanualupload) 移植，目标为 CineCircuit 1.6.3 插件 API v2。沿用上游桌面、手机和配置页面的 Vue 源码，接入 CC 插件库、统计弹窗、权限、配置和整理事件。
 
 ## 使用
 
 1. 在 CC 插件库添加 `DONG-Web-G/cinecircuit-plugins`，更新索引，安装并信任「海拉鲁字幕大师」。确认权限后启用插件。
-2. 在「工具」打开插件，首轮从 CC 已记录媒体目录读取视频。可按片名、文件名、电影或电视剧筛选。需要更新时点击「刷新媒体库清单」。额外 STRM 目录在插件设置中每行填写一个容器可见的绝对路径。
+2. 在「插件库 → 已安装」点击「海拉鲁字幕大师」卡片打开数据统计页，首轮从 CC 已记录媒体目录读取视频。可按片名、文件名、电影或电视剧筛选。需要更新时点击「刷新媒体库清单」。额外 STRM 目录在插件设置中每行填写一个容器可见的绝对路径。
 3. 选中电影或剧集，上传字幕或 ZIP、RAR、7Z。预览中核对集数、语言后缀和目标名，再点「写入字幕」。可锁定要跳过的目标。覆盖时保留首次备份，匹配历史支持恢复、调轴、单个删除和批量清空。删除和清空会直接修改媒体目录，请确认所选范围。
 4. 在线搜索支持 SubHD、SubtitleCat、SubDL、射手网（伪）和 OpenSubtitles。后面三项需按各站要求配置密钥，OpenSubtitles 下载另需用户名和密码。凭据由 CC 保存，留空保留已配置值，勾选清除后保存才会删除。请只填写可信站点地址。代理开关使用 CC 插件进程的 HTTP/HTTPS 代理环境。
 5. 按需开启入库自动搜索，设置语言和格式优先级、重试间隔、默认字幕、繁转简和 Emby 扫描。自动处理监听整理和同步完成事件，队列可查看进度、重试和清理历史。默认不启用自动写入。仪表盘统计可在设置中单独开启。
@@ -22,7 +22,7 @@
 
 CC 目前未提供与原版 AutoSubv3 对应的服务发现和调用接口，AI 生成、翻译及任务控制会显示不可用。使用自动搜索时建议选择「只用在线匹配来源」。工作流和智能体无法直接注册第三方动作，已反馈 [CC SDK #8](https://github.com/misthanl/cinecircuit-plugins/issues/8)。
 
-管理员可通过插件页的 `POST /plugins/subtitlemanualupload/api/automation` 使用 `query_status`、`refresh_index`、`task_status`、`online_match` 和 `timeline_fix`。沿用 CC 登录与权限校验，不开放公共接口。在线匹配默认仅预检，执行需同时传入 `dry_run=false` 和 `confirm_write=true`。历史调轴需 `confirm_fix=true`。以下请求仅预检。
+管理员可通过插件的 `POST /plugins/subtitlemanualupload/api/automation` 使用 `query_status`、`refresh_index`、`task_status`、`online_match` 和 `timeline_fix`。沿用 CC 登录与权限校验，不开放公共接口。在线匹配默认仅预检，执行需同时传入 `dry_run=false` 和 `confirm_write=true`。历史调轴需 `confirm_fix=true`。以下请求仅预检。
 
 ```json
 {"action":"online_match","args":{"target_ids":["从 targets 接口获取的目标 ID"]}}
@@ -34,4 +34,4 @@ CC 目前未提供与原版 AutoSubv3 对应的服务发现和调用接口，AI 
 
 本插件依上游 GNU GPL v3 发布，修改记录见 CHANGELOG.md。繁简转换词表和图标各自的许可见 resources/tongwen/LICENSE 和 MDI-LICENSE.txt。保留上游作者 ifsherlock 的贡献和 ChineseSubFinder 来源说明。
 
-在仓库根目录执行 `python -m unittest tools.test_subtitlemanualupload`。前端在 `tools/subtitlemanualupload` 下执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。安装 Playwright 和 Chrome 后可用 `node smoke.cjs` 测试桌面与手机操作。测试使用临时媒体目录和模拟 CC 网关，不访问实际媒体库。
+在仓库根目录执行 `python -m unittest tools.test_subtitlemanualupload`。前端在 `tools/subtitlemanualupload` 下执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。安装 Playwright 和 Chrome 后可用 `node smoke.cjs` 测试桌面与手机操作。该脚本使用临时媒体目录和模拟 CC 网关，不访问实际媒体库。前端构建和测试共用 cc-vue.json，列出 CC 1.6.3 向插件提供的 Vue 函数。

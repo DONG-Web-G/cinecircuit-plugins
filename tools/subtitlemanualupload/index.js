@@ -91,7 +91,6 @@ export function install(sdk) {
       return () => h(provider,{defaults},{default:() => h(AppPage,{api,pluginId})})
     },
   })
-  sdk.registerPage({pluginId, route:'plugin-' + pluginId, title:'海拉鲁字幕大师', icon:'mdi-subtitles-outline', section:'tools', order:48, component})
   sdk.registerContribution({pluginId, slot:'plugin.statistics', key:'hyrule-overview', presentation:'dialog', component})
   sdk.registerEditor({
     domain:'plugin', key:pluginId,
@@ -100,6 +99,8 @@ export function install(sdk) {
       setup(props,{emit}) {
         const root = ref(null)
         const saving = ref(false)
+        // The host replaces modelValue after every edit. Keep its initial secret flags.
+        const initialConfig = {...props.modelValue}
         const close = () => root.value?.closest('.standard-config-dialog')?.querySelector('.standard-config-dialog-header .app-dialog-close')?.click()
         async function save(config) {
           if (props.disabled || saving.value) return
@@ -113,7 +114,7 @@ export function install(sdk) {
           } finally { saving.value = false }
         }
         return () => h('div',{ref:root,style:'min-width:0;grid-column:1/-1'}, [
-          h(Config,{initialConfig:props.modelValue, saving:props.disabled || saving.value,
+          h(Config,{initialConfig, saving:props.disabled || saving.value,
             onChange:value => emit('update:modelValue',value),onSave:save,onClose:close}),
         ])
       },

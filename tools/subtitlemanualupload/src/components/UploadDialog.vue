@@ -213,7 +213,7 @@ function onPickFiles(event) {
                 density="comfortable"
                 hide-details
                 @update:model-value="updateBatchLanguageSuffix"
-                @keyup.enter="$emit('apply-batch-language-suffix')"
+                @keyup="$event.key === 'Enter' && !$event.isComposing && $emit('apply-batch-language-suffix')"
               />
               <VBtn
                 variant="tonal"
@@ -257,7 +257,7 @@ function onPickFiles(event) {
                 <span class="text-truncate" :title="option.title">{{ option.title }}</span>
               </template>
               <template #item="{ item: option, props: optionProps }">
-                <VListItem v-bind="optionProps">
+                <VListItem v-bind="optionProps" class="smu-option">
                   <template #title><span class="target-option">{{ option.title }}</span></template>
                 </VListItem>
               </template>

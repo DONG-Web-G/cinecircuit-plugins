@@ -46,7 +46,8 @@ function chooseMediaType(value) {
         <span><strong>{{ index.media_count || 0 }}</strong> 媒体</span>
         <span><strong>{{ index.entry_count || 0 }}</strong> 视频</span>
         <span v-if="index.refreshing">索引刷新中</span>
-        <span v-else>{{ home.indexSummary }}</span>
+        <span v-else-if="index.updated_at">更新于 {{ index.updated_at.replace('T', ' ') }}</span>
+        <span v-else-if="!index.ready">媒体库清单尚未缓存</span>
       </div>
 
       <div class="mobile-capabilities" aria-label="功能状态">
@@ -162,9 +163,13 @@ function chooseMediaType(value) {
       />
     </form>
 
-    <VBottomSheet v-model="filterOpen" inset>
+    <VDialog v-model="filterOpen" class="smu-bottom-dialog" max-width="580" transition="dialog-bottom-transition">
       <VCard class="mobile-filter-sheet" rounded="t-xl">
-        <VCardTitle>资源筛选</VCardTitle>
+        <VCardTitle class="smu-sheet-title">
+          <span>资源筛选</span>
+          <VSpacer />
+          <VBtn icon="mdi-close" variant="text" aria-label="关闭资源筛选" @click="filterOpen = false" />
+        </VCardTitle>
         <VCardText class="mobile-filter-options">
           <VBtn
             v-for="item in mediaTypeItems"
@@ -178,7 +183,7 @@ function chooseMediaType(value) {
           </VBtn>
         </VCardText>
       </VCard>
-    </VBottomSheet>
+    </VDialog>
   </section>
 </template>
 
@@ -308,11 +313,10 @@ function chooseMediaType(value) {
 }
 
 .mobile-quick-actions button > span:not(.mobile-action-icon) {
-  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .mobile-action-icon {

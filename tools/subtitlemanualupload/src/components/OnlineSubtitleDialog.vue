@@ -132,7 +132,7 @@ defineEmits([
             hide-details
             clearable
             @update:model-value="$emit('update:onlineKeyword', $event)"
-            @keyup.enter="$emit('run-online-search')"
+            @keyup="$event.key === 'Enter' && !$event.isComposing && $emit('run-online-search')"
           />
           <MultiSelect
             :model-value="onlineSelectedProviders"

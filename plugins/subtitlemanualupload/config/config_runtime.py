@@ -7,7 +7,6 @@ from typing import Any, Mapping
 
 RUNTIME_CONFIG_FIELDS = (
     ("_enabled", "enabled"),
-    ("_show_sidebar_nav", "show_sidebar_nav"),
     ("_rar_dependency_mode", "rar_dependency_mode"),
     ("_rar_tool_path", "rar_tool_path"),
     ("_online_provider_ids", "online_providers"),
@@ -131,7 +130,6 @@ def reset_runtime_state(owner: Any) -> None:
 def build_save_config_payload(owner: Any) -> dict[str, Any]:
     return {
         "enabled": owner._enabled,
-        "show_sidebar_nav": owner._show_sidebar_nav,
         "rar_dependency_mode": owner._rar_dependency_mode,
         "rar_tool_path": owner._rar_tool_path,
         "traditional_to_simplified": owner._traditional_to_simplified,

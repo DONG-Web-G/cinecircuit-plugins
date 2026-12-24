@@ -66,7 +66,7 @@ onMounted(loadConfig)
     scrollable
     @update:model-value="value => { if (!value) close() }"
   >
-    <VCard>
+    <VCard class="smu-settings-dialog">
       <VAlert v-if="error" type="error" variant="tonal" class="ma-3" role="alert" :text="error" />
       <VCardText class="pa-0">
         <Config

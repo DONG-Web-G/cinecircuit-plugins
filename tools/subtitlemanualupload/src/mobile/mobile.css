@@ -55,3 +55,24 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* The host registers VDialog but does not include VBottomSheet. */
+.v-dialog.smu-bottom-dialog {
+  align-items: flex-end;
+}
+
+.v-dialog.smu-bottom-dialog > .v-overlay__content {
+  width: 100%;
+  max-height: 85dvh;
+  margin: 0;
+}
+
+:root[data-theme="glass"] .smu-mobile-page {
+  background: transparent;
+}
+
+.smu-bottom-dialog .v-card-title.smu-sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -8,13 +8,21 @@ const mobile = useMobileViewport()
 
 <template>
   <VSelect
+    v-if="!mobile"
     :model-value="modelValue"
     :mobile-layout="false"
     multiple
-    :chips="!mobile"
+    chips
+    @update:model-value="$emit('update:modelValue', $event)"
+  />
+  <VSelect
+    v-else
+    :model-value="modelValue"
+    :mobile-layout="false"
+    multiple
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <template v-if="mobile" #selection="{ item, index }">
+    <template #selection="{ item, index }">
       <span v-if="index === 0" class="text-truncate" :title="modelValue.length === 1 ? item.title : undefined">
         {{ modelValue.length === 1 ? item.title : `已选 ${modelValue.length} 项` }}
       </span>

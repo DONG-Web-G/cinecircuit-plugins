@@ -134,7 +134,7 @@ const aiStatusDetail = computed(() => buildAiStatusDetail(props.aiStatus))
               <span class="text-truncate" :title="item.title">{{ item.title }}</span>
             </template>
             <template #item="{ item, props: optionProps }">
-              <VListItem v-bind="optionProps">
+              <VListItem v-bind="optionProps" class="smu-option">
                 <template #title><span class="text-wrap text-break">{{ item.title }}</span></template>
               </VListItem>
             </template>

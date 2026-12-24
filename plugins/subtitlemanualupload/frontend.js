@@ -1,5 +1,5 @@
 // Generated from tools/subtitlemanualupload. See README.md for attribution.
-const { ref, computed, nextTick, openBlock, createElementBlock, Fragment, createTextVNode, toDisplayString, renderList, resolveComponent, createBlock, withCtx, createVNode, normalizeClass, createElementVNode, createCommentVNode, normalizeProps, guardReactiveProps, mergeProps, withModifiers, withKeys, onMounted, onBeforeUnmount, unref, createSlots, watch, inject, reactive, isRef } = globalThis.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__;
+const { ref, computed, nextTick, openBlock, createElementBlock, Fragment, createTextVNode, toDisplayString, renderList, resolveComponent, createBlock, withCtx, createVNode, normalizeClass, createElementVNode, createCommentVNode, mergeProps, withModifiers, onMounted, onUnmounted, unref, watch, inject, reactive, isRef } = globalThis.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__;
 function unwrapResponse(response) {
   if (response && Object.prototype.hasOwnProperty.call(response, "data") && response.success !== void 0) {
     return response.data;
@@ -2981,7 +2981,7 @@ const _sfc_main$g = {
                         }, toDisplayString(item.title), 9, _hoisted_3$d)
                       ]),
                       item: withCtx(({ item, props: optionProps }) => [
-                        createVNode(_component_VListItem, normalizeProps(guardReactiveProps(optionProps)), {
+                        createVNode(_component_VListItem, mergeProps(optionProps, { class: "smu-option" }), {
                           title: withCtx(() => [
                             createElementVNode("span", _hoisted_4$c, toDisplayString(item.title), 1)
                           ]),
@@ -3068,7 +3068,7 @@ const _sfc_main$g = {
     };
   }
 };
-const AiTaskDialog = /* @__PURE__ */ _export_sfc(_sfc_main$g, [["__scopeId", "data-v-3fad3a48"]]);
+const AiTaskDialog = /* @__PURE__ */ _export_sfc(_sfc_main$g, [["__scopeId", "data-v-7d4fb064"]]);
 const _hoisted_1$f = { class: "online-title-actions" };
 const _hoisted_2$c = { class: "auto-queue-rates" };
 const _hoisted_3$c = {
@@ -3372,7 +3372,7 @@ const _hoisted_18$4 = ["onClick"];
 const _hoisted_19$4 = { key: 0 };
 const _hoisted_20$4 = { key: 1 };
 const _hoisted_21$4 = ["aria-label"];
-const _hoisted_22$3 = { key: 3 };
+const _hoisted_22$4 = { key: 3 };
 const _hoisted_23$3 = { class: "history-episode-row" };
 const _hoisted_24$3 = ["onClick"];
 const _hoisted_25$3 = { class: "episode-title" };
@@ -3599,7 +3599,7 @@ const _sfc_main$d = {
                             class: "mobile-subtitle-badge",
                             "aria-label": `${season.subtitleCount} 个外挂字幕`
                           }, toDisplayString(season.subtitleCount), 9, _hoisted_21$4)) : createCommentVNode("", true),
-                          __props.historySeasonSelectedCount(item, season) ? (openBlock(), createElementBlock("em", _hoisted_22$3, "已选 " + toDisplayString(__props.historySeasonSelectedCount(item, season)), 1)) : createCommentVNode("", true)
+                          __props.historySeasonSelectedCount(item, season) ? (openBlock(), createElementBlock("em", _hoisted_22$4, "已选 " + toDisplayString(__props.historySeasonSelectedCount(item, season)), 1)) : createCommentVNode("", true)
                         ], 8, _hoisted_18$4)
                       ])) : createCommentVNode("", true),
                       season.direct || __props.historySeasonExpanded(item, season) ? (openBlock(), createElementBlock("div", {
@@ -3840,7 +3840,7 @@ const _sfc_main$c = {
                   density: "comfortable",
                   "hide-details": "",
                   clearable: "",
-                  onKeyup: _cache[3] || (_cache[3] = withKeys(($event) => _ctx.$emit("submit"), ["enter"]))
+                  onKeyup: _cache[3] || (_cache[3] = ($event) => $event.key === "Enter" && !$event.isComposing && _ctx.$emit("submit"))
                 }, null, 8, ["modelValue"]),
                 createVNode(_component_VSelect, {
                   modelValue: mediaTypeModel.value,
@@ -3871,7 +3871,7 @@ const _sfc_main$c = {
     };
   }
 };
-const MediaSearchPanel = /* @__PURE__ */ _export_sfc(_sfc_main$c, [["__scopeId", "data-v-7176dc8d"]]);
+const MediaSearchPanel = /* @__PURE__ */ _export_sfc(_sfc_main$c, [["__scopeId", "data-v-972b952a"]]);
 const MOBILE_QUERY = "(max-width: 899px)";
 function useMobileViewport(query = MOBILE_QUERY) {
   const isMobileViewport = ref(false);
@@ -3889,7 +3889,7 @@ function useMobileViewport(query = MOBILE_QUERY) {
     }
     mediaQueryList.addListener(syncViewport);
   });
-  onBeforeUnmount(() => {
+  onUnmounted(() => {
     if (!mediaQueryList) return;
     if (typeof mediaQueryList.removeEventListener === "function") {
       mediaQueryList.removeEventListener("change", syncViewport);
@@ -3908,25 +3908,29 @@ const _sfc_main$b = {
     const mobile = useMobileViewport();
     return (_ctx, _cache) => {
       const _component_VSelect = resolveComponent("VSelect");
-      return openBlock(), createBlock(_component_VSelect, {
+      return !unref(mobile) ? (openBlock(), createBlock(_component_VSelect, {
+        key: 0,
         "model-value": __props.modelValue,
         "mobile-layout": false,
         multiple: "",
-        chips: !unref(mobile),
+        chips: "",
         "onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => _ctx.$emit("update:modelValue", $event))
-      }, createSlots({ _: 2 }, [
-        unref(mobile) ? {
-          name: "selection",
-          fn: withCtx(({ item, index }) => [
-            index === 0 ? (openBlock(), createElementBlock("span", {
-              key: 0,
-              class: "text-truncate",
-              title: __props.modelValue.length === 1 ? item.title : void 0
-            }, toDisplayString(__props.modelValue.length === 1 ? item.title : `已选 ${__props.modelValue.length} 项`), 9, _hoisted_1$b)) : createCommentVNode("", true)
-          ]),
-          key: "0"
-        } : void 0
-      ]), 1032, ["model-value", "chips"]);
+      }, null, 8, ["model-value"])) : (openBlock(), createBlock(_component_VSelect, {
+        key: 1,
+        "model-value": __props.modelValue,
+        "mobile-layout": false,
+        multiple: "",
+        "onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => _ctx.$emit("update:modelValue", $event))
+      }, {
+        selection: withCtx(({ item, index }) => [
+          index === 0 ? (openBlock(), createElementBlock("span", {
+            key: 0,
+            class: "text-truncate",
+            title: __props.modelValue.length === 1 ? item.title : void 0
+          }, toDisplayString(__props.modelValue.length === 1 ? item.title : `已选 ${__props.modelValue.length} 项`), 9, _hoisted_1$b)) : createCommentVNode("", true)
+        ]),
+        _: 1
+      }, 8, ["model-value"]));
     };
   }
 };
@@ -3972,7 +3976,7 @@ const _hoisted_21$3 = {
   key: 1,
   class: "online-match-detail"
 };
-const _hoisted_22$2 = ["href"];
+const _hoisted_22$3 = ["href"];
 const _hoisted_23$2 = {
   key: 5,
   class: "empty-state"
@@ -4144,7 +4148,7 @@ const _sfc_main$a = {
                         "hide-details": "",
                         clearable: "",
                         "onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => _ctx.$emit("update:onlineKeyword", $event)),
-                        onKeyup: _cache[6] || (_cache[6] = withKeys(($event) => _ctx.$emit("run-online-search"), ["enter"]))
+                        onKeyup: _cache[6] || (_cache[6] = ($event) => $event.key === "Enter" && !$event.isComposing && _ctx.$emit("run-online-search"))
                       }, null, 8, ["model-value"]),
                       createVNode(_sfc_main$b, {
                         "model-value": __props.onlineSelectedProviders,
@@ -4362,7 +4366,7 @@ const _sfc_main$a = {
                                 })) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [
                                   createTextVNode("查看")
                                 ], 64))
-                              ], 8, _hoisted_22$2)) : createCommentVNode("", true)
+                              ], 8, _hoisted_22$3)) : createCommentVNode("", true)
                             ], 2);
                           }), 128))
                         ])) : !__props.onlineSearching ? (openBlock(), createElementBlock("div", _hoisted_23$2, toDisplayString(__props.hasOnlineResults ? "当前平台筛选下没有结果。" : __props.mobile ? "搜索无结果，请手动搜索" : "没有可自动下载的字幕结果。可以换关键词重试，或使用右侧手动搜索。"), 1)) : createCommentVNode("", true)
@@ -4465,7 +4469,7 @@ const _sfc_main$a = {
     };
   }
 };
-const OnlineSubtitleDialog = /* @__PURE__ */ _export_sfc(_sfc_main$a, [["__scopeId", "data-v-1d6430ea"]]);
+const OnlineSubtitleDialog = /* @__PURE__ */ _export_sfc(_sfc_main$a, [["__scopeId", "data-v-d2c47bff"]]);
 const _hoisted_1$9 = { class: "subtitlemanualupload-config" };
 const _hoisted_2$7 = { class: "config-toolbar-sticky" };
 const _hoisted_3$7 = { class: "config-shell" };
@@ -4499,7 +4503,7 @@ const _hoisted_21$2 = {
   class: "provider-settings",
   "aria-labelledby": "provider-subdl-title"
 };
-const _hoisted_22$1 = { class: "provider-body" };
+const _hoisted_22$2 = { class: "provider-body" };
 const _hoisted_23$1 = { class: "config-grid" };
 const _hoisted_24$1 = {
   class: "provider-settings",
@@ -4538,7 +4542,6 @@ const _sfc_main$9 = {
     const dropTargetAutoLanguage = ref("");
     const localConfig = ref({
       enabled: false,
-      show_sidebar_nav: true,
       online_providers: [...defaultOnlineProviderIds],
       online_use_proxy: false,
       traditional_to_simplified: false,
@@ -4720,8 +4723,7 @@ const _sfc_main$9 = {
       const providers = normalizeProviders(input == null ? void 0 : input.online_providers);
       const autoStrategy = normalizeAutoStrategy(input == null ? void 0 : input.auto_transfer_subtitle_strategy);
       return {
-        enabled: Boolean(input == null ? void 0 : input.enabled),
-        show_sidebar_nav: (input == null ? void 0 : input.show_sidebar_nav) !== false,
+        enabled: (input == null ? void 0 : input.enabled) !== false,
         online_providers: providers,
         online_use_proxy: Boolean(input == null ? void 0 : input.online_use_proxy),
         dashboard_widget: !!(input == null ? void 0 : input.dashboard_widget),
@@ -4818,7 +4820,7 @@ const _sfc_main$9 = {
             color: "transparent"
           }, {
             default: withCtx(() => [
-              _cache[47] || (_cache[47] = createElementVNode("div", {
+              _cache[46] || (_cache[46] = createElementVNode("div", {
                 class: "text-subtitle-1 ms-3 config-toolbar-title",
                 title: "海拉鲁字幕大师配置"
               }, "海拉鲁字幕大师配置", -1)),
@@ -4870,7 +4872,7 @@ const _sfc_main$9 = {
                     density: "compact",
                     text: configError.value
                   }, null, 8, ["text"])) : createCommentVNode("", true),
-                  _cache[57] || (_cache[57] = createElementVNode("div", { class: "config-section" }, [
+                  _cache[56] || (_cache[56] = createElementVNode("div", { class: "config-section" }, [
                     createElementVNode("div", { class: "config-section-title" }, "基础设置")
                   ], -1)),
                   createElementVNode("div", _hoisted_4$6, [
@@ -4889,29 +4891,22 @@ const _sfc_main$9 = {
                       "hide-details": ""
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
-                      modelValue: localConfig.value.show_sidebar_nav,
-                      "onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => localConfig.value.show_sidebar_nav = $event),
-                      label: "显示侧边栏入口",
-                      color: "primary",
-                      "hide-details": ""
-                    }, null, 8, ["modelValue"]),
-                    createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.ai_link_enabled,
-                      "onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => localConfig.value.ai_link_enabled = $event),
+                      "onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => localConfig.value.ai_link_enabled = $event),
                       label: "启用 AI 字幕联动",
                       color: "warning",
                       "hide-details": ""
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.traditional_to_simplified,
-                      "onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => localConfig.value.traditional_to_simplified = $event),
+                      "onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => localConfig.value.traditional_to_simplified = $event),
                       label: "写入前繁体转简体",
                       color: "success",
                       "hide-details": ""
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_default_subtitle,
-                      "onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => localConfig.value.auto_default_subtitle = $event),
+                      "onUpdate:modelValue": _cache[5] || (_cache[5] = ($event) => localConfig.value.auto_default_subtitle = $event),
                       label: "自动写入时标记为 Emby 默认字幕",
                       color: "info",
                       hint: "每个视频只标记首选字幕，如 片名.chi.default.srt。已有默认字幕时保留原选择，手动入库仍按自定义后缀。",
@@ -4919,7 +4914,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.emby_refresh_after_subtitle_write,
-                      "onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => localConfig.value.emby_refresh_after_subtitle_write = $event),
+                      "onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => localConfig.value.emby_refresh_after_subtitle_write = $event),
                       label: "写入后扫描 Emby 外挂字幕",
                       color: "info",
                       hint: "优先启动神医助手外挂字幕扫描任务；未找到任务时触发 Emby 全库刷新。",
@@ -4927,14 +4922,14 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_search_on_transfer,
-                      "onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => localConfig.value.auto_search_on_transfer = $event),
+                      "onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => localConfig.value.auto_search_on_transfer = $event),
                       label: "入库后自动搜索匹配字幕",
                       color: "info",
                       "hide-details": ""
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_transfer_retry_enabled,
-                      "onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => localConfig.value.auto_transfer_retry_enabled = $event),
+                      "onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => localConfig.value.auto_transfer_retry_enabled = $event),
                       label: "未成功时自动重试",
                       color: "info",
                       hint: "未找到字幕或下载失败时重试；中文资源和已有合适字幕不重试。",
@@ -4944,7 +4939,7 @@ const _sfc_main$9 = {
                       key: 0,
                       "mobile-layout": false,
                       modelValue: localConfig.value.auto_transfer_retry_interval_hours,
-                      "onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => localConfig.value.auto_transfer_retry_interval_hours = $event),
+                      "onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => localConfig.value.auto_transfer_retry_interval_hours = $event),
                       modelModifiers: { number: true },
                       label: "重试间隔（小时）",
                       type: "number",
@@ -4958,7 +4953,7 @@ const _sfc_main$9 = {
                       key: 1,
                       "mobile-layout": false,
                       modelValue: localConfig.value.auto_transfer_retry_max_attempts,
-                      "onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => localConfig.value.auto_transfer_retry_max_attempts = $event),
+                      "onUpdate:modelValue": _cache[10] || (_cache[10] = ($event) => localConfig.value.auto_transfer_retry_max_attempts = $event),
                       modelModifiers: { number: true },
                       label: "最多重试次数",
                       type: "number",
@@ -4971,14 +4966,14 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"])) : createCommentVNode("", true),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_skip_chinese_media_on_transfer,
-                      "onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => localConfig.value.auto_skip_chinese_media_on_transfer = $event),
+                      "onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => localConfig.value.auto_skip_chinese_media_on_transfer = $event),
                       label: "入库自动处理跳过中文资源",
                       color: "success",
                       "hide-details": ""
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.trust_transfer_history_paths,
-                      "onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => localConfig.value.trust_transfer_history_paths = $event),
+                      "onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => localConfig.value.trust_transfer_history_paths = $event),
                       label: "信任整理历史路径",
                       color: "warning",
                       hint: "CD2、网盘挂载、SMB 等慢路径可开启，刷新资源清单时不逐条访问文件。",
@@ -4986,7 +4981,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.manual_strm_enabled,
-                      "onUpdate:modelValue": _cache[14] || (_cache[14] = ($event) => localConfig.value.manual_strm_enabled = $event),
+                      "onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => localConfig.value.manual_strm_enabled = $event),
                       label: "监控额外 STRM 目录",
                       color: "info",
                       hint: "开启后展开目录配置，并实时监控 .strm、NFO 和同目录字幕变化。",
@@ -4996,7 +4991,7 @@ const _sfc_main$9 = {
                       key: 2,
                       "mobile-layout": false,
                       modelValue: localConfig.value.manual_strm_paths,
-                      "onUpdate:modelValue": _cache[15] || (_cache[15] = ($event) => localConfig.value.manual_strm_paths = $event),
+                      "onUpdate:modelValue": _cache[14] || (_cache[14] = ($event) => localConfig.value.manual_strm_paths = $event),
                       label: "额外 STRM 本地目录",
                       placeholder: manualStrmPathPlaceholder,
                       rows: "3",
@@ -5010,7 +5005,7 @@ const _sfc_main$9 = {
                     localConfig.value.manual_strm_enabled ? (openBlock(), createBlock(_component_VSwitch, {
                       key: 3,
                       modelValue: localConfig.value.auto_search_on_manual_strm,
-                      "onUpdate:modelValue": _cache[16] || (_cache[16] = ($event) => localConfig.value.auto_search_on_manual_strm = $event),
+                      "onUpdate:modelValue": _cache[15] || (_cache[15] = ($event) => localConfig.value.auto_search_on_manual_strm = $event),
                       label: "额外 STRM 实时变化后自动搜索字幕",
                       color: "success",
                       hint: "只处理新增或变更的 STRM，已处理且未变化的文件不会重复搜索。",
@@ -5019,7 +5014,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VSelect, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.auto_transfer_subtitle_strategy,
-                      "onUpdate:modelValue": _cache[17] || (_cache[17] = ($event) => localConfig.value.auto_transfer_subtitle_strategy = $event),
+                      "onUpdate:modelValue": _cache[16] || (_cache[16] = ($event) => localConfig.value.auto_transfer_subtitle_strategy = $event),
                       items: autoStrategyItems,
                       label: "入库后字幕处理策略",
                       variant: "outlined",
@@ -5029,7 +5024,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VSelect, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.auto_multi_subtitle_mode,
-                      "onUpdate:modelValue": _cache[18] || (_cache[18] = ($event) => localConfig.value.auto_multi_subtitle_mode = $event),
+                      "onUpdate:modelValue": _cache[17] || (_cache[17] = ($event) => localConfig.value.auto_multi_subtitle_mode = $event),
                       items: autoMultiSubtitleModes,
                       label: "自动多字幕处理",
                       hint: localConfig.value.auto_multi_subtitle_mode === "chinese_all" ? "每种中文/双语语言保留一种优选格式；繁转简后合并重复版本；开启单语保底后还可跨包补齐所选语言。" : "",
@@ -5039,7 +5034,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue", "hint", "persistent-hint"]),
                     createVNode(_sfc_main$b, {
                       modelValue: localConfig.value.auto_subtitle_language_priority,
-                      "onUpdate:modelValue": _cache[19] || (_cache[19] = ($event) => localConfig.value.auto_subtitle_language_priority = $event),
+                      "onUpdate:modelValue": _cache[18] || (_cache[18] = ($event) => localConfig.value.auto_subtitle_language_priority = $event),
                       items: autoLanguageItems,
                       label: "语言优先级",
                       variant: "outlined",
@@ -5050,7 +5045,7 @@ const _sfc_main$9 = {
                     localConfig.value.auto_subtitle_language_priority.length ? (openBlock(), createElementBlock("details", _hoisted_5$5, [
                       createElementVNode("summary", null, [
                         createElementVNode("span", _hoisted_6$5, [
-                          _cache[48] || (_cache[48] = createElementVNode("span", null, "调整语言顺序", -1)),
+                          _cache[47] || (_cache[47] = createElementVNode("span", null, "调整语言顺序", -1)),
                           createElementVNode("span", _hoisted_7$5, toDisplayString(localConfig.value.auto_subtitle_language_priority.length) + " 项已选，序号 1 优先 ", 1)
                         ]),
                         createVNode(_component_v_icon, {
@@ -5100,7 +5095,7 @@ const _sfc_main$9 = {
                     ])) : createCommentVNode("", true),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_subtitle_language_strict,
-                      "onUpdate:modelValue": _cache[20] || (_cache[20] = ($event) => localConfig.value.auto_subtitle_language_strict = $event),
+                      "onUpdate:modelValue": _cache[19] || (_cache[19] = ($event) => localConfig.value.auto_subtitle_language_strict = $event),
                       label: "仅接受所选语言",
                       color: "info",
                       hint: "未选择双语时，开启此项才限制为所选语言；无匹配不回退或提交 AI 翻译。双语默认必需，单语保底须单独开启。",
@@ -5108,7 +5103,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_subtitle_language_fallback,
-                      "onUpdate:modelValue": _cache[21] || (_cache[21] = ($event) => localConfig.value.auto_subtitle_language_fallback = $event),
+                      "onUpdate:modelValue": _cache[20] || (_cache[20] = ($event) => localConfig.value.auto_subtitle_language_fallback = $event),
                       label: "允许所选单语保底",
                       color: "info",
                       hint: "默认关闭。须同时勾选双语和单语；开启后按所选顺序比较候选包，双语缺失时允许所选单语保底，严格模式也适用。",
@@ -5116,7 +5111,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_sfc_main$b, {
                       modelValue: localConfig.value.auto_subtitle_format_priority,
-                      "onUpdate:modelValue": _cache[22] || (_cache[22] = ($event) => localConfig.value.auto_subtitle_format_priority = $event),
+                      "onUpdate:modelValue": _cache[21] || (_cache[21] = ($event) => localConfig.value.auto_subtitle_format_priority = $event),
                       items: autoFormatItems,
                       label: "格式优先级",
                       variant: "outlined",
@@ -5126,14 +5121,14 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.auto_ass_to_srt_for_ai,
-                      "onUpdate:modelValue": _cache[23] || (_cache[23] = ($event) => localConfig.value.auto_ass_to_srt_for_ai = $event),
+                      "onUpdate:modelValue": _cache[22] || (_cache[22] = ($event) => localConfig.value.auto_ass_to_srt_for_ai = $event),
                       label: "英文 ASS 转临时 SRT 后提交 AI",
                       color: "info",
                       "hide-details": ""
                     }, null, 8, ["modelValue"])
                   ]),
                   createVNode(_component_VDivider, { class: "my-5" }),
-                  _cache[58] || (_cache[58] = createElementVNode("div", { class: "config-section" }, [
+                  _cache[57] || (_cache[57] = createElementVNode("div", { class: "config-section" }, [
                     createElementVNode("div", null, [
                       createElementVNode("div", { class: "config-section-title" }, "在线字幕搜索"),
                       createElementVNode("p", null, "先选择启用的字幕源，再填写对应平台的设置。站点暂时不可用时，可在搜索页手动跳转。")
@@ -5143,7 +5138,7 @@ const _sfc_main$9 = {
                     createElementVNode("div", _hoisted_14$3, [
                       createVNode(_sfc_main$b, {
                         modelValue: localConfig.value.online_providers,
-                        "onUpdate:modelValue": _cache[24] || (_cache[24] = ($event) => localConfig.value.online_providers = $event),
+                        "onUpdate:modelValue": _cache[23] || (_cache[23] = ($event) => localConfig.value.online_providers = $event),
                         items: unref(onlineProviderItems),
                         label: "启用字幕源",
                         variant: "outlined",
@@ -5153,7 +5148,7 @@ const _sfc_main$9 = {
                       createVNode(_component_VSelect, {
                         "mobile-layout": false,
                         modelValue: localConfig.value.online_use_proxy,
-                        "onUpdate:modelValue": _cache[25] || (_cache[25] = ($event) => localConfig.value.online_use_proxy = $event),
+                        "onUpdate:modelValue": _cache[24] || (_cache[24] = ($event) => localConfig.value.online_use_proxy = $event),
                         items: [
                           { title: "不使用系统代理", value: false },
                           { title: "使用 CC 容器代理", value: true }
@@ -5164,9 +5159,9 @@ const _sfc_main$9 = {
                         "hide-details": ""
                       }, null, 8, ["modelValue"])
                     ]),
-                    _cache[56] || (_cache[56] = createElementVNode("p", { class: "provider-note online-source-help" }, "填写密钥后，仍需在上方“启用字幕源”中勾选对应平台，并保存设置。", -1)),
+                    _cache[55] || (_cache[55] = createElementVNode("p", { class: "provider-note online-source-help" }, "填写密钥后，仍需在上方“启用字幕源”中勾选对应平台，并保存设置。", -1)),
                     createElementVNode("section", _hoisted_15$3, [
-                      _cache[49] || (_cache[49] = createElementVNode("div", { class: "provider-heading" }, [
+                      _cache[48] || (_cache[48] = createElementVNode("div", { class: "provider-heading" }, [
                         createElementVNode("h3", { id: "provider-subhd-title" }, "SubHD"),
                         createElementVNode("p", null, "无需 API Key")
                       ], -1)),
@@ -5175,7 +5170,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.subhd_url,
-                            "onUpdate:modelValue": _cache[26] || (_cache[26] = ($event) => localConfig.value.subhd_url = $event),
+                            "onUpdate:modelValue": _cache[25] || (_cache[25] = ($event) => localConfig.value.subhd_url = $event),
                             label: "SubHD 站点地址",
                             placeholder: "https://subhd.tv",
                             variant: "outlined",
@@ -5186,7 +5181,7 @@ const _sfc_main$9 = {
                       ])
                     ]),
                     createElementVNode("section", _hoisted_18$2, [
-                      _cache[50] || (_cache[50] = createElementVNode("div", { class: "provider-heading" }, [
+                      _cache[49] || (_cache[49] = createElementVNode("div", { class: "provider-heading" }, [
                         createElementVNode("h3", { id: "provider-subtitlecat-title" }, "SubtitleCat"),
                         createElementVNode("p", null, "无需 API Key")
                       ], -1)),
@@ -5194,7 +5189,7 @@ const _sfc_main$9 = {
                         createElementVNode("div", _hoisted_20$2, [
                           createVNode(_component_VSwitch, {
                             modelValue: localConfig.value.subtitlecat_include_translations,
-                            "onUpdate:modelValue": _cache[27] || (_cache[27] = ($event) => localConfig.value.subtitlecat_include_translations = $event),
+                            "onUpdate:modelValue": _cache[26] || (_cache[26] = ($event) => localConfig.value.subtitlecat_include_translations = $event),
                             label: "接受已有中文站点翻译",
                             hint: "默认只搜索原字幕；开启后另列站点翻译，不会发起在线翻译任务。",
                             "persistent-hint": "",
@@ -5204,16 +5199,16 @@ const _sfc_main$9 = {
                       ])
                     ]),
                     createElementVNode("section", _hoisted_21$2, [
-                      _cache[52] || (_cache[52] = createElementVNode("div", { class: "provider-heading" }, [
+                      _cache[51] || (_cache[51] = createElementVNode("div", { class: "provider-heading" }, [
                         createElementVNode("h3", { id: "provider-subdl-title" }, "SubDL"),
                         createElementVNode("p", null, "需要 API Key")
                       ], -1)),
-                      createElementVNode("div", _hoisted_22$1, [
+                      createElementVNode("div", _hoisted_22$2, [
                         createElementVNode("div", _hoisted_23$1, [
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.subdl_api_key,
-                            "onUpdate:modelValue": _cache[28] || (_cache[28] = ($event) => localConfig.value.subdl_api_key = $event),
+                            "onUpdate:modelValue": _cache[27] || (_cache[27] = ($event) => localConfig.value.subdl_api_key = $event),
                             label: "SubDL API Key",
                             placeholder: props.initialConfig.subdl_api_key_configured ? "已配置，留空保留" : "粘贴从 SubDL 账户获取的密钥",
                             type: "password",
@@ -5225,13 +5220,13 @@ const _sfc_main$9 = {
                           props.initialConfig.subdl_api_key_configured && !localConfig.value.subdl_api_key ? (openBlock(), createBlock(_component_VCheckbox, {
                             key: 0,
                             modelValue: localConfig.value.subdl_api_key_clear,
-                            "onUpdate:modelValue": _cache[29] || (_cache[29] = ($event) => localConfig.value.subdl_api_key_clear = $event),
+                            "onUpdate:modelValue": _cache[28] || (_cache[28] = ($event) => localConfig.value.subdl_api_key_clear = $event),
                             label: "清除已保存的凭据",
                             "hide-details": "",
                             density: "compact"
                           }, null, 8, ["modelValue"])) : createCommentVNode("", true)
                         ]),
-                        _cache[51] || (_cache[51] = createElementVNode("p", { class: "provider-note" }, [
+                        _cache[50] || (_cache[50] = createElementVNode("p", { class: "provider-note" }, [
                           createElementVNode("a", {
                             href: "https://subdl.com/panel/api",
                             target: "_blank",
@@ -5243,7 +5238,7 @@ const _sfc_main$9 = {
                       ])
                     ]),
                     createElementVNode("section", _hoisted_24$1, [
-                      _cache[53] || (_cache[53] = createElementVNode("div", { class: "provider-heading" }, [
+                      _cache[52] || (_cache[52] = createElementVNode("div", { class: "provider-heading" }, [
                         createElementVNode("h3", { id: "provider-assrt-title" }, "射手网（伪） / ASSRT"),
                         createElementVNode("p", null, "需要 API Key")
                       ], -1)),
@@ -5252,7 +5247,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.assrt_api_key,
-                            "onUpdate:modelValue": _cache[30] || (_cache[30] = ($event) => localConfig.value.assrt_api_key = $event),
+                            "onUpdate:modelValue": _cache[29] || (_cache[29] = ($event) => localConfig.value.assrt_api_key = $event),
                             label: "射手网(伪) API Key",
                             placeholder: props.initialConfig.assrt_api_key_configured ? "已配置，留空保留" : "未填写时默认不启用伪射手自动搜索",
                             variant: "outlined",
@@ -5264,7 +5259,7 @@ const _sfc_main$9 = {
                           props.initialConfig.assrt_api_key_configured && !localConfig.value.assrt_api_key ? (openBlock(), createBlock(_component_VCheckbox, {
                             key: 0,
                             modelValue: localConfig.value.assrt_api_key_clear,
-                            "onUpdate:modelValue": _cache[31] || (_cache[31] = ($event) => localConfig.value.assrt_api_key_clear = $event),
+                            "onUpdate:modelValue": _cache[30] || (_cache[30] = ($event) => localConfig.value.assrt_api_key_clear = $event),
                             label: "清除已保存的凭据",
                             "hide-details": "",
                             density: "compact"
@@ -5274,7 +5269,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.assrt_api_url,
-                            "onUpdate:modelValue": _cache[32] || (_cache[32] = ($event) => localConfig.value.assrt_api_url = $event),
+                            "onUpdate:modelValue": _cache[31] || (_cache[31] = ($event) => localConfig.value.assrt_api_url = $event),
                             label: "射手网(伪) API 地址",
                             placeholder: "https://api.assrt.net",
                             variant: "outlined",
@@ -5284,7 +5279,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.assrt_url,
-                            "onUpdate:modelValue": _cache[33] || (_cache[33] = ($event) => localConfig.value.assrt_url = $event),
+                            "onUpdate:modelValue": _cache[32] || (_cache[32] = ($event) => localConfig.value.assrt_url = $event),
                             label: "射手网(伪) 手动搜索地址",
                             placeholder: "https://2.assrt.net",
                             variant: "outlined",
@@ -5295,7 +5290,7 @@ const _sfc_main$9 = {
                       ])
                     ]),
                     createElementVNode("section", _hoisted_28$1, [
-                      _cache[55] || (_cache[55] = createElementVNode("div", { class: "provider-heading" }, [
+                      _cache[54] || (_cache[54] = createElementVNode("div", { class: "provider-heading" }, [
                         createElementVNode("h3", { id: "provider-opensubtitles-title" }, "OpenSubtitles"),
                         createElementVNode("p", null, "搜索需要 API Key；下载需账号")
                       ], -1)),
@@ -5304,7 +5299,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.opensubtitles_api_key,
-                            "onUpdate:modelValue": _cache[34] || (_cache[34] = ($event) => localConfig.value.opensubtitles_api_key = $event),
+                            "onUpdate:modelValue": _cache[33] || (_cache[33] = ($event) => localConfig.value.opensubtitles_api_key = $event),
                             label: "OpenSubtitles API Key",
                             placeholder: props.initialConfig.opensubtitles_api_key_configured ? "已配置，留空保留" : "用于搜索多语言字幕",
                             variant: "outlined",
@@ -5316,7 +5311,7 @@ const _sfc_main$9 = {
                           props.initialConfig.opensubtitles_api_key_configured && !localConfig.value.opensubtitles_api_key ? (openBlock(), createBlock(_component_VCheckbox, {
                             key: 0,
                             modelValue: localConfig.value.opensubtitles_api_key_clear,
-                            "onUpdate:modelValue": _cache[35] || (_cache[35] = ($event) => localConfig.value.opensubtitles_api_key_clear = $event),
+                            "onUpdate:modelValue": _cache[34] || (_cache[34] = ($event) => localConfig.value.opensubtitles_api_key_clear = $event),
                             label: "清除已保存的凭据",
                             "hide-details": "",
                             density: "compact"
@@ -5326,7 +5321,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.opensubtitles_username,
-                            "onUpdate:modelValue": _cache[36] || (_cache[36] = ($event) => localConfig.value.opensubtitles_username = $event),
+                            "onUpdate:modelValue": _cache[35] || (_cache[35] = ($event) => localConfig.value.opensubtitles_username = $event),
                             label: "OpenSubtitles 用户名（可选）",
                             placeholder: "下载时用于后台登录换取 token",
                             variant: "outlined",
@@ -5339,7 +5334,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.opensubtitles_password,
-                            "onUpdate:modelValue": _cache[37] || (_cache[37] = ($event) => localConfig.value.opensubtitles_password = $event),
+                            "onUpdate:modelValue": _cache[36] || (_cache[36] = ($event) => localConfig.value.opensubtitles_password = $event),
                             label: "OpenSubtitles 密码（可选）",
                             placeholder: props.initialConfig.opensubtitles_password_configured ? "已配置，留空保留" : "下载时用于后台登录换取 token",
                             variant: "outlined",
@@ -5351,7 +5346,7 @@ const _sfc_main$9 = {
                           props.initialConfig.opensubtitles_password_configured && !localConfig.value.opensubtitles_password ? (openBlock(), createBlock(_component_VCheckbox, {
                             key: 0,
                             modelValue: localConfig.value.opensubtitles_password_clear,
-                            "onUpdate:modelValue": _cache[38] || (_cache[38] = ($event) => localConfig.value.opensubtitles_password_clear = $event),
+                            "onUpdate:modelValue": _cache[37] || (_cache[37] = ($event) => localConfig.value.opensubtitles_password_clear = $event),
                             label: "清除已保存的凭据",
                             "hide-details": "",
                             density: "compact"
@@ -5361,7 +5356,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.opensubtitles_api_url,
-                            "onUpdate:modelValue": _cache[39] || (_cache[39] = ($event) => localConfig.value.opensubtitles_api_url = $event),
+                            "onUpdate:modelValue": _cache[38] || (_cache[38] = ($event) => localConfig.value.opensubtitles_api_url = $event),
                             label: "OpenSubtitles API 地址",
                             placeholder: "https://api.opensubtitles.com/api/v1",
                             variant: "outlined",
@@ -5371,7 +5366,7 @@ const _sfc_main$9 = {
                           createVNode(_component_VTextField, {
                             "mobile-layout": false,
                             modelValue: localConfig.value.opensubtitles_url,
-                            "onUpdate:modelValue": _cache[40] || (_cache[40] = ($event) => localConfig.value.opensubtitles_url = $event),
+                            "onUpdate:modelValue": _cache[39] || (_cache[39] = ($event) => localConfig.value.opensubtitles_url = $event),
                             label: "OpenSubtitles 手动搜索地址",
                             placeholder: "https://www.opensubtitles.com",
                             variant: "outlined",
@@ -5379,12 +5374,12 @@ const _sfc_main$9 = {
                             "hide-details": ""
                           }, null, 8, ["modelValue"])
                         ]),
-                        _cache[54] || (_cache[54] = createElementVNode("p", { class: "provider-note" }, "下载时使用用户名和密码登录。下载后的英文字幕，可提交给 AI 字幕生成翻译。", -1))
+                        _cache[53] || (_cache[53] = createElementVNode("p", { class: "provider-note" }, "下载时使用用户名和密码登录。下载后的英文字幕，可提交给 AI 字幕生成翻译。", -1))
                       ])
                     ])
                   ]),
                   createVNode(_component_VDivider, { class: "my-5" }),
-                  _cache[59] || (_cache[59] = createElementVNode("div", { class: "config-section" }, [
+                  _cache[58] || (_cache[58] = createElementVNode("div", { class: "config-section" }, [
                     createElementVNode("div", null, [
                       createElementVNode("div", { class: "config-section-title" }, "智能调轴"),
                       createElementVNode("p", null, "控制写入前可接受的全局偏移范围；超过 120 秒通常意味着错集、错版本或整季包映射错误。")
@@ -5394,7 +5389,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VTextField, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.timeline_max_offset_seconds,
-                      "onUpdate:modelValue": _cache[41] || (_cache[41] = ($event) => localConfig.value.timeline_max_offset_seconds = $event),
+                      "onUpdate:modelValue": _cache[40] || (_cache[40] = ($event) => localConfig.value.timeline_max_offset_seconds = $event),
                       modelModifiers: { number: true },
                       label: "智能调轴最大偏移秒数",
                       type: "number",
@@ -5409,7 +5404,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VTextField, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.timeline_min_offset_seconds,
-                      "onUpdate:modelValue": _cache[42] || (_cache[42] = ($event) => localConfig.value.timeline_min_offset_seconds = $event),
+                      "onUpdate:modelValue": _cache[41] || (_cache[41] = ($event) => localConfig.value.timeline_min_offset_seconds = $event),
                       modelModifiers: { number: true },
                       label: "最小应用阈值",
                       type: "number",
@@ -5424,7 +5419,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VSelect, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.timeline_vad_mode,
-                      "onUpdate:modelValue": _cache[43] || (_cache[43] = ($event) => localConfig.value.timeline_vad_mode = $event),
+                      "onUpdate:modelValue": _cache[42] || (_cache[42] = ($event) => localConfig.value.timeline_vad_mode = $event),
                       items: timelineVadItems,
                       label: "音频 VAD 模式",
                       variant: "outlined",
@@ -5433,7 +5428,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"]),
                     createVNode(_component_VSwitch, {
                       modelValue: localConfig.value.timeline_allow_risky_offset,
-                      "onUpdate:modelValue": _cache[44] || (_cache[44] = ($event) => localConfig.value.timeline_allow_risky_offset = $event),
+                      "onUpdate:modelValue": _cache[43] || (_cache[43] = ($event) => localConfig.value.timeline_allow_risky_offset = $event),
                       label: "全局允许高风险偏移",
                       color: "warning",
                       hint: "不建议开启。开启后后端会允许 120 秒以上结果；手动操作仍会显示风险确认。",
@@ -5441,7 +5436,7 @@ const _sfc_main$9 = {
                     }, null, 8, ["modelValue"])
                   ]),
                   createVNode(_component_VDivider, { class: "my-5" }),
-                  _cache[60] || (_cache[60] = createElementVNode("div", { class: "config-section" }, [
+                  _cache[59] || (_cache[59] = createElementVNode("div", { class: "config-section" }, [
                     createElementVNode("div", null, [
                       createElementVNode("div", { class: "config-section-title" }, "RAR / 7Z 解压器"),
                       createElementVNode("p", null, [
@@ -5455,7 +5450,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VSelect, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.rar_dependency_mode,
-                      "onUpdate:modelValue": _cache[45] || (_cache[45] = ($event) => localConfig.value.rar_dependency_mode = $event),
+                      "onUpdate:modelValue": _cache[44] || (_cache[44] = ($event) => localConfig.value.rar_dependency_mode = $event),
                       items: rarDependencyModes,
                       label: "压缩包解压器处理方式",
                       variant: "outlined",
@@ -5465,7 +5460,7 @@ const _sfc_main$9 = {
                     createVNode(_component_VTextField, {
                       "mobile-layout": false,
                       modelValue: localConfig.value.rar_tool_path,
-                      "onUpdate:modelValue": _cache[46] || (_cache[46] = ($event) => localConfig.value.rar_tool_path = $event),
+                      "onUpdate:modelValue": _cache[45] || (_cache[45] = ($event) => localConfig.value.rar_tool_path = $event),
                       label: "容器内映射路径",
                       placeholder: "/usr/bin/unar",
                       variant: "outlined",
@@ -5490,7 +5485,7 @@ const _sfc_main$9 = {
     };
   }
 };
-const Config = /* @__PURE__ */ _export_sfc(_sfc_main$9, [["__scopeId", "data-v-c14b1c50"]]);
+const Config = /* @__PURE__ */ _export_sfc(_sfc_main$9, [["__scopeId", "data-v-7cd9b59e"]]);
 const _hoisted_1$8 = {
   key: 1,
   class: "pa-6"
@@ -5567,7 +5562,7 @@ const _sfc_main$8 = {
         })
       }, {
         default: withCtx(() => [
-          createVNode(_component_VCard, null, {
+          createVNode(_component_VCard, { class: "smu-settings-dialog" }, {
             default: withCtx(() => [
               error.value ? (openBlock(), createBlock(_component_VAlert, {
                 key: 0,
@@ -5746,7 +5741,7 @@ const _hoisted_21$1 = {
   key: 0,
   class: "subtitle-history-list compact-subtitles"
 };
-const _hoisted_22 = { class: "subtitle-history-copy" };
+const _hoisted_22$1 = { class: "subtitle-history-copy" };
 const _hoisted_23 = { class: "subtitle-history-actions" };
 const _hoisted_24 = {
   key: 1,
@@ -6164,7 +6159,7 @@ const _sfc_main$6 = {
                               key: subtitle.path,
                               class: "subtitle-history-item"
                             }, [
-                              createElementVNode("div", _hoisted_22, [
+                              createElementVNode("div", _hoisted_22$1, [
                                 createElementVNode("strong", null, toDisplayString(subtitle.name), 1),
                                 createElementVNode("span", null, toDisplayString(__props.formatBytes(subtitle.size)) + " · " + toDisplayString(subtitle.modified_at || "未知时间"), 1)
                               ]),
@@ -6580,7 +6575,7 @@ const _sfc_main$5 = {
                           density: "comfortable",
                           "hide-details": "",
                           "onUpdate:modelValue": updateBatchLanguageSuffix,
-                          onKeyup: _cache[8] || (_cache[8] = withKeys(($event) => _ctx.$emit("apply-batch-language-suffix"), ["enter"]))
+                          onKeyup: _cache[8] || (_cache[8] = ($event) => $event.key === "Enter" && !$event.isComposing && _ctx.$emit("apply-batch-language-suffix"))
                         }, null, 8, ["model-value"]),
                         createVNode(_component_VBtn, {
                           variant: "tonal",
@@ -6637,7 +6632,7 @@ const _sfc_main$5 = {
                             }, toDisplayString(option.title), 9, _hoisted_11$3)
                           ]),
                           item: withCtx(({ item: option, props: optionProps }) => [
-                            createVNode(_component_VListItem, mergeProps({ ref_for: true }, optionProps), {
+                            createVNode(_component_VListItem, mergeProps({ ref_for: true }, optionProps, { class: "smu-option" }), {
                               title: withCtx(() => [
                                 createElementVNode("span", _hoisted_12$3, toDisplayString(option.title), 1)
                               ]),
@@ -6679,7 +6674,7 @@ const _sfc_main$5 = {
     };
   }
 };
-const UploadDialog = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-0312a173"]]);
+const UploadDialog = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-bcea4927"]]);
 const _hoisted_1$4 = { class: "mobile-target-main" };
 const _hoisted_2$4 = ["aria-expanded"];
 const _hoisted_3$4 = { class: "mobile-target-copy" };
@@ -6934,10 +6929,11 @@ const _sfc_main$3 = {
     return (_ctx, _cache) => {
       const _component_VBtn = resolveComponent("VBtn");
       const _component_VProgressCircular = resolveComponent("VProgressCircular");
+      const _component_VSpacer = resolveComponent("VSpacer");
       const _component_VCardTitle = resolveComponent("VCardTitle");
       const _component_VCardText = resolveComponent("VCardText");
       const _component_VCard = resolveComponent("VCard");
-      const _component_VBottomSheet = resolveComponent("VBottomSheet");
+      const _component_VDialog = resolveComponent("VDialog");
       return openBlock(), createElementBlock("section", _hoisted_1$3, [
         createElementVNode("header", _hoisted_2$3, [
           createVNode(_component_VBtn, {
@@ -6946,7 +6942,7 @@ const _sfc_main$3 = {
             title: "返回资源列表",
             onClick: _cache[0] || (_cache[0] = ($event) => __props.actions.resetSelection())
           }),
-          _cache[13] || (_cache[13] = createElementVNode("span", null, "资源详情", -1)),
+          _cache[14] || (_cache[14] = createElementVNode("span", null, "资源详情", -1)),
           createVNode(_component_VBtn, {
             icon: "svg:M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z",
             variant: "text",
@@ -7022,7 +7018,7 @@ const _sfc_main$3 = {
         ]),
         createElementVNode("section", _hoisted_11$1, [
           createElementVNode("div", _hoisted_12$1, [
-            _cache[14] || (_cache[14] = createElementVNode("h2", null, "视频目标", -1)),
+            _cache[15] || (_cache[15] = createElementVNode("h2", null, "视频目标", -1)),
             createElementVNode("span", null, toDisplayString(__props.detail.visibleTargets.length), 1)
           ]),
           __props.detail.resolving && !__props.detail.visibleTargets.length ? (openBlock(), createElementBlock("div", _hoisted_13$1, [
@@ -7031,7 +7027,7 @@ const _sfc_main$3 = {
               size: "22",
               width: "2"
             }),
-            _cache[15] || (_cache[15] = createTextVNode(" 正在读取本地视频目标 ", -1))
+            _cache[16] || (_cache[16] = createTextVNode(" 正在读取本地视频目标 ", -1))
           ])) : !__props.detail.visibleTargets.length ? (openBlock(), createElementBlock("div", _hoisted_14$1, " 当前资源没有本地可写入的视频文件。 ")) : (openBlock(true), createElementBlock(Fragment, { key: 2 }, renderList(__props.detail.visibleTargets, (target) => {
             return openBlock(), createBlock(MobileTargetCard, {
               key: target.id,
@@ -7042,7 +7038,7 @@ const _sfc_main$3 = {
           }), 128))
         ]),
         __props.detail.lastWritten.length ? (openBlock(), createElementBlock("section", _hoisted_15$1, [
-          _cache[16] || (_cache[16] = createElementVNode("div", { class: "mobile-target-list-head" }, [
+          _cache[17] || (_cache[17] = createElementVNode("div", { class: "mobile-target-list-head" }, [
             createElementVNode("h2", null, "写入结果")
           ], -1)),
           (openBlock(true), createElementBlock(Fragment, null, renderList(__props.detail.lastWritten, (item) => {
@@ -7064,10 +7060,12 @@ const _sfc_main$3 = {
             ]);
           }), 128))
         ])) : createCommentVNode("", true),
-        createVNode(_component_VBottomSheet, {
+        createVNode(_component_VDialog, {
           modelValue: bulkActionsOpen.value,
-          "onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => bulkActionsOpen.value = $event),
-          inset: ""
+          "onUpdate:modelValue": _cache[13] || (_cache[13] = ($event) => bulkActionsOpen.value = $event),
+          class: "smu-bottom-dialog",
+          "max-width": "580",
+          transition: "dialog-bottom-transition"
         }, {
           default: withCtx(() => [
             createVNode(_component_VCard, {
@@ -7075,10 +7073,17 @@ const _sfc_main$3 = {
               rounded: "t-xl"
             }, {
               default: withCtx(() => [
-                createVNode(_component_VCardTitle, null, {
-                  default: withCtx(() => [..._cache[17] || (_cache[17] = [
-                    createTextVNode("更多批量操作", -1)
-                  ])]),
+                createVNode(_component_VCardTitle, { class: "smu-sheet-title" }, {
+                  default: withCtx(() => [
+                    _cache[18] || (_cache[18] = createElementVNode("span", null, "更多批量操作", -1)),
+                    createVNode(_component_VSpacer),
+                    createVNode(_component_VBtn, {
+                      icon: "svg:M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+                      variant: "text",
+                      "aria-label": "关闭更多批量操作",
+                      onClick: _cache[7] || (_cache[7] = ($event) => bulkActionsOpen.value = false)
+                    })
+                  ]),
                   _: 1
                 }),
                 createVNode(_component_VCardText, { class: "mobile-bulk-actions" }, {
@@ -7090,7 +7095,7 @@ const _sfc_main$3 = {
                       variant: "tonal",
                       disabled: !__props.detail.aiCapableBatchTargets.length || !__props.detail.aiAvailable,
                       loading: __props.detail.aiSubmitting,
-                      onClick: _cache[7] || (_cache[7] = ($event) => {
+                      onClick: _cache[8] || (_cache[8] = ($event) => {
                         __props.actions.openBatchAiGenerate();
                         bulkActionsOpen.value = false;
                       })
@@ -7106,12 +7111,12 @@ const _sfc_main$3 = {
                       color: "error",
                       variant: "tonal",
                       loading: __props.detail.aiCancelling,
-                      onClick: _cache[8] || (_cache[8] = ($event) => {
+                      onClick: _cache[9] || (_cache[9] = ($event) => {
                         __props.actions.cancelBatchAiGenerate();
                         bulkActionsOpen.value = false;
                       })
                     }, {
-                      default: withCtx(() => [..._cache[18] || (_cache[18] = [
+                      default: withCtx(() => [..._cache[19] || (_cache[19] = [
                         createTextVNode(" 取消 AI 任务 ", -1)
                       ])]),
                       _: 1
@@ -7122,12 +7127,12 @@ const _sfc_main$3 = {
                       variant: "tonal",
                       disabled: !__props.detail.selectedTargetIds.length,
                       loading: __props.detail.clearing,
-                      onClick: _cache[9] || (_cache[9] = ($event) => {
+                      onClick: _cache[10] || (_cache[10] = ($event) => {
                         __props.actions.clearSelectedSubtitles();
                         bulkActionsOpen.value = false;
                       })
                     }, {
-                      default: withCtx(() => [..._cache[19] || (_cache[19] = [
+                      default: withCtx(() => [..._cache[20] || (_cache[20] = [
                         createTextVNode(" 清空选中外挂字幕 ", -1)
                       ])]),
                       _: 1
@@ -7138,12 +7143,12 @@ const _sfc_main$3 = {
                       variant: "tonal",
                       disabled: !__props.detail.selectedTimelineTargets.length || __props.detail.timelineFixing || !__props.detail.timelineAvailable,
                       loading: __props.detail.timelineFixing,
-                      onClick: _cache[10] || (_cache[10] = ($event) => {
+                      onClick: _cache[11] || (_cache[11] = ($event) => {
                         __props.actions.fixSelectedDetailTimeline();
                         bulkActionsOpen.value = false;
                       })
                     }, {
-                      default: withCtx(() => [..._cache[20] || (_cache[20] = [
+                      default: withCtx(() => [..._cache[21] || (_cache[21] = [
                         createTextVNode(" 批量调轴 ", -1)
                       ])]),
                       _: 1
@@ -7154,12 +7159,12 @@ const _sfc_main$3 = {
                       variant: "tonal",
                       disabled: !__props.detail.selectedRestorableTargets.length || __props.detail.clearing,
                       loading: __props.detail.clearing,
-                      onClick: _cache[11] || (_cache[11] = ($event) => {
+                      onClick: _cache[12] || (_cache[12] = ($event) => {
                         __props.actions.restoreSelectedBackups();
                         bulkActionsOpen.value = false;
                       })
                     }, {
-                      default: withCtx(() => [..._cache[21] || (_cache[21] = [
+                      default: withCtx(() => [..._cache[22] || (_cache[22] = [
                         createTextVNode(" 恢复调轴前备份 ", -1)
                       ])]),
                       _: 1
@@ -7177,7 +7182,7 @@ const _sfc_main$3 = {
     };
   }
 };
-const MobileSubtitleDetail = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-cf9b8cfc"]]);
+const MobileSubtitleDetail = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-4ac654bf"]]);
 const _hoisted_1$2 = {
   class: "mobile-home",
   "aria-label": "海拉鲁字幕大师首页"
@@ -7190,36 +7195,37 @@ const _hoisted_3$2 = { class: "mobile-overview-head" };
 const _hoisted_4$1 = { class: "mobile-overview-stats" };
 const _hoisted_5 = { key: 0 };
 const _hoisted_6 = { key: 1 };
-const _hoisted_7 = {
+const _hoisted_7 = { key: 2 };
+const _hoisted_8 = {
   class: "mobile-capabilities",
   "aria-label": "功能状态"
 };
-const _hoisted_8 = { class: "mobile-quick-actions" };
-const _hoisted_9 = { class: "mobile-action-icon" };
+const _hoisted_9 = { class: "mobile-quick-actions" };
 const _hoisted_10 = { class: "mobile-action-icon" };
-const _hoisted_11 = {
+const _hoisted_11 = { class: "mobile-action-icon" };
+const _hoisted_12 = {
   class: "mobile-media-section",
   "aria-label": "搜索资源"
 };
-const _hoisted_12 = { class: "mobile-section-heading" };
-const _hoisted_13 = { key: 0 };
-const _hoisted_14 = {
+const _hoisted_13 = { class: "mobile-section-heading" };
+const _hoisted_14 = { key: 0 };
+const _hoisted_15 = {
   key: 0,
   class: "mobile-loading-state"
 };
-const _hoisted_15 = {
+const _hoisted_16 = {
   key: 1,
   class: "mobile-empty-state"
 };
-const _hoisted_16 = {
+const _hoisted_17 = {
   key: 2,
   class: "mobile-media-list"
 };
-const _hoisted_17 = ["onClick"];
-const _hoisted_18 = { class: "mobile-poster" };
-const _hoisted_19 = ["src", "alt", "loading", "fetchpriority", "onError"];
-const _hoisted_20 = { key: 1 };
-const _hoisted_21 = { class: "mobile-media-copy" };
+const _hoisted_18 = ["onClick"];
+const _hoisted_19 = { class: "mobile-poster" };
+const _hoisted_20 = ["src", "alt", "loading", "fetchpriority", "onError"];
+const _hoisted_21 = { key: 1 };
+const _hoisted_22 = { class: "mobile-media-copy" };
 const _sfc_main$2 = {
   __name: "MobileSubtitleHome",
   props: {
@@ -7253,15 +7259,16 @@ const _sfc_main$2 = {
       const _component_VProgressCircular = resolveComponent("VProgressCircular");
       const _component_VBtn = resolveComponent("VBtn");
       const _component_VTextField = resolveComponent("VTextField");
+      const _component_VSpacer = resolveComponent("VSpacer");
       const _component_VCardTitle = resolveComponent("VCardTitle");
       const _component_VCardText = resolveComponent("VCardText");
       const _component_VCard = resolveComponent("VCard");
-      const _component_VBottomSheet = resolveComponent("VBottomSheet");
+      const _component_VDialog = resolveComponent("VDialog");
       return openBlock(), createElementBlock("section", _hoisted_1$2, [
         createElementVNode("section", _hoisted_2$2, [
           createElementVNode("div", _hoisted_3$2, [
             createElementVNode("div", null, [
-              _cache[8] || (_cache[8] = createElementVNode("div", { class: "mobile-overview-label" }, "插件状态", -1)),
+              _cache[9] || (_cache[9] = createElementVNode("div", { class: "mobile-overview-label" }, "插件状态", -1)),
               createElementVNode("strong", null, toDisplayString(status.value.enabled ? "运行中" : "未启用"), 1)
             ]),
             createElementVNode("span", {
@@ -7271,22 +7278,22 @@ const _sfc_main$2 = {
           createElementVNode("div", _hoisted_4$1, [
             createElementVNode("span", null, [
               createElementVNode("strong", null, toDisplayString(index.value.media_count || 0), 1),
-              _cache[9] || (_cache[9] = createTextVNode(" 媒体", -1))
+              _cache[10] || (_cache[10] = createTextVNode(" 媒体", -1))
             ]),
             createElementVNode("span", null, [
               createElementVNode("strong", null, toDisplayString(index.value.entry_count || 0), 1),
-              _cache[10] || (_cache[10] = createTextVNode(" 视频", -1))
+              _cache[11] || (_cache[11] = createTextVNode(" 视频", -1))
             ]),
-            index.value.refreshing ? (openBlock(), createElementBlock("span", _hoisted_5, "索引刷新中")) : (openBlock(), createElementBlock("span", _hoisted_6, toDisplayString(__props.home.indexSummary), 1))
+            index.value.refreshing ? (openBlock(), createElementBlock("span", _hoisted_5, "索引刷新中")) : index.value.updated_at ? (openBlock(), createElementBlock("span", _hoisted_6, "更新于 " + toDisplayString(index.value.updated_at.replace("T", " ")), 1)) : !index.value.ready ? (openBlock(), createElementBlock("span", _hoisted_7, "媒体库清单尚未缓存")) : createCommentVNode("", true)
           ]),
-          createElementVNode("div", _hoisted_7, [
+          createElementVNode("div", _hoisted_8, [
             createElementVNode("span", {
               class: normalizeClass({ ready: archive.value.rar })
             }, [
               createVNode(_component_VIcon, {
                 icon: archive.value.rar ? "svg:M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" : "svg:M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
               }, null, 8, ["icon"]),
-              _cache[11] || (_cache[11] = createTextVNode("RAR", -1))
+              _cache[12] || (_cache[12] = createTextVNode("RAR", -1))
             ], 2),
             createElementVNode("span", {
               class: normalizeClass({ ready: timeline.value.available })
@@ -7294,7 +7301,7 @@ const _sfc_main$2 = {
               createVNode(_component_VIcon, {
                 icon: timeline.value.available ? "svg:M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" : "svg:M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
               }, null, 8, ["icon"]),
-              _cache[12] || (_cache[12] = createTextVNode("调轴", -1))
+              _cache[13] || (_cache[13] = createTextVNode("调轴", -1))
             ], 2),
             createElementVNode("span", {
               class: normalizeClass({ ready: ai.value.available })
@@ -7302,48 +7309,48 @@ const _sfc_main$2 = {
               createVNode(_component_VIcon, {
                 icon: ai.value.available ? "svg:M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" : "svg:M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
               }, null, 8, ["icon"]),
-              _cache[13] || (_cache[13] = createTextVNode("AI", -1))
+              _cache[14] || (_cache[14] = createTextVNode("AI", -1))
             ], 2)
           ])
         ]),
-        createElementVNode("div", _hoisted_8, [
+        createElementVNode("div", _hoisted_9, [
           createElementVNode("button", {
             type: "button",
             onClick: _cache[0] || (_cache[0] = ($event) => __props.actions.setRootTab("history"))
           }, [
-            createElementVNode("span", _hoisted_9, [
+            createElementVNode("span", _hoisted_10, [
               createVNode(_component_VIcon, { icon: "svg:M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3" })
             ]),
-            _cache[14] || (_cache[14] = createElementVNode("span", null, "匹配历史", -1)),
+            _cache[15] || (_cache[15] = createElementVNode("span", null, "匹配历史", -1)),
             createVNode(_component_VIcon, { icon: "svg:M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" })
           ]),
           createElementVNode("button", {
             type: "button",
             onClick: _cache[1] || (_cache[1] = ($event) => __props.actions.openAutoQueue())
           }, [
-            createElementVNode("span", _hoisted_10, [
+            createElementVNode("span", _hoisted_11, [
               createVNode(_component_VIcon, { icon: "svg:M18 5H6V7H18M6 9H18V11H6M2 12H4V17H20V12H22V17A2 2 0 0 1 20 19H4A2 2 0 0 1 2 17M18 13H6V15H18Z" })
             ]),
-            _cache[15] || (_cache[15] = createElementVNode("span", null, "自动入库队列", -1)),
+            _cache[16] || (_cache[16] = createElementVNode("span", null, "自动入库队列", -1)),
             createVNode(_component_VIcon, { icon: "svg:M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" })
           ])
         ]),
-        createElementVNode("section", _hoisted_11, [
-          createElementVNode("header", _hoisted_12, [
+        createElementVNode("section", _hoisted_12, [
+          createElementVNode("header", _hoisted_13, [
             createElementVNode("div", null, [
-              _cache[16] || (_cache[16] = createElementVNode("h2", null, "搜索资源", -1)),
+              _cache[17] || (_cache[17] = createElementVNode("h2", null, "搜索资源", -1)),
               createElementVNode("p", null, toDisplayString(__props.home.searchKeyword ? `“${__props.home.searchKeyword}” · ${mediaTypeTitle.value}` : `本地媒体库 · ${mediaTypeTitle.value}`), 1)
             ]),
-            __props.home.medias.length ? (openBlock(), createElementBlock("span", _hoisted_13, toDisplayString(__props.home.medias.length) + "/" + toDisplayString(__props.home.mediaTotal || __props.home.medias.length), 1)) : createCommentVNode("", true)
+            __props.home.medias.length ? (openBlock(), createElementBlock("span", _hoisted_14, toDisplayString(__props.home.medias.length) + "/" + toDisplayString(__props.home.mediaTotal || __props.home.medias.length), 1)) : createCommentVNode("", true)
           ]),
-          __props.home.searching && !__props.home.medias.length ? (openBlock(), createElementBlock("div", _hoisted_14, [
+          __props.home.searching && !__props.home.medias.length ? (openBlock(), createElementBlock("div", _hoisted_15, [
             createVNode(_component_VProgressCircular, {
               indeterminate: "",
               size: "22",
               width: "2"
             }),
-            _cache[17] || (_cache[17] = createTextVNode(" 正在搜索本地资源 ", -1))
-          ])) : !__props.home.medias.length ? (openBlock(), createElementBlock("div", _hoisted_15, " 暂无资源，刷新索引或输入片名后重试。 ")) : (openBlock(), createElementBlock("div", _hoisted_16, [
+            _cache[18] || (_cache[18] = createTextVNode(" 正在搜索本地资源 ", -1))
+          ])) : !__props.home.medias.length ? (openBlock(), createElementBlock("div", _hoisted_16, " 暂无资源，刷新索引或输入片名后重试。 ")) : (openBlock(), createElementBlock("div", _hoisted_17, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(__props.home.medias, (media, index2) => {
               return openBlock(), createElementBlock("button", {
                 key: media.id,
@@ -7351,7 +7358,7 @@ const _sfc_main$2 = {
                 class: "mobile-media-row",
                 onClick: ($event) => __props.actions.selectMedia(media)
               }, [
-                createElementVNode("div", _hoisted_18, [
+                createElementVNode("div", _hoisted_19, [
                   __props.home.posterImageSrc(media) ? (openBlock(), createElementBlock("img", {
                     key: 0,
                     src: __props.home.posterImageSrc(media),
@@ -7360,16 +7367,16 @@ const _sfc_main$2 = {
                     fetchpriority: __props.home.posterFetchPriority(index2),
                     decoding: "async",
                     onError: ($event) => __props.actions.markPosterFailed(media)
-                  }, null, 40, _hoisted_19)) : (openBlock(), createElementBlock("span", _hoisted_20, toDisplayString(__props.home.formatMediaType(media.media_type)), 1)),
+                  }, null, 40, _hoisted_20)) : (openBlock(), createElementBlock("span", _hoisted_21, toDisplayString(__props.home.formatMediaType(media.media_type)), 1)),
                   createElementVNode("em", null, toDisplayString(__props.home.formatMediaType(media.media_type)), 1)
                 ]),
-                createElementVNode("span", _hoisted_21, [
+                createElementVNode("span", _hoisted_22, [
                   createElementVNode("strong", null, toDisplayString(__props.home.mediaLabel(media)), 1),
                   createElementVNode("small", null, toDisplayString(media.year || "未知年份"), 1),
                   createElementVNode("i", null, toDisplayString(__props.home.mediaStat(media)), 1)
                 ]),
                 createVNode(_component_VIcon, { icon: "svg:M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" })
-              ], 8, _hoisted_17);
+              ], 8, _hoisted_18);
             }), 128))
           ])),
           __props.home.mediaHasMore ? (openBlock(), createBlock(_component_VBtn, {
@@ -7380,7 +7387,7 @@ const _sfc_main$2 = {
             loading: __props.home.searching,
             onClick: _cache[2] || (_cache[2] = ($event) => __props.actions.loadMoreMedia())
           }, {
-            default: withCtx(() => [..._cache[18] || (_cache[18] = [
+            default: withCtx(() => [..._cache[19] || (_cache[19] = [
               createTextVNode(" 加载更多资源 ", -1)
             ])]),
             _: 1
@@ -7421,10 +7428,12 @@ const _sfc_main$2 = {
             type: "submit"
           }, null, 8, ["loading"])
         ], 32),
-        createVNode(_component_VBottomSheet, {
+        createVNode(_component_VDialog, {
           modelValue: filterOpen.value,
-          "onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => filterOpen.value = $event),
-          inset: ""
+          "onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => filterOpen.value = $event),
+          class: "smu-bottom-dialog",
+          "max-width": "580",
+          transition: "dialog-bottom-transition"
         }, {
           default: withCtx(() => [
             createVNode(_component_VCard, {
@@ -7432,10 +7441,17 @@ const _sfc_main$2 = {
               rounded: "t-xl"
             }, {
               default: withCtx(() => [
-                createVNode(_component_VCardTitle, null, {
-                  default: withCtx(() => [..._cache[19] || (_cache[19] = [
-                    createTextVNode("资源筛选", -1)
-                  ])]),
+                createVNode(_component_VCardTitle, { class: "smu-sheet-title" }, {
+                  default: withCtx(() => [
+                    _cache[20] || (_cache[20] = createElementVNode("span", null, "资源筛选", -1)),
+                    createVNode(_component_VSpacer),
+                    createVNode(_component_VBtn, {
+                      icon: "svg:M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+                      variant: "text",
+                      "aria-label": "关闭资源筛选",
+                      onClick: _cache[7] || (_cache[7] = ($event) => filterOpen.value = false)
+                    })
+                  ]),
                   _: 1
                 }),
                 createVNode(_component_VCardText, { class: "mobile-filter-options" }, {
@@ -7467,7 +7483,7 @@ const _sfc_main$2 = {
     };
   }
 };
-const MobileSubtitleHome = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-d637157d"]]);
+const MobileSubtitleHome = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-d0149c25"]]);
 const _hoisted_1$1 = { class: "smu-mobile-page" };
 const _hoisted_2$1 = {
   key: 1,
@@ -8285,7 +8301,7 @@ const _sfc_main = {
       await runSearch();
       await loadStatus();
     });
-    onBeforeUnmount(() => {
+    onUnmounted(() => {
       stopAiPolling();
       stopTimelinePolling();
       stopHistoryTimelinePolling();
@@ -8687,7 +8703,7 @@ const _sfc_main = {
     };
   }
 };
-const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-400a9f96"]]);
+const AppPage = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-7534ea68"]]);
 const pluginId = "subtitlemanualupload";
 const base = "/plugins/" + pluginId;
 function encode(file) {
@@ -8704,7 +8720,7 @@ function install(sdk) {
     const id = "cc-hyrule-subtitles";
     const style = document.getElementById(id) || document.createElement("style");
     style.id = id;
-    style.textContent = ":root{--smu-page-bg: radial-gradient(circle at 12% 12%, rgba(var(--v-theme-primary), .08), transparent 28%), radial-gradient(circle at 88% 0%, rgba(var(--v-theme-secondary), .06), transparent 32%), rgb(var(--v-theme-background));--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .08), transparent 30%), rgba(var(--v-theme-surface), .96);--smu-dialog-bar-bg: rgba(var(--v-theme-surface), .92);--smu-card-bg: rgba(var(--v-theme-surface), .82);--smu-card-bg-strong: rgba(var(--v-theme-surface), .94);--smu-card-bg-soft: rgba(var(--v-theme-surface-variant), .22);--smu-card-bg-hover: rgba(var(--v-theme-primary), .08);--smu-card-bg-active: rgba(var(--v-theme-primary), .14);--smu-card-bg-disabled: rgba(var(--v-theme-surface-variant), .32);--smu-border: rgba(var(--v-theme-on-surface), .12);--smu-border-strong: rgba(var(--v-theme-on-surface), .18);--smu-border-active: rgba(var(--v-theme-primary), .46);--smu-text: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity, .87));--smu-text-muted: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity, .62));--smu-text-soft: rgba(var(--v-theme-on-surface), .48);--smu-accent: rgb(var(--v-theme-primary));--smu-accent-soft: rgba(var(--v-theme-primary), .12);--smu-accent-text: rgb(var(--v-theme-on-primary));--smu-success-soft: rgba(var(--v-theme-success), .14);--smu-success-text: rgb(var(--v-theme-success));--smu-warning-soft: rgba(var(--v-theme-warning), .14);--smu-warning-text: rgb(var(--v-theme-warning));--smu-error-soft: rgba(var(--v-theme-error), .14);--smu-error-text: rgb(var(--v-theme-error));--smu-shadow: 0 18px 48px rgba(0, 0, 0, .1);--smu-poster-bg: rgba(var(--v-theme-primary), .18)}html[data-theme=dark],html[data-theme=purple],html[data-theme=transparent],body[data-theme=dark],body[data-theme=purple],body[data-theme=transparent]{--smu-page-bg: radial-gradient(circle at 12% 12%, rgba(var(--v-theme-primary), .14), transparent 28%), radial-gradient(circle at 88% 0%, rgba(var(--v-theme-secondary), .1), transparent 32%), rgb(var(--v-theme-background));--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .1), transparent 30%), rgba(var(--v-theme-surface), .92);--smu-dialog-bar-bg: rgba(var(--v-theme-surface), .78);--smu-card-bg: rgba(var(--v-theme-surface), .68);--smu-card-bg-strong: rgba(var(--v-theme-surface), .86);--smu-card-bg-soft: rgba(var(--v-theme-surface-variant), .18);--smu-card-bg-hover: rgba(var(--v-theme-primary), .12);--smu-card-bg-active: rgba(var(--v-theme-primary), .18);--smu-card-bg-disabled: rgba(var(--v-theme-surface-variant), .22);--smu-border: rgba(var(--v-theme-on-surface), .14);--smu-border-strong: rgba(var(--v-theme-on-surface), .22);--smu-shadow: 0 22px 58px rgba(0, 0, 0, .28)}html[data-theme=transparent],body[data-theme=transparent],html[data-theme=purple],body[data-theme=purple]{color-scheme:dark}html[data-theme=transparent],body[data-theme=transparent]{--smu-page-bg: transparent;--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .12), transparent 30%), rgba(var(--v-theme-surface), var(--transparent-opacity-heavy, .62));--smu-dialog-bar-bg: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .22));--smu-card-bg: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .24));--smu-card-bg-strong: rgba(var(--v-theme-surface), var(--transparent-opacity-heavy, .58));--smu-card-bg-soft: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .18));--smu-card-bg-disabled: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .16))}.smu-file-label[data-v-8379423d]{display:block;width:100%;min-width:0;font:inherit;color:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:text;user-select:text;white-space:pre-wrap}.smu-file-label[aria-expanded=false][data-v-8379423d]{display:flex;white-space:nowrap}.smu-file-label[aria-expanded=false] span[data-v-8379423d]{overflow:hidden;text-overflow:ellipsis}.smu-file-label span[data-v-8379423d]:nth-child(2):not(:last-child){flex:0 0 auto;max-width:max(0px,100% - 5em)}.smu-file-label span+span[data-v-8379423d]:last-child{flex:none}.ai-task-dialog[data-v-3fad3a48]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-3fad3a48]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 40px;align-items:start;gap:12px}.dialog-title>div[data-v-3fad3a48]:first-child{min-width:0}.dialog-title p[data-v-3fad3a48]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-3fad3a48]{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.dialog-close-btn[data-v-3fad3a48]{justify-self:end}.ai-task-list[data-v-3fad3a48]{display:grid;gap:10px}.ai-restart-options[data-v-3fad3a48]{margin-bottom:14px}.ai-task-row[data-v-3fad3a48]{display:grid;grid-template-columns:auto 42px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.ai-task-row.ai-in_progress[data-v-3fad3a48],.ai-task-row.ai-pending[data-v-3fad3a48]{border-color:rgba(var(--v-theme-warning),.32);background:var(--smu-warning-soft)}.ai-task-row.ai-completed[data-v-3fad3a48]{border-color:rgba(var(--v-theme-success),.3);background:var(--smu-success-soft)}.ai-task-row.ai-failed[data-v-3fad3a48]{border-color:rgba(var(--v-theme-error),.32);background:var(--smu-error-soft)}.ai-task-row.ai-cancelled[data-v-3fad3a48]{border-color:var(--smu-border-strong);background:var(--smu-card-bg-disabled)}.ai-task-badge[data-v-3fad3a48]{display:grid;width:42px;height:42px;place-items:center;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text)}.ai-task-main[data-v-3fad3a48]{min-width:0}.ai-task-main strong[data-v-3fad3a48],.ai-task-main span[data-v-3fad3a48],.ai-task-main p[data-v-3fad3a48]{display:block}.ai-task-main strong[data-v-3fad3a48]{font-weight:900;word-break:break-word}.ai-task-main span[data-v-3fad3a48],.ai-task-main p[data-v-3fad3a48],.ai-task-time span[data-v-3fad3a48]{color:var(--smu-text-muted);font-size:12px}.ai-task-main p[data-v-3fad3a48]{margin:4px 0 0}.ai-task-time[data-v-3fad3a48]{display:grid;justify-items:end;gap:6px}.empty-state[data-v-3fad3a48]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}@media(max-width:900px){.dialog-title[data-v-3fad3a48]{white-space:normal;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr) 40px}.online-title-actions[data-v-3fad3a48]{grid-column:1 / -1;grid-row:2;width:100%;justify-content:flex-end}.dialog-close-btn[data-v-3fad3a48]{grid-column:2;grid-row:1}}@media(max-width:720px){.ai-task-list[data-v-3fad3a48]{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}.online-title-actions button[data-v-3fad3a48]:not(:last-child){flex:1 0 auto;min-width:0;padding-inline:8px;letter-spacing:normal}.ai-task-row[data-v-3fad3a48]{grid-template-columns:auto 42px minmax(0,1fr)}.ai-task-time[data-v-3fad3a48]{grid-column:1 / -1;justify-items:start}}.auto-queue-card[data-v-1a9647e2]{margin-bottom:14px;border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);color:var(--smu-text)}.dialog-title[data-v-1a9647e2]{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.dialog-title p[data-v-1a9647e2]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-1a9647e2],.auto-queue-rates[data-v-1a9647e2],.auto-queue-row[data-v-1a9647e2]{display:flex;align-items:center;justify-content:space-between;gap:12px}.online-title-actions[data-v-1a9647e2]{justify-content:flex-end}.auto-queue-rates[data-v-1a9647e2]{justify-content:flex-start;flex-wrap:wrap;margin-top:10px;color:var(--smu-text-muted);font-size:.82rem}.auto-queue-list[data-v-1a9647e2]{display:grid;gap:8px;margin-top:12px}.auto-queue-row[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr) auto;border-radius:14px;padding:8px 10px;background:var(--smu-card-bg)}.auto-queue-copy[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:4px}.auto-queue-row span[data-v-1a9647e2],.auto-queue-row small[data-v-1a9647e2]{color:var(--smu-text-muted);font-size:.82rem}.auto-queue-message[data-v-1a9647e2]{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45;overflow-wrap:anywhere}.auto-queue-actions[data-v-1a9647e2]{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.auto-queue-failed[data-v-1a9647e2]{border:1px solid rgba(var(--v-theme-error),.3)}.auto-queue-retry_wait[data-v-1a9647e2],.auto-queue-in_progress[data-v-1a9647e2],.auto-queue-pending[data-v-1a9647e2]{border:1px solid rgba(var(--v-theme-warning),.3)}.empty-state[data-v-1a9647e2]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-1a9647e2]{padding:16px;border-radius:16px;background:var(--smu-card-bg-soft)}@media(max-width:720px){.dialog-title[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr);white-space:normal;overflow-wrap:anywhere}.online-title-actions[data-v-1a9647e2]{flex-wrap:wrap;gap:6px;width:100%;justify-content:flex-end}.auto-queue-row[data-v-1a9647e2]{grid-template-columns:minmax(0,1fr)}.auto-queue-actions[data-v-1a9647e2]{justify-content:flex-start}}.media-list[data-v-b9bd9ee2]{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.media-card[data-v-b9bd9ee2]{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;min-height:112px;padding:12px;border:1px solid var(--smu-border);border-radius:24px;background:var(--smu-card-bg);color:inherit;text-align:left;content-visibility:auto;contain-intrinsic-size:112px;transition:transform .18s ease,border-color .18s ease,background .18s ease}.media-card[data-v-b9bd9ee2]:hover{transform:translateY(-2px);border-color:var(--smu-border-active);background:var(--smu-card-bg-hover)}.poster-frame[data-v-b9bd9ee2]{display:grid;width:72px;height:96px;place-items:center;overflow:hidden;border-radius:16px;background:var(--smu-poster-bg);color:var(--smu-accent)}.poster-frame img[data-v-b9bd9ee2]{display:block;width:100%;height:100%;background:var(--smu-poster-bg);object-fit:cover}.media-copy[data-v-b9bd9ee2]{min-width:0}.media-copy h3[data-v-b9bd9ee2]{margin:4px 0 6px;font-size:17px;word-break:break-word}.media-copy p[data-v-b9bd9ee2]{margin:0;color:var(--smu-text-muted);font-size:13px}.media-type[data-v-b9bd9ee2]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.pager-row[data-v-b9bd9ee2]{display:flex;justify-content:center;gap:12px;align-items:center;padding:4px 0 8px;color:var(--smu-text-muted);font-size:13px}.empty-state[data-v-b9bd9ee2]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.global-history-list[data-v-185a42a8]{display:grid;gap:12px}.global-history-card[data-v-185a42a8]{border:1px solid var(--smu-border);border-radius:22px;overflow:hidden;background:var(--smu-card-bg)}.global-history-head[data-v-185a42a8]{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left}.poster-frame[data-v-185a42a8]{position:relative;overflow:hidden;border-radius:20px;background:var(--smu-poster-bg);color:var(--smu-accent);font-weight:900}.poster-frame.compact[data-v-185a42a8]{width:54px;height:74px;border-radius:14px}.poster-frame img[data-v-185a42a8]{width:100%;height:100%;object-fit:cover}.poster-frame span[data-v-185a42a8]{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;padding:6px;text-align:center}.media-copy[data-v-185a42a8]{min-width:0}.media-type[data-v-185a42a8]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:0}.media-copy h3[data-v-185a42a8]{margin:3px 0;overflow:hidden;font-size:17px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}.media-copy p[data-v-185a42a8]{margin:0;color:var(--smu-text-muted);font-size:13px}.mobile-history-list .global-history-head[data-v-185a42a8]{grid-template-columns:54px minmax(0,1fr) auto auto;align-items:start}.mobile-history-list .media-copy h3[data-v-185a42a8],.mobile-history-list .history-episode-toggle .episode-title[data-v-185a42a8]{display:-webkit-box;overflow:hidden;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}.mobile-history-list .media-copy h3[data-v-185a42a8]{line-height:1.3}.mobile-history-list .history-episode-toggle[data-v-185a42a8]{min-width:0;align-items:flex-start}.mobile-history-list .history-episode-toggle .episode-title[data-v-185a42a8]{min-width:0;flex:1 1 auto;line-height:1.35}.mobile-subtitle-badge[data-v-185a42a8]{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 5px;border:1px solid var(--smu-border-active);border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:11px;font-weight:800;line-height:1}.global-history-targets[data-v-185a42a8]{display:grid;gap:10px;padding:0 12px 12px}.history-bulk-toolbar[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--smu-border);border-radius:16px;background:var(--smu-card-bg-soft)}.history-bulk-copy[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--smu-text-muted);font-size:12px}.history-bulk-copy strong[data-v-185a42a8]{color:var(--smu-text);font-size:13px}.history-bulk-actions[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.history-season-tree[data-v-185a42a8]{display:grid;gap:8px}.history-season-node[data-v-185a42a8]{overflow:hidden;border:1px solid var(--smu-border);border-radius:14px;background:var(--smu-card-bg)}.history-season-row[data-v-185a42a8],.history-episode-row[data-v-185a42a8]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:46px;padding:6px 10px}.history-season-toggle[data-v-185a42a8],.history-episode-toggle[data-v-185a42a8]{display:flex;min-width:0;gap:8px;align-items:center;border:0;background:transparent;color:var(--smu-text);text-align:left}.history-season-toggle strong[data-v-185a42a8],.history-episode-toggle .episode-title[data-v-185a42a8]{min-width:0;overflow:hidden;font-weight:900;text-overflow:ellipsis;white-space:nowrap}.history-season-toggle span[data-v-185a42a8],.history-episode-toggle small[data-v-185a42a8]{flex:0 0 auto;color:var(--smu-text-muted);font-size:12px}.history-season-toggle em[data-v-185a42a8]{flex:0 0 auto;padding:2px 7px;border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:12px;font-style:normal;font-weight:800}.history-episode-list[data-v-185a42a8]{display:grid;gap:6px;padding:0 10px 10px 42px}.history-episode-list.direct-targets[data-v-185a42a8]{padding:8px 10px 10px}.history-episode-node[data-v-185a42a8]{border-radius:12px;background:var(--smu-card-bg-soft)}.history-subtitle-children[data-v-185a42a8]{display:grid;gap:8px;padding:0 10px 10px 42px}.episode-path[data-v-185a42a8]{overflow-wrap:anywhere;color:var(--smu-text-muted);font-size:12px}.history-status[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.history-status span[data-v-185a42a8]{padding:3px 8px;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px}.subtitle-history-list[data-v-185a42a8]{display:grid;grid-column:1 / -1;gap:8px}.compact-subtitles[data-v-185a42a8]{margin-top:8px}.subtitle-history-item[data-v-185a42a8]{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--smu-card-bg-soft)}.subtitle-history-copy[data-v-185a42a8]{min-width:0;flex:1 1 auto}.subtitle-history-item strong[data-v-185a42a8],.subtitle-history-item span[data-v-185a42a8]{display:block;overflow-wrap:anywhere}.subtitle-history-item span[data-v-185a42a8]{color:var(--smu-text-muted);font-size:12px}.subtitle-history-actions[data-v-185a42a8]{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;padding:4px;border:1px solid var(--smu-border);border-radius:12px;background:var(--smu-card-bg)}.subtitle-history-actions button[data-v-185a42a8]{min-width:52px}.empty-state[data-v-185a42a8]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-185a42a8]{padding:16px;border-radius:16px;background:var(--smu-card-bg-soft)}.pager-row[data-v-185a42a8]{display:flex;justify-content:center;gap:12px;align-items:center;padding:4px 0 8px;color:var(--smu-text-muted);font-size:13px}@media(max-width:720px){.history-season-row[data-v-185a42a8],.history-episode-row[data-v-185a42a8]{grid-template-columns:auto minmax(0,1fr)}.history-episode-row>button[data-v-185a42a8]:last-child{grid-column:2;justify-self:start}.history-episode-list[data-v-185a42a8],.history-subtitle-children[data-v-185a42a8]{padding-left:16px}.history-season-toggle[data-v-185a42a8],.history-episode-toggle[data-v-185a42a8]{flex-wrap:wrap}.subtitle-history-item[data-v-185a42a8]{align-items:flex-start;flex-direction:column}.subtitle-history-copy[data-v-185a42a8],.subtitle-history-actions[data-v-185a42a8]{width:100%}.subtitle-history-actions[data-v-185a42a8]{justify-content:flex-end}}.glass-card[data-v-7176dc8d]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);box-shadow:var(--smu-shadow);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.search-card[data-v-7176dc8d]{border-radius:28px}.search-head[data-v-7176dc8d]{display:flex;justify-content:space-between;gap:16px;margin-bottom:18px}.search-head h2[data-v-7176dc8d]{margin:0;letter-spacing:-.04em}.search-head p[data-v-7176dc8d]{margin:8px 0 0;color:var(--smu-text-muted);line-height:1.7}.search-head-actions[data-v-7176dc8d]{display:flex;flex:0 0 auto;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.section-kicker[data-v-7176dc8d]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.search-bar[data-v-7176dc8d]{display:grid;grid-template-columns:minmax(0,1fr) 160px auto;gap:12px;align-items:center}@media(max-width:900px){.search-bar[data-v-7176dc8d]{grid-template-columns:1fr}.search-head[data-v-7176dc8d]{display:grid}.search-head-actions[data-v-7176dc8d]{justify-content:flex-start}}.online-dialog[data-v-1d6430ea]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-1d6430ea]{display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:normal;overflow-wrap:anywhere}.online-dialog-heading[data-v-1d6430ea]{min-width:0;white-space:normal}.dialog-title p[data-v-1d6430ea]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-1d6430ea]{display:flex;flex-shrink:0;flex-wrap:wrap;align-items:center;gap:8px}.mobile-online-dialog-title[data-v-1d6430ea]{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}.mobile-online-dialog-title .online-title-actions[data-v-1d6430ea]{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mobile-online-dialog-title .online-title-actions[data-v-1d6430ea]>:nth-child(3){grid-column:1 / -1}.online-search-actions[data-v-1d6430ea]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) auto;align-items:center;gap:12px;margin:4px 0 16px}.online-search-actions[data-v-1d6430ea]>*,.online-mobile-filters[data-v-1d6430ea]>*{min-width:0}.online-body[data-v-1d6430ea]{overflow-wrap:anywhere}.online-message-summary[data-v-1d6430ea]{margin-bottom:14px}.online-message-summary summary[data-v-1d6430ea]{cursor:pointer}.online-message-summary p[data-v-1d6430ea]{margin-top:6px;font-size:.875rem}.online-layout[data-v-1d6430ea]{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.online-results-panel[data-v-1d6430ea],.manual-links-panel[data-v-1d6430ea]{min-width:0;padding:14px;border:1px solid var(--smu-border);border-radius:22px;background:var(--smu-card-bg)}.online-panel-head[data-v-1d6430ea]{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.online-panel-head h3[data-v-1d6430ea],.manual-links-panel h3[data-v-1d6430ea]{margin:4px 0 0}.online-panel-head span[data-v-1d6430ea],.manual-links-panel p[data-v-1d6430ea],.manual-provider-head span[data-v-1d6430ea],.online-result-meta[data-v-1d6430ea],.online-result-main p[data-v-1d6430ea]{color:var(--smu-text-muted);font-size:12px}.section-kicker[data-v-1d6430ea]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}.online-provider-filter[data-v-1d6430ea]{margin:-4px 0 12px}.online-filter-hint[data-v-1d6430ea]{margin:0 0 12px;color:var(--smu-text-muted);font-size:12px;line-height:1.6}.online-provider-progress[data-v-1d6430ea]{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.online-provider-filter-active[data-v-1d6430ea]{background:var(--smu-accent)!important;color:var(--smu-accent-text)!important}.online-loading[data-v-1d6430ea]{padding:24px;border-radius:18px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.online-result-list[data-v-1d6430ea]{display:grid;gap:10px;max-height:520px;overflow-y:auto;padding-right:4px}.online-result-card[data-v-1d6430ea]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.online-result-card.active[data-v-1d6430ea]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active)}.online-result-card.disabled[data-v-1d6430ea]{opacity:.72;background:var(--smu-card-bg-disabled)}.online-result-main[data-v-1d6430ea]{min-width:0}.online-result-title[data-v-1d6430ea]{font-weight:900;word-break:break-word}.online-result-meta[data-v-1d6430ea]{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.online-manual-badge[data-v-1d6430ea]{padding:1px 8px;border:1px solid var(--smu-border-active);border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-weight:800}.online-result-main p[data-v-1d6430ea]{margin:6px 0 0}.online-match-detail[data-v-1d6430ea]{color:var(--smu-accent)!important}.online-open-link[data-v-1d6430ea],.manual-keywords a[data-v-1d6430ea]{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 10px;border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:12px;font-weight:900;text-decoration:none}.manual-links-panel[data-v-1d6430ea]{align-self:start}.manual-links-panel p[data-v-1d6430ea]{margin:8px 0 14px;line-height:1.6}.manual-provider[data-v-1d6430ea]{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--smu-border)}.manual-provider-head[data-v-1d6430ea]{display:grid;gap:2px}.manual-keywords[data-v-1d6430ea]{display:flex;flex-wrap:wrap;gap:8px}.empty-state[data-v-1d6430ea]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}@media(max-width:900px){.online-layout[data-v-1d6430ea]{grid-template-columns:minmax(0,1fr)}.online-dialog .dialog-title[data-v-1d6430ea]:not(.mobile-online-dialog-title){flex-direction:column;align-items:stretch}.online-title-actions[data-v-1d6430ea]{justify-content:flex-end}.online-dialog .dialog-title[data-v-1d6430ea],.online-dialog .online-body[data-v-1d6430ea]{padding:12px}.mobile-online-dialog-title[data-v-1d6430ea]{font-size:1.05rem;gap:8px}.online-title-actions button[data-v-1d6430ea]{min-width:0;min-height:40px;padding-inline:8px;letter-spacing:normal}.online-search-actions[data-v-1d6430ea]{grid-template-columns:minmax(0,1fr) auto;gap:10px}.online-keyword[data-v-1d6430ea]{grid-column:1 / -1}.online-search-actions button[data-v-1d6430ea]{min-height:44px;padding-inline:16px}.online-mobile-filters[data-v-1d6430ea]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:8px;margin-bottom:12px}.online-result-list[data-v-1d6430ea]{max-height:none;overflow:visible;padding:0}.online-results-panel[data-v-1d6430ea],.manual-links-panel[data-v-1d6430ea]{padding:12px;border-radius:14px}.online-result-card[data-v-1d6430ea]{padding:8px;gap:6px;border-radius:10px}.online-result-title[data-v-1d6430ea]{font-size:14px;font-weight:600}.online-open-link[data-v-1d6430ea]{min-height:40px;min-width:40px;padding-inline:8px}.manual-keywords a[data-v-1d6430ea]{max-width:100%}}.config-toolbar-sticky[data-v-c14b1c50]{position:sticky;top:0;z-index:4;background:rgb(var(--v-theme-surface));box-shadow:0 2px 6px #00000014}.config-shell[data-v-c14b1c50]{padding:20px}.config-card[data-v-c14b1c50]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:var(--smu-shadow)}.config-grid[data-v-c14b1c50]{display:grid;gap:16px}.online-source-settings[data-v-c14b1c50]{container-type:inline-size}.online-source-general[data-v-c14b1c50]{margin-bottom:8px}.provider-settings[data-v-c14b1c50]{display:grid;grid-template-columns:184px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid var(--smu-border)}.provider-settings[data-v-c14b1c50]:last-child{padding-bottom:0}.provider-heading h3[data-v-c14b1c50]{margin:0;color:var(--smu-text);font-size:15px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}.provider-heading p[data-v-c14b1c50],.provider-note[data-v-c14b1c50]{margin:6px 0 0;color:var(--smu-text-muted);font-size:13px;line-height:1.6;overflow-wrap:anywhere}.online-source-help[data-v-c14b1c50]{margin:0 0 24px}.provider-body[data-v-c14b1c50]{display:grid;align-content:start;gap:16px;min-width:0}.provider-body .config-grid[data-v-c14b1c50]{align-items:start}.provider-body .provider-note[data-v-c14b1c50]{margin:-4px 0 0}.provider-help-link[data-v-c14b1c50]{display:inline-flex;align-items:center;min-height:44px;margin-right:12px;color:rgb(var(--v-theme-primary));font-weight:600;text-decoration:underline;text-underline-offset:3px}.provider-help-link[data-v-c14b1c50]:focus-visible{outline:2px solid currentColor;outline-offset:3px}@container (max-width: 720px){.provider-settings[data-v-c14b1c50]{grid-template-columns:minmax(0,1fr);gap:16px}.online-source-settings .config-grid.two-column[data-v-c14b1c50]{grid-template-columns:minmax(0,1fr)}}.language-priority-details[data-v-c14b1c50]{border:1px solid var(--smu-border);border-radius:6px}.language-priority-details>summary[data-v-c14b1c50]{display:grid;grid-template-columns:minmax(0,1fr) 18px;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-radius:inherit;cursor:pointer;list-style:none;font-size:13px;font-weight:600}.language-priority-details>summary[data-v-c14b1c50]::-webkit-details-marker{display:none}.language-priority-details>summary[data-v-c14b1c50]:hover{background:rgba(var(--v-theme-on-surface),.04)}.language-priority-details>summary[data-v-c14b1c50]:focus-visible{outline:2px solid currentColor;outline-offset:2px}.language-priority-summary[data-v-c14b1c50]{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}.language-priority-details[open] .language-priority-chevron[data-v-c14b1c50]{transform:rotate(180deg)}.language-priority-summary-hint[data-v-c14b1c50]{color:var(--smu-text-muted);font-size:12px;font-weight:400}.language-priority-order[data-v-c14b1c50]{display:grid;gap:8px;padding:0 12px 12px}.language-priority-row[data-v-c14b1c50]{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;align-items:center;gap:12px;min-height:48px}.language-priority-row.is-drop-target[data-v-c14b1c50]{background:rgba(var(--v-theme-primary),.08)}.language-priority-row.is-dragging[data-v-c14b1c50]{opacity:.48}.language-priority-drag-handle[data-v-c14b1c50]{display:grid;width:28px;height:36px;place-items:center;border:0;border-radius:4px;background:transparent;color:var(--smu-text-muted);cursor:grab;touch-action:none}.language-priority-drag-handle[data-v-c14b1c50]:hover{background:rgba(var(--v-theme-on-surface),.06);color:var(--smu-text)}.language-priority-drag-handle[data-v-c14b1c50]:active{cursor:grabbing}.language-priority-drag-handle[data-v-c14b1c50]:focus-visible{outline:2px solid currentColor;outline-offset:1px}.language-priority-name[data-v-c14b1c50]{min-width:0;overflow-wrap:anywhere}.language-priority-row>input.language-priority-rank[data-v-c14b1c50]{box-sizing:border-box;width:64px;height:32px;min-height:0;padding:0 6px;border:1px solid var(--smu-border);border-radius:4px;background:rgb(var(--v-theme-surface));color:var(--smu-text);font:inherit;font-size:14px;text-align:center}.language-priority-rank[data-v-c14b1c50]:focus-visible{border-color:rgb(var(--v-theme-primary));outline:2px solid rgba(var(--v-theme-primary),.24);outline-offset:1px}.language-priority-rank[data-v-c14b1c50]::-webkit-inner-spin-button,.language-priority-rank[data-v-c14b1c50]::-webkit-outer-spin-button{margin:0;-webkit-appearance:none;-moz-appearance:none;appearance:none}.language-priority-rank[data-v-c14b1c50]{-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield}.config-grid.two-column[data-v-c14b1c50]{grid-template-columns:repeat(2,minmax(0,1fr))}.config-section[data-v-c14b1c50]{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}.config-section-title[data-v-c14b1c50]{color:var(--smu-text);font-size:15px;font-weight:800;letter-spacing:.04em}.config-section p[data-v-c14b1c50]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px}.config-toolbar-title[data-v-c14b1c50]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dialog-title[data-v-c14b1c50]{display:flex;align-items:center;justify-content:space-between}@media(max-width:760px){.config-toolbar-sticky button[data-v-c14b1c50],.config-toolbar-sticky a[data-v-c14b1c50]{width:40px;height:40px}.config-grid.two-column[data-v-c14b1c50]{grid-template-columns:minmax(0,1fr)}.config-shell[data-v-c14b1c50]{padding:10px;overflow-wrap:anywhere}.config-grid[data-v-c14b1c50]>*{min-width:0}.config-section[data-v-c14b1c50]{align-items:stretch;flex-direction:column}}.ai-status-strip[data-v-f2a6d5c4]{display:flex;width:100%;gap:10px;align-items:center;padding:10px 12px;margin-bottom:12px;border:1px solid var(--smu-border-active);border-radius:18px;background:var(--smu-accent-soft);color:var(--smu-text);text-align:left}.ai-status-strip.active[data-v-f2a6d5c4]{border-color:var(--smu-border-active);box-shadow:inset 0 0 0 1px var(--smu-accent-soft)}.ai-status-strip.unavailable[data-v-f2a6d5c4]{background:var(--smu-card-bg-soft);color:var(--smu-text-muted)}.ai-status-orb[data-v-f2a6d5c4]{display:grid;flex:0 0 auto;width:30px;height:30px;place-items:center;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text)}.ai-status-strip strong[data-v-f2a6d5c4]{font-size:13px;font-weight:900}.ai-status-strip em[data-v-f2a6d5c4]{min-width:0;overflow:hidden;color:var(--smu-text-muted);font-size:12px;font-style:normal;text-overflow:ellipsis;white-space:nowrap}.glass-card[data-v-38369df1]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);box-shadow:var(--smu-shadow);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.detail-card[data-v-38369df1]{border-radius:28px}.detail-head[data-v-38369df1]{display:flex;justify-content:space-between;gap:16px;margin-bottom:16px}.detail-head h2[data-v-38369df1]{margin:0;letter-spacing:-.04em}.detail-head p[data-v-38369df1]{margin:8px 0 0;color:var(--smu-text-muted);line-height:1.7}.selected-media[data-v-38369df1]{display:grid;grid-template-columns:auto 58px minmax(0,1fr);gap:12px;align-items:center;min-width:0}.back-btn[data-v-38369df1]{display:grid;width:42px;height:42px;place-items:center;border:0;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text)}.mini-poster[data-v-38369df1]{display:grid;width:58px;height:78px;place-items:center;overflow:hidden;border-radius:14px;background:var(--smu-poster-bg);color:var(--smu-accent);font-size:12px}.mini-poster img[data-v-38369df1]{display:block;width:100%;height:100%;background:var(--smu-poster-bg);object-fit:cover}.section-kicker[data-v-38369df1]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.season-strip[data-v-38369df1]{display:flex;gap:10px;max-width:100%;padding-bottom:12px;margin-bottom:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}.season-card[data-v-38369df1]{display:inline-flex;flex:0 0 auto;gap:8px;align-items:center;min-width:max-content;padding:10px 16px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:inherit;text-align:left;white-space:nowrap}.season-card.active[data-v-38369df1]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);box-shadow:inset 0 -3px 0 var(--smu-accent)}.season-card span[data-v-38369df1]{font-weight:800}.season-card strong[data-v-38369df1]{color:var(--smu-text-muted);font-size:13px}.match-panel[data-v-38369df1]{min-width:0}.toolbar-row[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border-radius:20px;background:var(--smu-card-bg-soft)}.online-batch-btn[data-v-38369df1]{box-shadow:0 12px 28px rgba(var(--v-theme-primary),.22);font-weight:900}.episode-list[data-v-38369df1]{display:grid;gap:10px;margin-top:14px}.episode-row[data-v-38369df1]{display:grid;grid-template-columns:auto auto 58px minmax(0,1fr) repeat(5,auto);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--smu-border);border-radius:20px;background:var(--smu-card-bg)}.episode-row.locked[data-v-38369df1]{background:var(--smu-card-bg-disabled)}.episode-expand-btn[data-v-38369df1]{min-width:34px;width:34px;height:34px;border:1px solid var(--smu-border);background:var(--smu-card-bg-soft);color:var(--smu-text-muted)}.episode-expanded[data-v-38369df1]{display:grid;grid-column:1 / -1;gap:10px;padding:10px 12px;border-radius:16px;background:var(--smu-card-bg-soft)}.episode-index[data-v-38369df1]{display:grid;min-width:48px;min-height:34px;place-items:center;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px;font-weight:900}.episode-title[data-v-38369df1]{font-weight:900;word-break:break-word}.episode-path[data-v-38369df1]{margin-top:4px;color:var(--smu-text-muted);font-size:12px;word-break:break-all}.episode-embedded[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px}.cc-btn[data-v-38369df1]{color:var(--smu-text-soft)}.cc-btn.has-sub[data-v-38369df1]{color:var(--smu-success-text)}.ai-row-btn[data-v-38369df1]{border-radius:999px}.ai-row-btn.ai-pending[data-v-38369df1],.ai-row-btn.ai-in_progress[data-v-38369df1]{background:var(--smu-warning-soft)}.ai-row-btn.ai-completed[data-v-38369df1]{background:var(--smu-success-soft)}.ai-row-btn.ai-failed[data-v-38369df1]{background:var(--smu-error-soft)}.ai-row-btn.ai-cancelled[data-v-38369df1]{background:var(--smu-card-bg-disabled)}.history-status[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.history-status span[data-v-38369df1]{padding:3px 8px;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px}.compact-status[data-v-38369df1]{margin-top:0}.subtitle-history-list[data-v-38369df1]{display:grid;grid-column:1 / -1;gap:8px}.compact-subtitles[data-v-38369df1]{grid-column:1 / -1;margin-top:8px}.subtitle-history-item[data-v-38369df1]{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--smu-card-bg-soft)}.subtitle-history-copy[data-v-38369df1]{min-width:0;flex:1 1 auto}.subtitle-history-item strong[data-v-38369df1],.subtitle-history-item span[data-v-38369df1]{display:block;overflow-wrap:anywhere}.subtitle-history-item span[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px}.subtitle-history-actions[data-v-38369df1]{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;padding:4px;border:1px solid var(--smu-border);border-radius:12px;background:var(--smu-card-bg)}.subtitle-history-actions .v-btn[data-v-38369df1]{min-width:52px}.timeline-meta-list[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;min-width:160px}.timeline-meta[data-v-38369df1]{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:6px;border:1px solid rgba(var(--v-theme-outline),.24);background:rgba(var(--v-theme-surface),.78);color:rgba(var(--v-theme-on-surface),.74);font-size:12px;line-height:1.35}.empty-state[data-v-38369df1]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-38369df1]{padding:12px;border-radius:14px}.result-panel[data-v-38369df1]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:18px;margin-top:18px;border-top:1px solid var(--smu-border)}.result-row[data-v-38369df1]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:10px 12px;border-radius:16px;background:var(--smu-card-bg)}.result-row div[data-v-38369df1]{grid-template-columns:minmax(0,1fr);display:grid;gap:3px}.result-row .timeline-meta-list[data-v-38369df1]{grid-column:1 / -1;display:flex;gap:6px}.result-row span[data-v-38369df1],.result-row em[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px;font-style:normal}@media(max-width:900px){.detail-head[data-v-38369df1]{display:grid;grid-template-columns:1fr}.subtitle-history-item[data-v-38369df1]{grid-template-columns:1fr;align-items:flex-start;flex-direction:column}.subtitle-history-actions[data-v-38369df1]{width:100%;justify-content:flex-end}.episode-row[data-v-38369df1]{grid-template-columns:auto auto 48px minmax(0,1fr)}.episode-row>.cc-btn[data-v-38369df1],.episode-row>.v-btn[data-v-38369df1]:not(.episode-expand-btn){justify-self:start}}.upload-dialog[data-v-0312a173]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-0312a173]{display:flex;align-items:center;justify-content:space-between;gap:12px}.target-option[data-v-0312a173],.upload-body[data-v-0312a173]{white-space:normal;overflow-wrap:anywhere}.dialog-actions[data-v-0312a173]{padding:12px 18px}.dialog-actions-top[data-v-0312a173]{flex-wrap:wrap;gap:8px;background:var(--smu-dialog-bar-bg)}.timeline-action[data-v-0312a173]{display:flex;align-items:center}.dropzone[data-v-0312a173]{position:relative;display:grid;gap:10px;justify-items:center;padding:30px 18px;border:1px dashed var(--smu-border-active);border-radius:24px;background:var(--smu-card-bg-soft);text-align:center;transition:transform .18s ease,border-color .18s ease,background .18s ease}.dropzone.dragging[data-v-0312a173]{transform:translateY(-1px);border-color:var(--smu-accent);background:var(--smu-card-bg-active)}.dropzone-icon[data-v-0312a173]{padding:6px 10px;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text);font-size:12px;font-weight:900}.dropzone-title[data-v-0312a173]{font-size:18px;font-weight:900}.dropzone-text[data-v-0312a173],.support-row[data-v-0312a173],.file-row span[data-v-0312a173],.subtitle-source span[data-v-0312a173],.output-name span[data-v-0312a173]{color:var(--smu-text-muted);font-size:12px}.hidden-input[data-v-0312a173]{display:none}.support-row[data-v-0312a173]{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.support-row span[data-v-0312a173]{padding:5px 9px;border-radius:999px;background:var(--smu-card-bg-soft)}.support-row span.ok[data-v-0312a173]{background:var(--smu-success-soft);color:var(--smu-success-text)}.file-list[data-v-0312a173],.preview-list[data-v-0312a173]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}.file-row[data-v-0312a173],.preview-row[data-v-0312a173]{border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.file-row[data-v-0312a173]{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px}.file-row div[data-v-0312a173],.subtitle-source[data-v-0312a173],.output-name[data-v-0312a173]{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}.preview-head[data-v-0312a173]{display:flex;justify-content:space-between;gap:12px;align-items:center}.section-kicker[data-v-0312a173]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}.batch-language[data-v-0312a173]{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:10px;align-items:center;min-width:min(100%,360px)}.preview-row[data-v-0312a173]{display:grid;grid-template-columns:auto minmax(160px,1fr) minmax(210px,1fr) 116px minmax(180px,1fr);gap:10px;align-items:center;padding:12px}.preview-row.disabled[data-v-0312a173]{opacity:.58}.preview-row[data-v-0312a173]>*{min-width:0}@media(max-width:900px){.upload-dialog .dialog-title[data-v-0312a173],.upload-dialog .upload-body[data-v-0312a173],.upload-dialog .dialog-actions-top[data-v-0312a173]{padding:10px 12px}.upload-dialog .dialog-title[data-v-0312a173]{font-size:1.05rem}.preview-row[data-v-0312a173]{grid-template-columns:auto minmax(0,1fr)}.preview-row[data-v-0312a173]>:nth-child(n+3){grid-column:1 / -1}.preview-head[data-v-0312a173]{display:grid;grid-template-columns:minmax(0,1fr)}.batch-language[data-v-0312a173]{min-width:0;grid-template-columns:minmax(0,1fr) auto}.upload-dialog .dialog-actions-top[data-v-0312a173]{justify-content:space-between}.timeline-action[data-v-0312a173]{flex:0 0 auto}.dialog-actions-top button[data-v-0312a173],.batch-language button[data-v-0312a173]{padding-inline:8px;min-width:0;min-height:40px;letter-spacing:normal}}.smu-mobile-page{--smu-mobile-edge: 16px;--smu-mobile-gap: 12px;--smu-mobile-radius: 12px;min-height:100%;padding:12px var(--smu-mobile-edge) calc(120px + env(safe-area-inset-bottom));background:rgb(var(--v-theme-background));color:var(--smu-text);font-family:LXGW WenKai Screen,\"Noto Serif SC\",PingFang SC,sans-serif}.smu-mobile-history{display:grid;gap:var(--smu-mobile-gap)}.smu-mobile-history-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px}.smu-mobile-history-header h2{margin:0;font-size:18px;font-weight:700}.smu-mobile-history .global-history-list{margin-top:0}.smu-mobile-dialog-card{min-height:100dvh;border-radius:0!important}.smu-mobile-dialog-card>.dialog-title{padding-top:max(16px,env(safe-area-inset-top))}.smu-mobile-dialog-card>.online-body,.smu-mobile-dialog-card>.upload-body{padding-bottom:max(24px,env(safe-area-inset-bottom))}@media(prefers-reduced-motion:reduce){.smu-mobile-page *,.smu-mobile-page *:before,.smu-mobile-page *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}.mobile-target-card[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:8px;padding:9px 10px 10px;border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-target-card.selected[data-v-08cbc0d4]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active)}.mobile-target-card.locked[data-v-08cbc0d4]{opacity:.72}.mobile-target-main[data-v-08cbc0d4],.mobile-target-summary[data-v-08cbc0d4],.mobile-target-actions[data-v-08cbc0d4],.mobile-target-meta[data-v-08cbc0d4],.mobile-subtitle-row[data-v-08cbc0d4],.mobile-subtitle-buttons[data-v-08cbc0d4]{display:flex;align-items:center}.mobile-target-summary[data-v-08cbc0d4]{flex:1;min-width:0;gap:8px;padding:2px 0 0;color:var(--smu-text);text-align:left}.mobile-target-copy[data-v-08cbc0d4]{display:grid;min-width:0;flex:1;gap:3px}.mobile-target-copy strong[data-v-08cbc0d4],.mobile-target-copy small[data-v-08cbc0d4]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-target-check[data-v-08cbc0d4]{flex:0 0 36px}.mobile-target-copy strong[data-v-08cbc0d4]{font-size:14px}.mobile-target-embedded[data-v-08cbc0d4],.mobile-target-copy small[data-v-08cbc0d4]{color:var(--smu-text-muted);font-size:11px}.mobile-target-copy i[data-v-08cbc0d4]{color:var(--smu-error-text);font-size:11px;font-style:normal}.mobile-subtitle-count[data-v-08cbc0d4]{margin-inline-end:auto;min-height:40px;color:var(--smu-accent);font-size:12px;font-weight:700}.mobile-target-actions[data-v-08cbc0d4]{flex-wrap:wrap;justify-content:flex-end;gap:6px}.mobile-target-actions button[data-v-08cbc0d4]:not(.mobile-subtitle-count),.mobile-subtitle-buttons button[data-v-08cbc0d4]{width:40px;height:40px}.mobile-target-expanded[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:9px;border-radius:8px;background:var(--smu-card-bg-soft)}.mobile-target-meta[data-v-08cbc0d4]{font-size:12px;flex-wrap:wrap;gap:5px}.mobile-target-meta span[data-v-08cbc0d4]{padding:3px 6px;border-radius:5px;background:rgba(var(--v-theme-surface),.68);color:var(--smu-text-muted);font-size:11px}.mobile-subtitle-list[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.mobile-subtitle-row[data-v-08cbc0d4]{flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px;border:1px solid var(--smu-border);border-radius:8px;background:var(--smu-card-bg)}.mobile-subtitle-row>div[data-v-08cbc0d4]:first-child{display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 190px;min-width:0;gap:3px}.mobile-subtitle-row span[data-v-08cbc0d4]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-subtitle-row strong[data-v-08cbc0d4]{font-size:13px}.mobile-subtitle-row span[data-v-08cbc0d4]{color:var(--smu-text-muted);font-size:11px}.mobile-subtitle-buttons[data-v-08cbc0d4]{flex:0 0 auto;gap:1px}.mobile-detail[data-v-cf9b8cfc],.mobile-target-list[data-v-cf9b8cfc],.mobile-written-results[data-v-cf9b8cfc]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--smu-mobile-gap);overflow-wrap:anywhere}.mobile-detail-header[data-v-cf9b8cfc],.mobile-selected-media[data-v-cf9b8cfc],.mobile-target-actions[data-v-cf9b8cfc],.mobile-target-list-head[data-v-cf9b8cfc],.mobile-written-row[data-v-cf9b8cfc]{display:flex;align-items:center}.mobile-detail-header[data-v-cf9b8cfc]{justify-content:space-between;min-height:42px}.mobile-detail-header>span[data-v-cf9b8cfc]{font-size:16px;font-weight:700}.mobile-selected-media[data-v-cf9b8cfc]{gap:12px;min-width:0}.mobile-detail-poster[data-v-cf9b8cfc]{display:grid;flex:0 0 58px;width:58px;height:78px;overflow:hidden;place-items:center;border-radius:10px;background:var(--smu-poster-bg);color:var(--smu-accent);font-size:11px}.mobile-detail-poster img[data-v-cf9b8cfc]{width:100%;height:100%;object-fit:cover}.mobile-selected-media h1[data-v-cf9b8cfc]{margin:3px 0 0;font-size:18px;line-height:1.28}.mobile-selected-media p[data-v-cf9b8cfc],.mobile-media-kind[data-v-cf9b8cfc]{margin:3px 0 0;color:var(--smu-text-muted);font-size:12px}.mobile-media-kind[data-v-cf9b8cfc]{color:var(--smu-accent);font-weight:700}.mobile-season-strip[data-v-cf9b8cfc]{display:flex;gap:8px;padding-bottom:2px;overflow-x:auto;scrollbar-width:none}.mobile-season-strip[data-v-cf9b8cfc]::-webkit-scrollbar{display:none}.mobile-season-strip button[data-v-cf9b8cfc]{display:inline-flex;flex:0 0 auto;gap:6px;align-items:center;min-height:34px;padding:7px 11px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:var(--smu-text-muted);font-size:12px;white-space:nowrap}.mobile-season-strip button.active[data-v-cf9b8cfc]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);color:var(--smu-accent)}.mobile-season-strip strong[data-v-cf9b8cfc]{color:inherit}.mobile-target-actions[data-v-cf9b8cfc]{flex-wrap:wrap;gap:6px}.mobile-target-actions button[data-v-cf9b8cfc]:not(:first-child){width:44px;height:44px}.mobile-target-actions button[data-v-cf9b8cfc]:first-child{flex:1 0 auto;padding-inline:8px;min-width:0;min-height:40px;letter-spacing:normal}.mobile-target-list-head[data-v-cf9b8cfc]{justify-content:space-between}.mobile-target-list-head h2[data-v-cf9b8cfc]{margin:0;font-size:16px}.mobile-target-list-head>span[data-v-cf9b8cfc]{color:var(--smu-text-muted);font-size:12px}.mobile-detail-empty[data-v-cf9b8cfc],.mobile-written-row[data-v-cf9b8cfc]{border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-detail-empty[data-v-cf9b8cfc]{display:flex;justify-content:center;gap:10px;min-height:120px;align-items:center;padding:16px;color:var(--smu-text-muted);text-align:center}.mobile-written-row[data-v-cf9b8cfc]{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:11px 12px}.mobile-written-row span[data-v-cf9b8cfc],.mobile-written-row small[data-v-cf9b8cfc]{color:var(--smu-text-muted);font-size:12px}.mobile-bulk-sheet[data-v-cf9b8cfc]{padding-bottom:max(12px,env(safe-area-inset-bottom))}.mobile-bulk-actions[data-v-cf9b8cfc]{display:grid;gap:8px}.mobile-home[data-v-d637157d]{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:var(--smu-mobile-gap)}.mobile-overview[data-v-d637157d],.mobile-quick-actions button[data-v-d637157d],.mobile-media-row[data-v-d637157d],.mobile-empty-state[data-v-d637157d],.mobile-loading-state[data-v-d637157d]{border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-overview[data-v-d637157d]{display:grid;gap:12px;padding:14px}.mobile-overview-head[data-v-d637157d],.mobile-overview-stats[data-v-d637157d],.mobile-capabilities[data-v-d637157d],.mobile-section-heading[data-v-d637157d],.mobile-media-row[data-v-d637157d],.mobile-search-dock[data-v-d637157d]{display:flex;align-items:center}.mobile-overview-head[data-v-d637157d],.mobile-section-heading[data-v-d637157d]{justify-content:space-between;gap:12px}.mobile-overview-label[data-v-d637157d],.mobile-section-heading p[data-v-d637157d],.mobile-media-copy small[data-v-d637157d],.mobile-media-copy i[data-v-d637157d]{color:var(--smu-text-muted);font-size:12px}.mobile-overview-head strong[data-v-d637157d]{font-size:19px}.mobile-status-dot[data-v-d637157d]{width:9px;height:9px;border-radius:50%;background:rgba(var(--v-theme-on-surface),.28)}.mobile-status-dot.active[data-v-d637157d]{background:rgb(var(--v-theme-primary));box-shadow:0 0 0 5px rgba(var(--v-theme-primary),.12)}.mobile-overview-stats[data-v-d637157d]{flex-wrap:wrap;gap:8px;color:var(--smu-text-muted);font-size:12px}.mobile-overview-stats span[data-v-d637157d]:not(:last-child):after{margin-left:8px;color:var(--smu-border-strong);content:\"·\"}.mobile-overview-stats strong[data-v-d637157d]{color:var(--smu-text)}.mobile-capabilities[data-v-d637157d]{justify-content:space-between;padding-top:10px;border-top:1px solid var(--smu-border)}.mobile-capabilities span[data-v-d637157d]{display:inline-flex;align-items:center;gap:4px;color:var(--smu-text-soft);font-size:12px}.mobile-capabilities .ready[data-v-d637157d]{color:var(--smu-text)}.mobile-capabilities[data-v-d637157d] .v-icon{color:var(--smu-text-soft);font-size:15px}.mobile-capabilities .ready[data-v-d637157d] .v-icon{color:var(--smu-accent)}.mobile-quick-actions[data-v-d637157d]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mobile-quick-actions button[data-v-d637157d]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:62px;padding:10px;color:var(--smu-text);text-align:left}.mobile-quick-actions button>span[data-v-d637157d]:not(.mobile-action-icon){overflow:hidden;font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.mobile-action-icon[data-v-d637157d]{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:var(--smu-accent-soft);color:var(--smu-accent)}.mobile-media-section[data-v-d637157d]{display:grid;gap:8px}.mobile-section-heading h2[data-v-d637157d]{margin:0;font-size:16px}.mobile-section-heading>div[data-v-d637157d]{min-width:0}.mobile-section-heading p[data-v-d637157d]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:3px 0 0}.mobile-section-heading>span[data-v-d637157d]{color:var(--smu-text-muted);font-size:12px}.mobile-media-list[data-v-d637157d]{display:grid;gap:8px}.mobile-media-row[data-v-d637157d]{width:100%;gap:12px;padding:10px;color:var(--smu-text);text-align:left}.mobile-poster[data-v-d637157d]{position:relative;flex:0 0 72px;width:72px;height:102px;overflow:hidden;border-radius:10px;background:var(--smu-poster-bg)}.mobile-poster img[data-v-d637157d]{width:100%;height:100%;object-fit:cover}.mobile-poster>span[data-v-d637157d]{display:grid;width:100%;height:100%;place-items:center;color:var(--smu-accent);font-size:11px}.mobile-poster em[data-v-d637157d]{position:absolute;bottom:5px;left:5px;padding:2px 5px;border-radius:4px;background:#000000a3;color:#fff;font-size:10px;font-style:normal}.mobile-media-copy[data-v-d637157d]{display:grid;min-width:0;flex:1;gap:4px}.mobile-media-copy strong[data-v-d637157d]{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15px;line-height:1.3}.mobile-media-copy i[data-v-d637157d]{width:max-content;max-width:100%;overflow:hidden;padding:3px 6px;border-radius:6px;background:var(--smu-card-bg-soft);font-style:normal;text-overflow:ellipsis;white-space:nowrap}.mobile-media-row[data-v-d637157d]>.v-icon{color:var(--smu-text-soft)}.mobile-empty-state[data-v-d637157d],.mobile-loading-state[data-v-d637157d]{display:flex;justify-content:center;gap:10px;min-height:132px;align-items:center;padding:16px;color:var(--smu-text-muted);text-align:center}.mobile-load-more[data-v-d637157d]{margin-top:4px}.mobile-search-dock[data-v-d637157d]{position:fixed;z-index:8;right:max(var(--smu-mobile-edge),env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));left:max(var(--smu-mobile-edge),env(safe-area-inset-left));gap:4px;min-height:52px;padding:4px 5px 4px 10px;border:1px solid rgba(var(--v-theme-on-surface),.12);border-radius:999px;background:rgba(var(--v-theme-surface),.88);box-shadow:0 10px 28px #0000002e;-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}.mobile-search-dock[data-v-d637157d]>*{min-width:0}.mobile-search-dock[data-v-d637157d] input{text-overflow:ellipsis}.mobile-filter-sheet[data-v-d637157d]{padding-bottom:max(12px,env(safe-area-inset-bottom))}.mobile-filter-options[data-v-d637157d]{display:grid;gap:8px}@supports not (backdrop-filter: blur(1px)){.mobile-search-dock[data-v-d637157d]{background:rgb(var(--v-theme-surface))}}.subtitle-upload-page[data-v-400a9f96]{min-height:100%;padding:24px;background:var(--smu-page-bg);color:var(--smu-text);font-family:LXGW WenKai Screen,\"Noto Serif SC\",PingFang SC,sans-serif}.root-tabs[data-v-400a9f96]{display:flex;gap:8px;margin-bottom:14px}.root-tabs button[data-v-400a9f96]{padding:9px 16px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:var(--smu-text-muted);font-weight:900}.root-tabs button.active[data-v-400a9f96]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);color:var(--smu-accent);box-shadow:inset 0 -3px 0 var(--smu-accent)}.media-stage[data-v-400a9f96],.episode-stage[data-v-400a9f96]{display:grid;gap:16px}@media(max-width:900px){.subtitle-upload-page[data-v-400a9f96]{padding:14px}}\n";
+    style.textContent = ":root{--smu-page-bg: radial-gradient(circle at 12% 12%, rgba(var(--v-theme-primary), .08), transparent 28%), radial-gradient(circle at 88% 0%, rgba(var(--v-theme-secondary), .06), transparent 32%), rgb(var(--v-theme-background));--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .08), transparent 30%), rgba(var(--v-theme-surface), .96);--smu-dialog-bar-bg: rgba(var(--v-theme-surface), .92);--smu-card-bg: rgba(var(--v-theme-surface), .82);--smu-card-bg-strong: rgba(var(--v-theme-surface), .94);--smu-card-bg-soft: rgba(var(--v-theme-surface-variant), .22);--smu-card-bg-hover: rgba(var(--v-theme-primary), .08);--smu-card-bg-active: rgba(var(--v-theme-primary), .14);--smu-card-bg-disabled: rgba(var(--v-theme-surface-variant), .32);--smu-border: rgba(var(--v-theme-on-surface), .12);--smu-border-strong: rgba(var(--v-theme-on-surface), .18);--smu-border-active: rgba(var(--v-theme-primary), .46);--smu-text: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity, .87));--smu-text-muted: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity, .62));--smu-text-soft: rgba(var(--v-theme-on-surface), .48);--smu-accent: rgb(var(--v-theme-primary));--smu-accent-soft: rgba(var(--v-theme-primary), .12);--smu-accent-text: rgb(var(--v-theme-on-primary));--smu-success-soft: rgba(var(--v-theme-success), .14);--smu-success-text: rgb(var(--v-theme-success));--smu-warning-soft: rgba(var(--v-theme-warning), .14);--smu-warning-text: rgb(var(--v-theme-warning));--smu-error-soft: rgba(var(--v-theme-error), .14);--smu-error-text: rgb(var(--v-theme-error));--smu-shadow: 0 18px 48px rgba(0, 0, 0, .1);--smu-poster-bg: rgba(var(--v-theme-primary), .18)}html[data-theme=dark],html[data-theme=purple],html[data-theme=transparent],body[data-theme=dark],body[data-theme=purple],body[data-theme=transparent]{--smu-page-bg: radial-gradient(circle at 12% 12%, rgba(var(--v-theme-primary), .14), transparent 28%), radial-gradient(circle at 88% 0%, rgba(var(--v-theme-secondary), .1), transparent 32%), rgb(var(--v-theme-background));--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .1), transparent 30%), rgba(var(--v-theme-surface), .92);--smu-dialog-bar-bg: rgba(var(--v-theme-surface), .78);--smu-card-bg: rgba(var(--v-theme-surface), .68);--smu-card-bg-strong: rgba(var(--v-theme-surface), .86);--smu-card-bg-soft: rgba(var(--v-theme-surface-variant), .18);--smu-card-bg-hover: rgba(var(--v-theme-primary), .12);--smu-card-bg-active: rgba(var(--v-theme-primary), .18);--smu-card-bg-disabled: rgba(var(--v-theme-surface-variant), .22);--smu-border: rgba(var(--v-theme-on-surface), .14);--smu-border-strong: rgba(var(--v-theme-on-surface), .22);--smu-shadow: 0 22px 58px rgba(0, 0, 0, .28)}html[data-theme=transparent],body[data-theme=transparent],html[data-theme=purple],body[data-theme=purple]{color-scheme:dark}html[data-theme=transparent],body[data-theme=transparent]{--smu-page-bg: transparent;--smu-dialog-bg: radial-gradient(circle at 12% 0%, rgba(var(--v-theme-primary), .12), transparent 30%), rgba(var(--v-theme-surface), var(--transparent-opacity-heavy, .62));--smu-dialog-bar-bg: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .22));--smu-card-bg: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .24));--smu-card-bg-strong: rgba(var(--v-theme-surface), var(--transparent-opacity-heavy, .58));--smu-card-bg-soft: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .18));--smu-card-bg-disabled: rgba(var(--v-theme-surface), var(--transparent-opacity-light, .16))}:root[data-theme=glass]{--smu-page-bg: transparent;--smu-dialog-bg: var(--app-page-surface, rgb(22 23 25 / var(--app-glass-opacity, .68)));--smu-dialog-bar-bg: rgb(22 23 25 / .38);--smu-config-surface: rgb(22 23 25 / .38);--smu-card-bg: rgb(255 255 255 / .05);--smu-card-bg-strong: rgb(255 255 255 / .06);--smu-card-bg-soft: rgb(255 255 255 / .04);--smu-border: var(--app-border, rgb(255 255 255 / .16));--smu-text: var(--app-text, #f3f5fb);--smu-text-muted: var(--app-text-secondary, #c6cddb);--smu-shadow: none}:root[data-theme=glass] .v-card.smu-settings-dialog{background:var(--smu-dialog-bg);-webkit-backdrop-filter:blur(var(--app-glass-blur, 12px));backdrop-filter:blur(var(--app-glass-blur, 12px))}:root[data-theme=glass] .subtitlemanualupload-config .v-card.config-card{background:var(--smu-card-bg-strong);color:var(--smu-text);-webkit-backdrop-filter:none;backdrop-filter:none}.smu-file-label[data-v-8379423d]{display:block;width:100%;min-width:0;font:inherit;color:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:text;user-select:text;white-space:pre-wrap}.smu-file-label[aria-expanded=false][data-v-8379423d]{display:flex;white-space:nowrap}.smu-file-label[aria-expanded=false] span[data-v-8379423d]{overflow:hidden;text-overflow:ellipsis}.smu-file-label span[data-v-8379423d]:nth-child(2):not(:last-child){flex:0 0 auto;max-width:max(0px,100% - 5em)}.smu-file-label span+span[data-v-8379423d]:last-child{flex:none}.ai-task-dialog[data-v-7d4fb064]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-7d4fb064]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 40px;align-items:start;gap:12px}.dialog-title>div[data-v-7d4fb064]:first-child{min-width:0}.dialog-title p[data-v-7d4fb064]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-7d4fb064]{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.dialog-close-btn[data-v-7d4fb064]{justify-self:end}.ai-task-list[data-v-7d4fb064]{display:grid;gap:10px}.ai-restart-options[data-v-7d4fb064]{margin-bottom:14px}.ai-task-row[data-v-7d4fb064]{display:grid;grid-template-columns:auto 42px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.ai-task-row.ai-in_progress[data-v-7d4fb064],.ai-task-row.ai-pending[data-v-7d4fb064]{border-color:rgba(var(--v-theme-warning),.32);background:var(--smu-warning-soft)}.ai-task-row.ai-completed[data-v-7d4fb064]{border-color:rgba(var(--v-theme-success),.3);background:var(--smu-success-soft)}.ai-task-row.ai-failed[data-v-7d4fb064]{border-color:rgba(var(--v-theme-error),.32);background:var(--smu-error-soft)}.ai-task-row.ai-cancelled[data-v-7d4fb064]{border-color:var(--smu-border-strong);background:var(--smu-card-bg-disabled)}.ai-task-badge[data-v-7d4fb064]{display:grid;width:42px;height:42px;place-items:center;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text)}.ai-task-main[data-v-7d4fb064]{min-width:0}.ai-task-main strong[data-v-7d4fb064],.ai-task-main span[data-v-7d4fb064],.ai-task-main p[data-v-7d4fb064]{display:block}.ai-task-main strong[data-v-7d4fb064]{font-weight:900;word-break:break-word}.ai-task-main span[data-v-7d4fb064],.ai-task-main p[data-v-7d4fb064],.ai-task-time span[data-v-7d4fb064]{color:var(--smu-text-muted);font-size:12px}.ai-task-main p[data-v-7d4fb064]{margin:4px 0 0}.ai-task-time[data-v-7d4fb064]{display:grid;justify-items:end;gap:6px}.empty-state[data-v-7d4fb064]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}@media(max-width:900px){.dialog-title[data-v-7d4fb064]{white-space:normal;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr) 40px}.online-title-actions[data-v-7d4fb064]{grid-column:1 / -1;grid-row:2;width:100%;justify-content:flex-end}.dialog-close-btn[data-v-7d4fb064]{grid-column:2;grid-row:1}}@media(max-width:720px){.ai-task-list[data-v-7d4fb064]{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}.online-title-actions button[data-v-7d4fb064]:not(:last-child){flex:1 0 auto;min-width:0;padding-inline:8px;letter-spacing:normal}.ai-task-row[data-v-7d4fb064]{grid-template-columns:auto 42px minmax(0,1fr)}.ai-task-time[data-v-7d4fb064]{grid-column:1 / -1;justify-items:start}}.auto-queue-card[data-v-1a9647e2]{margin-bottom:14px;border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);color:var(--smu-text)}.dialog-title[data-v-1a9647e2]{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.dialog-title p[data-v-1a9647e2]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-1a9647e2],.auto-queue-rates[data-v-1a9647e2],.auto-queue-row[data-v-1a9647e2]{display:flex;align-items:center;justify-content:space-between;gap:12px}.online-title-actions[data-v-1a9647e2]{justify-content:flex-end}.auto-queue-rates[data-v-1a9647e2]{justify-content:flex-start;flex-wrap:wrap;margin-top:10px;color:var(--smu-text-muted);font-size:.82rem}.auto-queue-list[data-v-1a9647e2]{display:grid;gap:8px;margin-top:12px}.auto-queue-row[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr) auto;border-radius:14px;padding:8px 10px;background:var(--smu-card-bg)}.auto-queue-copy[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:4px}.auto-queue-row span[data-v-1a9647e2],.auto-queue-row small[data-v-1a9647e2]{color:var(--smu-text-muted);font-size:.82rem}.auto-queue-message[data-v-1a9647e2]{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45;overflow-wrap:anywhere}.auto-queue-actions[data-v-1a9647e2]{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.auto-queue-failed[data-v-1a9647e2]{border:1px solid rgba(var(--v-theme-error),.3)}.auto-queue-retry_wait[data-v-1a9647e2],.auto-queue-in_progress[data-v-1a9647e2],.auto-queue-pending[data-v-1a9647e2]{border:1px solid rgba(var(--v-theme-warning),.3)}.empty-state[data-v-1a9647e2]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-1a9647e2]{padding:16px;border-radius:16px;background:var(--smu-card-bg-soft)}@media(max-width:720px){.dialog-title[data-v-1a9647e2]{display:grid;grid-template-columns:minmax(0,1fr);white-space:normal;overflow-wrap:anywhere}.online-title-actions[data-v-1a9647e2]{flex-wrap:wrap;gap:6px;width:100%;justify-content:flex-end}.auto-queue-row[data-v-1a9647e2]{grid-template-columns:minmax(0,1fr)}.auto-queue-actions[data-v-1a9647e2]{justify-content:flex-start}}.media-list[data-v-b9bd9ee2]{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.media-card[data-v-b9bd9ee2]{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;min-height:112px;padding:12px;border:1px solid var(--smu-border);border-radius:24px;background:var(--smu-card-bg);color:inherit;text-align:left;content-visibility:auto;contain-intrinsic-size:112px;transition:transform .18s ease,border-color .18s ease,background .18s ease}.media-card[data-v-b9bd9ee2]:hover{transform:translateY(-2px);border-color:var(--smu-border-active);background:var(--smu-card-bg-hover)}.poster-frame[data-v-b9bd9ee2]{display:grid;width:72px;height:96px;place-items:center;overflow:hidden;border-radius:16px;background:var(--smu-poster-bg);color:var(--smu-accent)}.poster-frame img[data-v-b9bd9ee2]{display:block;width:100%;height:100%;background:var(--smu-poster-bg);object-fit:cover}.media-copy[data-v-b9bd9ee2]{min-width:0}.media-copy h3[data-v-b9bd9ee2]{margin:4px 0 6px;font-size:17px;word-break:break-word}.media-copy p[data-v-b9bd9ee2]{margin:0;color:var(--smu-text-muted);font-size:13px}.media-type[data-v-b9bd9ee2]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.pager-row[data-v-b9bd9ee2]{display:flex;justify-content:center;gap:12px;align-items:center;padding:4px 0 8px;color:var(--smu-text-muted);font-size:13px}.empty-state[data-v-b9bd9ee2]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.global-history-list[data-v-185a42a8]{display:grid;gap:12px}.global-history-card[data-v-185a42a8]{border:1px solid var(--smu-border);border-radius:22px;overflow:hidden;background:var(--smu-card-bg)}.global-history-head[data-v-185a42a8]{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left}.poster-frame[data-v-185a42a8]{position:relative;overflow:hidden;border-radius:20px;background:var(--smu-poster-bg);color:var(--smu-accent);font-weight:900}.poster-frame.compact[data-v-185a42a8]{width:54px;height:74px;border-radius:14px}.poster-frame img[data-v-185a42a8]{width:100%;height:100%;object-fit:cover}.poster-frame span[data-v-185a42a8]{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;padding:6px;text-align:center}.media-copy[data-v-185a42a8]{min-width:0}.media-type[data-v-185a42a8]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:0}.media-copy h3[data-v-185a42a8]{margin:3px 0;overflow:hidden;font-size:17px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}.media-copy p[data-v-185a42a8]{margin:0;color:var(--smu-text-muted);font-size:13px}.mobile-history-list .global-history-head[data-v-185a42a8]{grid-template-columns:54px minmax(0,1fr) auto auto;align-items:start}.mobile-history-list .media-copy h3[data-v-185a42a8],.mobile-history-list .history-episode-toggle .episode-title[data-v-185a42a8]{display:-webkit-box;overflow:hidden;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}.mobile-history-list .media-copy h3[data-v-185a42a8]{line-height:1.3}.mobile-history-list .history-episode-toggle[data-v-185a42a8]{min-width:0;align-items:flex-start}.mobile-history-list .history-episode-toggle .episode-title[data-v-185a42a8]{min-width:0;flex:1 1 auto;line-height:1.35}.mobile-subtitle-badge[data-v-185a42a8]{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 5px;border:1px solid var(--smu-border-active);border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:11px;font-weight:800;line-height:1}.global-history-targets[data-v-185a42a8]{display:grid;gap:10px;padding:0 12px 12px}.history-bulk-toolbar[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--smu-border);border-radius:16px;background:var(--smu-card-bg-soft)}.history-bulk-copy[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--smu-text-muted);font-size:12px}.history-bulk-copy strong[data-v-185a42a8]{color:var(--smu-text);font-size:13px}.history-bulk-actions[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.history-season-tree[data-v-185a42a8]{display:grid;gap:8px}.history-season-node[data-v-185a42a8]{overflow:hidden;border:1px solid var(--smu-border);border-radius:14px;background:var(--smu-card-bg)}.history-season-row[data-v-185a42a8],.history-episode-row[data-v-185a42a8]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:46px;padding:6px 10px}.history-season-toggle[data-v-185a42a8],.history-episode-toggle[data-v-185a42a8]{display:flex;min-width:0;gap:8px;align-items:center;border:0;background:transparent;color:var(--smu-text);text-align:left}.history-season-toggle strong[data-v-185a42a8],.history-episode-toggle .episode-title[data-v-185a42a8]{min-width:0;overflow:hidden;font-weight:900;text-overflow:ellipsis;white-space:nowrap}.history-season-toggle span[data-v-185a42a8],.history-episode-toggle small[data-v-185a42a8]{flex:0 0 auto;color:var(--smu-text-muted);font-size:12px}.history-season-toggle em[data-v-185a42a8]{flex:0 0 auto;padding:2px 7px;border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:12px;font-style:normal;font-weight:800}.history-episode-list[data-v-185a42a8]{display:grid;gap:6px;padding:0 10px 10px 42px}.history-episode-list.direct-targets[data-v-185a42a8]{padding:8px 10px 10px}.history-episode-node[data-v-185a42a8]{border-radius:12px;background:var(--smu-card-bg-soft)}.history-subtitle-children[data-v-185a42a8]{display:grid;gap:8px;padding:0 10px 10px 42px}.episode-path[data-v-185a42a8]{overflow-wrap:anywhere;color:var(--smu-text-muted);font-size:12px}.history-status[data-v-185a42a8]{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.history-status span[data-v-185a42a8]{padding:3px 8px;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px}.subtitle-history-list[data-v-185a42a8]{display:grid;grid-column:1 / -1;gap:8px}.compact-subtitles[data-v-185a42a8]{margin-top:8px}.subtitle-history-item[data-v-185a42a8]{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--smu-card-bg-soft)}.subtitle-history-copy[data-v-185a42a8]{min-width:0;flex:1 1 auto}.subtitle-history-item strong[data-v-185a42a8],.subtitle-history-item span[data-v-185a42a8]{display:block;overflow-wrap:anywhere}.subtitle-history-item span[data-v-185a42a8]{color:var(--smu-text-muted);font-size:12px}.subtitle-history-actions[data-v-185a42a8]{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;padding:4px;border:1px solid var(--smu-border);border-radius:12px;background:var(--smu-card-bg)}.subtitle-history-actions button[data-v-185a42a8]{min-width:52px}.empty-state[data-v-185a42a8]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-185a42a8]{padding:16px;border-radius:16px;background:var(--smu-card-bg-soft)}.pager-row[data-v-185a42a8]{display:flex;justify-content:center;gap:12px;align-items:center;padding:4px 0 8px;color:var(--smu-text-muted);font-size:13px}@media(max-width:720px){.history-season-row[data-v-185a42a8],.history-episode-row[data-v-185a42a8]{grid-template-columns:auto minmax(0,1fr)}.history-episode-row>button[data-v-185a42a8]:last-child{grid-column:2;justify-self:start}.history-episode-list[data-v-185a42a8],.history-subtitle-children[data-v-185a42a8]{padding-left:16px}.history-season-toggle[data-v-185a42a8],.history-episode-toggle[data-v-185a42a8]{flex-wrap:wrap}.subtitle-history-item[data-v-185a42a8]{align-items:flex-start;flex-direction:column}.subtitle-history-copy[data-v-185a42a8],.subtitle-history-actions[data-v-185a42a8]{width:100%}.subtitle-history-actions[data-v-185a42a8]{justify-content:flex-end}}.glass-card[data-v-972b952a]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);box-shadow:var(--smu-shadow);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.search-card[data-v-972b952a]{border-radius:28px}.search-head[data-v-972b952a]{display:flex;justify-content:space-between;gap:16px;margin-bottom:18px}.search-head h2[data-v-972b952a]{margin:0;letter-spacing:-.04em}.search-head p[data-v-972b952a]{margin:8px 0 0;color:var(--smu-text-muted);line-height:1.7}.search-head-actions[data-v-972b952a]{display:flex;flex:0 0 auto;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.section-kicker[data-v-972b952a]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.search-bar[data-v-972b952a]{display:grid;grid-template-columns:minmax(0,1fr) 160px auto;gap:12px;align-items:center}@media(max-width:900px){.search-bar[data-v-972b952a]{grid-template-columns:1fr}.search-head[data-v-972b952a]{display:grid}.search-head-actions[data-v-972b952a]{justify-content:flex-start}}.online-dialog[data-v-d2c47bff]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-d2c47bff]{display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:normal;overflow-wrap:anywhere}.online-dialog-heading[data-v-d2c47bff]{min-width:0;white-space:normal}.dialog-title p[data-v-d2c47bff]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px;font-weight:400}.online-title-actions[data-v-d2c47bff]{display:flex;flex-shrink:0;flex-wrap:wrap;align-items:center;gap:8px}.mobile-online-dialog-title[data-v-d2c47bff]{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}.mobile-online-dialog-title .online-title-actions[data-v-d2c47bff]{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mobile-online-dialog-title .online-title-actions[data-v-d2c47bff]>:nth-child(3){grid-column:1 / -1}.online-search-actions[data-v-d2c47bff]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) auto;align-items:center;gap:12px;margin:4px 0 16px}.online-search-actions[data-v-d2c47bff]>*,.online-mobile-filters[data-v-d2c47bff]>*{min-width:0}.online-body[data-v-d2c47bff]{overflow-wrap:anywhere}.online-message-summary[data-v-d2c47bff]{margin-bottom:14px}.online-message-summary summary[data-v-d2c47bff]{cursor:pointer}.online-message-summary p[data-v-d2c47bff]{margin-top:6px;font-size:.875rem}.online-layout[data-v-d2c47bff]{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.online-results-panel[data-v-d2c47bff],.manual-links-panel[data-v-d2c47bff]{min-width:0;padding:14px;border:1px solid var(--smu-border);border-radius:22px;background:var(--smu-card-bg)}.online-panel-head[data-v-d2c47bff]{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.online-panel-head h3[data-v-d2c47bff],.manual-links-panel h3[data-v-d2c47bff]{margin:4px 0 0}.online-panel-head span[data-v-d2c47bff],.manual-links-panel p[data-v-d2c47bff],.manual-provider-head span[data-v-d2c47bff],.online-result-meta[data-v-d2c47bff],.online-result-main p[data-v-d2c47bff]{color:var(--smu-text-muted);font-size:12px}.section-kicker[data-v-d2c47bff]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}.online-provider-filter[data-v-d2c47bff]{margin:-4px 0 12px}.online-filter-hint[data-v-d2c47bff]{margin:0 0 12px;color:var(--smu-text-muted);font-size:12px;line-height:1.6}.online-provider-progress[data-v-d2c47bff]{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.online-provider-filter-active[data-v-d2c47bff]{background:var(--smu-accent)!important;color:var(--smu-accent-text)!important}.online-loading[data-v-d2c47bff]{padding:24px;border-radius:18px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.online-result-list[data-v-d2c47bff]{display:grid;gap:10px;max-height:520px;overflow-y:auto;padding-right:4px}.online-result-card[data-v-d2c47bff]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.online-result-card.active[data-v-d2c47bff]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active)}.online-result-card.disabled[data-v-d2c47bff]{opacity:.72;background:var(--smu-card-bg-disabled)}.online-result-main[data-v-d2c47bff]{min-width:0}.online-result-title[data-v-d2c47bff]{font-weight:900;word-break:break-word}.online-result-meta[data-v-d2c47bff]{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.online-manual-badge[data-v-d2c47bff]{padding:1px 8px;border:1px solid var(--smu-border-active);border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-weight:800}.online-result-main p[data-v-d2c47bff]{margin:6px 0 0}.online-match-detail[data-v-d2c47bff]{color:var(--smu-accent)!important}.online-open-link[data-v-d2c47bff],.manual-keywords a[data-v-d2c47bff]{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 10px;border-radius:999px;background:var(--smu-accent-soft);color:var(--smu-accent);font-size:12px;font-weight:900;text-decoration:none}.manual-links-panel[data-v-d2c47bff]{align-self:start}.manual-links-panel p[data-v-d2c47bff]{margin:8px 0 14px;line-height:1.6}.manual-provider[data-v-d2c47bff]{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--smu-border)}.manual-provider-head[data-v-d2c47bff]{display:grid;gap:2px}.manual-keywords[data-v-d2c47bff]{display:flex;flex-wrap:wrap;gap:8px}.empty-state[data-v-d2c47bff]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}@media(max-width:900px){.online-layout[data-v-d2c47bff]{grid-template-columns:minmax(0,1fr)}.online-dialog .dialog-title[data-v-d2c47bff]:not(.mobile-online-dialog-title){flex-direction:column;align-items:stretch}.online-title-actions[data-v-d2c47bff]{justify-content:flex-end}.online-dialog .dialog-title[data-v-d2c47bff],.online-dialog .online-body[data-v-d2c47bff]{padding:12px}.mobile-online-dialog-title[data-v-d2c47bff]{font-size:1.05rem;gap:8px}.online-title-actions button[data-v-d2c47bff]{min-width:0;min-height:40px;padding-inline:8px;letter-spacing:normal}.online-search-actions[data-v-d2c47bff]{grid-template-columns:minmax(0,1fr) auto;gap:10px}.online-keyword[data-v-d2c47bff]{grid-column:1 / -1}.online-search-actions button[data-v-d2c47bff]{min-height:44px;padding-inline:16px}.online-mobile-filters[data-v-d2c47bff]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:8px;margin-bottom:12px}.online-result-list[data-v-d2c47bff]{max-height:none;overflow:visible;padding:0}.online-results-panel[data-v-d2c47bff],.manual-links-panel[data-v-d2c47bff]{padding:12px;border-radius:14px}.online-result-card[data-v-d2c47bff]{padding:8px;gap:6px;border-radius:10px}.online-result-title[data-v-d2c47bff]{font-size:14px;font-weight:600}.online-open-link[data-v-d2c47bff]{min-height:40px;min-width:40px;padding-inline:8px}.manual-keywords a[data-v-d2c47bff]{max-width:100%}}.config-toolbar-sticky[data-v-7cd9b59e]{position:sticky;top:0;z-index:4;-webkit-backdrop-filter:blur(var(--app-glass-blur, 12px));backdrop-filter:blur(var(--app-glass-blur, 12px));background:var(--smu-config-surface, rgb(var(--v-theme-surface)));box-shadow:0 2px 6px #00000014}.config-shell[data-v-7cd9b59e]{padding:20px}.config-card[data-v-7cd9b59e]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:var(--smu-shadow)}.config-grid[data-v-7cd9b59e]{display:grid;gap:16px}.online-source-settings[data-v-7cd9b59e]{container-type:inline-size}.online-source-general[data-v-7cd9b59e]{margin-bottom:8px}.provider-settings[data-v-7cd9b59e]{display:grid;grid-template-columns:184px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid var(--smu-border)}.provider-settings[data-v-7cd9b59e]:last-child{padding-bottom:0}.provider-heading h3[data-v-7cd9b59e]{margin:0;color:var(--smu-text);font-size:15px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}.provider-heading p[data-v-7cd9b59e],.provider-note[data-v-7cd9b59e]{margin:6px 0 0;color:var(--smu-text-muted);font-size:13px;line-height:1.6;overflow-wrap:anywhere}.online-source-help[data-v-7cd9b59e]{margin:0 0 24px}.provider-body[data-v-7cd9b59e]{display:grid;align-content:start;gap:16px;min-width:0}.provider-body .config-grid[data-v-7cd9b59e]{align-items:start}.provider-body .provider-note[data-v-7cd9b59e]{margin:-4px 0 0}.provider-help-link[data-v-7cd9b59e]{display:inline-flex;align-items:center;min-height:44px;margin-right:12px;color:rgb(var(--v-theme-primary));font-weight:600;text-decoration:underline;text-underline-offset:3px}.provider-help-link[data-v-7cd9b59e]:focus-visible{outline:2px solid currentColor;outline-offset:3px}@container (max-width: 720px){.provider-settings[data-v-7cd9b59e]{grid-template-columns:minmax(0,1fr);gap:16px}.online-source-settings .config-grid.two-column[data-v-7cd9b59e]{grid-template-columns:minmax(0,1fr)}}.language-priority-details[data-v-7cd9b59e]{border:1px solid var(--smu-border);border-radius:6px}.language-priority-details>summary[data-v-7cd9b59e]{display:grid;grid-template-columns:minmax(0,1fr) 18px;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-radius:inherit;cursor:pointer;list-style:none;font-size:13px;font-weight:600}.language-priority-details>summary[data-v-7cd9b59e]::-webkit-details-marker{display:none}.language-priority-details>summary[data-v-7cd9b59e]:hover{background:rgba(var(--v-theme-on-surface),.04)}.language-priority-details>summary[data-v-7cd9b59e]:focus-visible{outline:2px solid currentColor;outline-offset:2px}.language-priority-summary[data-v-7cd9b59e]{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}.language-priority-details[open] .language-priority-chevron[data-v-7cd9b59e]{transform:rotate(180deg)}.language-priority-summary-hint[data-v-7cd9b59e]{color:var(--smu-text-muted);font-size:12px;font-weight:400}.language-priority-order[data-v-7cd9b59e]{display:grid;gap:8px;padding:0 12px 12px}.language-priority-row[data-v-7cd9b59e]{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;align-items:center;gap:12px;min-height:48px}.language-priority-row.is-drop-target[data-v-7cd9b59e]{background:rgba(var(--v-theme-primary),.08)}.language-priority-row.is-dragging[data-v-7cd9b59e]{opacity:.48}.language-priority-drag-handle[data-v-7cd9b59e]{display:grid;width:28px;height:36px;place-items:center;border:0;border-radius:4px;background:transparent;color:var(--smu-text-muted);cursor:grab;touch-action:none}.language-priority-drag-handle[data-v-7cd9b59e]:hover{background:rgba(var(--v-theme-on-surface),.06);color:var(--smu-text)}.language-priority-drag-handle[data-v-7cd9b59e]:active{cursor:grabbing}.language-priority-drag-handle[data-v-7cd9b59e]:focus-visible{outline:2px solid currentColor;outline-offset:1px}.language-priority-name[data-v-7cd9b59e]{min-width:0;overflow-wrap:anywhere}.language-priority-row>input.language-priority-rank[data-v-7cd9b59e]{box-sizing:border-box;width:64px;height:32px;min-height:0;padding:0 6px;border:1px solid var(--smu-border);border-radius:4px;background:var(--smu-config-surface, rgb(var(--v-theme-surface)));color:var(--smu-text);font:inherit;font-size:14px;text-align:center}.language-priority-rank[data-v-7cd9b59e]:focus-visible{border-color:rgb(var(--v-theme-primary));outline:2px solid rgba(var(--v-theme-primary),.24);outline-offset:1px}.language-priority-rank[data-v-7cd9b59e]::-webkit-inner-spin-button,.language-priority-rank[data-v-7cd9b59e]::-webkit-outer-spin-button{margin:0;-webkit-appearance:none;-moz-appearance:none;appearance:none}.language-priority-rank[data-v-7cd9b59e]{-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield}.config-grid.two-column[data-v-7cd9b59e]{grid-template-columns:repeat(2,minmax(0,1fr))}.config-section[data-v-7cd9b59e]{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}.config-section-title[data-v-7cd9b59e]{color:var(--smu-text);font-size:15px;font-weight:800;letter-spacing:.04em}.config-section p[data-v-7cd9b59e]{margin:4px 0 0;color:var(--smu-text-muted);font-size:12px}.config-toolbar-title[data-v-7cd9b59e]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dialog-title[data-v-7cd9b59e]{display:flex;align-items:center;justify-content:space-between}@media(max-width:760px){.config-toolbar-sticky button[data-v-7cd9b59e],.config-toolbar-sticky a[data-v-7cd9b59e]{width:40px;height:40px}.config-grid.two-column[data-v-7cd9b59e]{grid-template-columns:minmax(0,1fr)}.config-shell[data-v-7cd9b59e]{padding:10px;overflow-wrap:anywhere}.config-grid[data-v-7cd9b59e]>*{min-width:0}.config-section[data-v-7cd9b59e]{align-items:stretch;flex-direction:column}}.ai-status-strip[data-v-f2a6d5c4]{display:flex;width:100%;gap:10px;align-items:center;padding:10px 12px;margin-bottom:12px;border:1px solid var(--smu-border-active);border-radius:18px;background:var(--smu-accent-soft);color:var(--smu-text);text-align:left}.ai-status-strip.active[data-v-f2a6d5c4]{border-color:var(--smu-border-active);box-shadow:inset 0 0 0 1px var(--smu-accent-soft)}.ai-status-strip.unavailable[data-v-f2a6d5c4]{background:var(--smu-card-bg-soft);color:var(--smu-text-muted)}.ai-status-orb[data-v-f2a6d5c4]{display:grid;flex:0 0 auto;width:30px;height:30px;place-items:center;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text)}.ai-status-strip strong[data-v-f2a6d5c4]{font-size:13px;font-weight:900}.ai-status-strip em[data-v-f2a6d5c4]{min-width:0;overflow:hidden;color:var(--smu-text-muted);font-size:12px;font-style:normal;text-overflow:ellipsis;white-space:nowrap}.glass-card[data-v-38369df1]{border:1px solid var(--smu-border);background:var(--smu-card-bg-strong);box-shadow:var(--smu-shadow);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.detail-card[data-v-38369df1]{border-radius:28px}.detail-head[data-v-38369df1]{display:flex;justify-content:space-between;gap:16px;margin-bottom:16px}.detail-head h2[data-v-38369df1]{margin:0;letter-spacing:-.04em}.detail-head p[data-v-38369df1]{margin:8px 0 0;color:var(--smu-text-muted);line-height:1.7}.selected-media[data-v-38369df1]{display:grid;grid-template-columns:auto 58px minmax(0,1fr);gap:12px;align-items:center;min-width:0}.back-btn[data-v-38369df1]{display:grid;width:42px;height:42px;place-items:center;border:0;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text)}.mini-poster[data-v-38369df1]{display:grid;width:58px;height:78px;place-items:center;overflow:hidden;border-radius:14px;background:var(--smu-poster-bg);color:var(--smu-accent);font-size:12px}.mini-poster img[data-v-38369df1]{display:block;width:100%;height:100%;background:var(--smu-poster-bg);object-fit:cover}.section-kicker[data-v-38369df1]{color:var(--smu-accent);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.season-strip[data-v-38369df1]{display:flex;gap:10px;max-width:100%;padding-bottom:12px;margin-bottom:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}.season-card[data-v-38369df1]{display:inline-flex;flex:0 0 auto;gap:8px;align-items:center;min-width:max-content;padding:10px 16px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:inherit;text-align:left;white-space:nowrap}.season-card.active[data-v-38369df1]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);box-shadow:inset 0 -3px 0 var(--smu-accent)}.season-card span[data-v-38369df1]{font-weight:800}.season-card strong[data-v-38369df1]{color:var(--smu-text-muted);font-size:13px}.match-panel[data-v-38369df1]{min-width:0}.toolbar-row[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border-radius:20px;background:var(--smu-card-bg-soft)}.online-batch-btn[data-v-38369df1]{box-shadow:0 12px 28px rgba(var(--v-theme-primary),.22);font-weight:900}.episode-list[data-v-38369df1]{display:grid;gap:10px;margin-top:14px}.episode-row[data-v-38369df1]{display:grid;grid-template-columns:auto auto 58px minmax(0,1fr) repeat(5,auto);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--smu-border);border-radius:20px;background:var(--smu-card-bg)}.episode-row.locked[data-v-38369df1]{background:var(--smu-card-bg-disabled)}.episode-expand-btn[data-v-38369df1]{min-width:34px;width:34px;height:34px;border:1px solid var(--smu-border);background:var(--smu-card-bg-soft);color:var(--smu-text-muted)}.episode-expanded[data-v-38369df1]{display:grid;grid-column:1 / -1;gap:10px;padding:10px 12px;border-radius:16px;background:var(--smu-card-bg-soft)}.episode-index[data-v-38369df1]{display:grid;min-width:48px;min-height:34px;place-items:center;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px;font-weight:900}.episode-title[data-v-38369df1]{font-weight:900;word-break:break-word}.episode-path[data-v-38369df1]{margin-top:4px;color:var(--smu-text-muted);font-size:12px;word-break:break-all}.episode-embedded[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px}.cc-btn[data-v-38369df1]{color:var(--smu-text-soft)}.cc-btn.has-sub[data-v-38369df1]{color:var(--smu-success-text)}.ai-row-btn[data-v-38369df1]{border-radius:999px}.ai-row-btn.ai-pending[data-v-38369df1],.ai-row-btn.ai-in_progress[data-v-38369df1]{background:var(--smu-warning-soft)}.ai-row-btn.ai-completed[data-v-38369df1]{background:var(--smu-success-soft)}.ai-row-btn.ai-failed[data-v-38369df1]{background:var(--smu-error-soft)}.ai-row-btn.ai-cancelled[data-v-38369df1]{background:var(--smu-card-bg-disabled)}.history-status[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.history-status span[data-v-38369df1]{padding:3px 8px;border-radius:999px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);font-size:12px}.compact-status[data-v-38369df1]{margin-top:0}.subtitle-history-list[data-v-38369df1]{display:grid;grid-column:1 / -1;gap:8px}.compact-subtitles[data-v-38369df1]{grid-column:1 / -1;margin-top:8px}.subtitle-history-item[data-v-38369df1]{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--smu-card-bg-soft)}.subtitle-history-copy[data-v-38369df1]{min-width:0;flex:1 1 auto}.subtitle-history-item strong[data-v-38369df1],.subtitle-history-item span[data-v-38369df1]{display:block;overflow-wrap:anywhere}.subtitle-history-item span[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px}.subtitle-history-actions[data-v-38369df1]{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;padding:4px;border:1px solid var(--smu-border);border-radius:12px;background:var(--smu-card-bg)}.subtitle-history-actions .v-btn[data-v-38369df1]{min-width:52px}.timeline-meta-list[data-v-38369df1]{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;min-width:160px}.timeline-meta[data-v-38369df1]{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:6px;border:1px solid rgba(var(--v-theme-outline),.24);background:rgba(var(--v-theme-surface),.78);color:rgba(var(--v-theme-on-surface),.74);font-size:12px;line-height:1.35}.empty-state[data-v-38369df1]{padding:28px 18px;border-radius:22px;background:var(--smu-card-bg-soft);color:var(--smu-text-muted);text-align:center}.compact-empty[data-v-38369df1]{padding:12px;border-radius:14px}.result-panel[data-v-38369df1]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:18px;margin-top:18px;border-top:1px solid var(--smu-border)}.result-row[data-v-38369df1]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:10px 12px;border-radius:16px;background:var(--smu-card-bg)}.result-row div[data-v-38369df1]{grid-template-columns:minmax(0,1fr);display:grid;gap:3px}.result-row .timeline-meta-list[data-v-38369df1]{grid-column:1 / -1;display:flex;gap:6px}.result-row span[data-v-38369df1],.result-row em[data-v-38369df1]{color:var(--smu-text-muted);font-size:12px;font-style:normal}@media(max-width:900px){.detail-head[data-v-38369df1]{display:grid;grid-template-columns:1fr}.subtitle-history-item[data-v-38369df1]{grid-template-columns:1fr;align-items:flex-start;flex-direction:column}.subtitle-history-actions[data-v-38369df1]{width:100%;justify-content:flex-end}.episode-row[data-v-38369df1]{grid-template-columns:auto auto 48px minmax(0,1fr)}.episode-row>.cc-btn[data-v-38369df1],.episode-row>.v-btn[data-v-38369df1]:not(.episode-expand-btn){justify-self:start}}.upload-dialog[data-v-bcea4927]{background:var(--smu-dialog-bg);color:var(--smu-text);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.dialog-title[data-v-bcea4927]{display:flex;align-items:center;justify-content:space-between;gap:12px}.target-option[data-v-bcea4927],.upload-body[data-v-bcea4927]{white-space:normal;overflow-wrap:anywhere}.dialog-actions[data-v-bcea4927]{padding:12px 18px}.dialog-actions-top[data-v-bcea4927]{flex-wrap:wrap;gap:8px;background:var(--smu-dialog-bar-bg)}.timeline-action[data-v-bcea4927]{display:flex;align-items:center}.dropzone[data-v-bcea4927]{position:relative;display:grid;gap:10px;justify-items:center;padding:30px 18px;border:1px dashed var(--smu-border-active);border-radius:24px;background:var(--smu-card-bg-soft);text-align:center;transition:transform .18s ease,border-color .18s ease,background .18s ease}.dropzone.dragging[data-v-bcea4927]{transform:translateY(-1px);border-color:var(--smu-accent);background:var(--smu-card-bg-active)}.dropzone-icon[data-v-bcea4927]{padding:6px 10px;border-radius:999px;background:var(--smu-accent);color:var(--smu-accent-text);font-size:12px;font-weight:900}.dropzone-title[data-v-bcea4927]{font-size:18px;font-weight:900}.dropzone-text[data-v-bcea4927],.support-row[data-v-bcea4927],.file-row span[data-v-bcea4927],.subtitle-source span[data-v-bcea4927],.output-name span[data-v-bcea4927]{color:var(--smu-text-muted);font-size:12px}.hidden-input[data-v-bcea4927]{display:none}.support-row[data-v-bcea4927]{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.support-row span[data-v-bcea4927]{padding:5px 9px;border-radius:999px;background:var(--smu-card-bg-soft)}.support-row span.ok[data-v-bcea4927]{background:var(--smu-success-soft);color:var(--smu-success-text)}.file-list[data-v-bcea4927],.preview-list[data-v-bcea4927]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}.file-row[data-v-bcea4927],.preview-row[data-v-bcea4927]{border:1px solid var(--smu-border);border-radius:18px;background:var(--smu-card-bg)}.file-row[data-v-bcea4927]{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px}.file-row div[data-v-bcea4927],.subtitle-source[data-v-bcea4927],.output-name[data-v-bcea4927]{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}.preview-head[data-v-bcea4927]{display:flex;justify-content:space-between;gap:12px;align-items:center}.section-kicker[data-v-bcea4927]{color:var(--smu-accent);font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}.batch-language[data-v-bcea4927]{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:10px;align-items:center;min-width:min(100%,360px)}.preview-row[data-v-bcea4927]{display:grid;grid-template-columns:auto minmax(160px,1fr) minmax(210px,1fr) 116px minmax(180px,1fr);gap:10px;align-items:center;padding:12px}.preview-row.disabled[data-v-bcea4927]{opacity:.58}.preview-row[data-v-bcea4927]>*{min-width:0}@media(max-width:900px){.upload-dialog .dialog-title[data-v-bcea4927],.upload-dialog .upload-body[data-v-bcea4927],.upload-dialog .dialog-actions-top[data-v-bcea4927]{padding:10px 12px}.upload-dialog .dialog-title[data-v-bcea4927]{font-size:1.05rem}.preview-row[data-v-bcea4927]{grid-template-columns:auto minmax(0,1fr)}.preview-row[data-v-bcea4927]>:nth-child(n+3){grid-column:1 / -1}.preview-head[data-v-bcea4927]{display:grid;grid-template-columns:minmax(0,1fr)}.batch-language[data-v-bcea4927]{min-width:0;grid-template-columns:minmax(0,1fr) auto}.upload-dialog .dialog-actions-top[data-v-bcea4927]{justify-content:space-between}.timeline-action[data-v-bcea4927]{flex:0 0 auto}.dialog-actions-top button[data-v-bcea4927],.batch-language button[data-v-bcea4927]{padding-inline:8px;min-width:0;min-height:40px;letter-spacing:normal}}.smu-mobile-page{--smu-mobile-edge: 16px;--smu-mobile-gap: 12px;--smu-mobile-radius: 12px;min-height:100%;padding:12px var(--smu-mobile-edge) calc(120px + env(safe-area-inset-bottom));background:rgb(var(--v-theme-background));color:var(--smu-text);font-family:LXGW WenKai Screen,\"Noto Serif SC\",PingFang SC,sans-serif}.smu-mobile-history{display:grid;gap:var(--smu-mobile-gap)}.smu-mobile-history-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px}.smu-mobile-history-header h2{margin:0;font-size:18px;font-weight:700}.smu-mobile-history .global-history-list{margin-top:0}.smu-mobile-dialog-card{min-height:100dvh;border-radius:0!important}.smu-mobile-dialog-card>.dialog-title{padding-top:max(16px,env(safe-area-inset-top))}.smu-mobile-dialog-card>.online-body,.smu-mobile-dialog-card>.upload-body{padding-bottom:max(24px,env(safe-area-inset-bottom))}@media(prefers-reduced-motion:reduce){.smu-mobile-page *,.smu-mobile-page *:before,.smu-mobile-page *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}.v-dialog.smu-bottom-dialog{align-items:flex-end}.v-dialog.smu-bottom-dialog>.v-overlay__content{width:100%;max-height:85dvh;margin:0}:root[data-theme=glass] .smu-mobile-page{background:transparent}.smu-bottom-dialog .v-card-title.smu-sheet-title{display:flex;align-items:center;justify-content:space-between}.mobile-target-card[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:8px;padding:9px 10px 10px;border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-target-card.selected[data-v-08cbc0d4]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active)}.mobile-target-card.locked[data-v-08cbc0d4]{opacity:.72}.mobile-target-main[data-v-08cbc0d4],.mobile-target-summary[data-v-08cbc0d4],.mobile-target-actions[data-v-08cbc0d4],.mobile-target-meta[data-v-08cbc0d4],.mobile-subtitle-row[data-v-08cbc0d4],.mobile-subtitle-buttons[data-v-08cbc0d4]{display:flex;align-items:center}.mobile-target-summary[data-v-08cbc0d4]{flex:1;min-width:0;gap:8px;padding:2px 0 0;color:var(--smu-text);text-align:left}.mobile-target-copy[data-v-08cbc0d4]{display:grid;min-width:0;flex:1;gap:3px}.mobile-target-copy strong[data-v-08cbc0d4],.mobile-target-copy small[data-v-08cbc0d4]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-target-check[data-v-08cbc0d4]{flex:0 0 36px}.mobile-target-copy strong[data-v-08cbc0d4]{font-size:14px}.mobile-target-embedded[data-v-08cbc0d4],.mobile-target-copy small[data-v-08cbc0d4]{color:var(--smu-text-muted);font-size:11px}.mobile-target-copy i[data-v-08cbc0d4]{color:var(--smu-error-text);font-size:11px;font-style:normal}.mobile-subtitle-count[data-v-08cbc0d4]{margin-inline-end:auto;min-height:40px;color:var(--smu-accent);font-size:12px;font-weight:700}.mobile-target-actions[data-v-08cbc0d4]{flex-wrap:wrap;justify-content:flex-end;gap:6px}.mobile-target-actions button[data-v-08cbc0d4]:not(.mobile-subtitle-count),.mobile-subtitle-buttons button[data-v-08cbc0d4]{width:40px;height:40px}.mobile-target-expanded[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:9px;border-radius:8px;background:var(--smu-card-bg-soft)}.mobile-target-meta[data-v-08cbc0d4]{font-size:12px;flex-wrap:wrap;gap:5px}.mobile-target-meta span[data-v-08cbc0d4]{padding:3px 6px;border-radius:5px;background:rgba(var(--v-theme-surface),.68);color:var(--smu-text-muted);font-size:11px}.mobile-subtitle-list[data-v-08cbc0d4]{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.mobile-subtitle-row[data-v-08cbc0d4]{flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px;border:1px solid var(--smu-border);border-radius:8px;background:var(--smu-card-bg)}.mobile-subtitle-row>div[data-v-08cbc0d4]:first-child{display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 190px;min-width:0;gap:3px}.mobile-subtitle-row span[data-v-08cbc0d4]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mobile-subtitle-row strong[data-v-08cbc0d4]{font-size:13px}.mobile-subtitle-row span[data-v-08cbc0d4]{color:var(--smu-text-muted);font-size:11px}.mobile-subtitle-buttons[data-v-08cbc0d4]{flex:0 0 auto;gap:1px}.mobile-detail[data-v-4ac654bf],.mobile-target-list[data-v-4ac654bf],.mobile-written-results[data-v-4ac654bf]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--smu-mobile-gap);overflow-wrap:anywhere}.mobile-detail-header[data-v-4ac654bf],.mobile-selected-media[data-v-4ac654bf],.mobile-target-actions[data-v-4ac654bf],.mobile-target-list-head[data-v-4ac654bf],.mobile-written-row[data-v-4ac654bf]{display:flex;align-items:center}.mobile-detail-header[data-v-4ac654bf]{justify-content:space-between;min-height:42px}.mobile-detail-header>span[data-v-4ac654bf]{font-size:16px;font-weight:700}.mobile-selected-media[data-v-4ac654bf]{gap:12px;min-width:0}.mobile-detail-poster[data-v-4ac654bf]{display:grid;flex:0 0 58px;width:58px;height:78px;overflow:hidden;place-items:center;border-radius:10px;background:var(--smu-poster-bg);color:var(--smu-accent);font-size:11px}.mobile-detail-poster img[data-v-4ac654bf]{width:100%;height:100%;object-fit:cover}.mobile-selected-media h1[data-v-4ac654bf]{margin:3px 0 0;font-size:18px;line-height:1.28}.mobile-selected-media p[data-v-4ac654bf],.mobile-media-kind[data-v-4ac654bf]{margin:3px 0 0;color:var(--smu-text-muted);font-size:12px}.mobile-media-kind[data-v-4ac654bf]{color:var(--smu-accent);font-weight:700}.mobile-season-strip[data-v-4ac654bf]{display:flex;gap:8px;padding-bottom:2px;overflow-x:auto;scrollbar-width:none}.mobile-season-strip[data-v-4ac654bf]::-webkit-scrollbar{display:none}.mobile-season-strip button[data-v-4ac654bf]{display:inline-flex;flex:0 0 auto;gap:6px;align-items:center;min-height:34px;padding:7px 11px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:var(--smu-text-muted);font-size:12px;white-space:nowrap}.mobile-season-strip button.active[data-v-4ac654bf]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);color:var(--smu-accent)}.mobile-season-strip strong[data-v-4ac654bf]{color:inherit}.mobile-target-actions[data-v-4ac654bf]{flex-wrap:wrap;gap:6px}.mobile-target-actions button[data-v-4ac654bf]:not(:first-child){width:44px;height:44px}.mobile-target-actions button[data-v-4ac654bf]:first-child{flex:1 0 auto;padding-inline:8px;min-width:0;min-height:40px;letter-spacing:normal}.mobile-target-list-head[data-v-4ac654bf]{justify-content:space-between}.mobile-target-list-head h2[data-v-4ac654bf]{margin:0;font-size:16px}.mobile-target-list-head>span[data-v-4ac654bf]{color:var(--smu-text-muted);font-size:12px}.mobile-detail-empty[data-v-4ac654bf],.mobile-written-row[data-v-4ac654bf]{border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-detail-empty[data-v-4ac654bf]{display:flex;justify-content:center;gap:10px;min-height:120px;align-items:center;padding:16px;color:var(--smu-text-muted);text-align:center}.mobile-written-row[data-v-4ac654bf]{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:11px 12px}.mobile-written-row span[data-v-4ac654bf],.mobile-written-row small[data-v-4ac654bf]{color:var(--smu-text-muted);font-size:12px}.mobile-bulk-sheet[data-v-4ac654bf]{padding-bottom:max(12px,env(safe-area-inset-bottom))}.mobile-bulk-actions[data-v-4ac654bf]{display:grid;gap:8px}.mobile-home[data-v-d0149c25]{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:var(--smu-mobile-gap)}.mobile-overview[data-v-d0149c25],.mobile-quick-actions button[data-v-d0149c25],.mobile-media-row[data-v-d0149c25],.mobile-empty-state[data-v-d0149c25],.mobile-loading-state[data-v-d0149c25]{border:1px solid var(--smu-border);border-radius:var(--smu-mobile-radius);background:var(--smu-card-bg-strong)}.mobile-overview[data-v-d0149c25]{display:grid;gap:12px;padding:14px}.mobile-overview-head[data-v-d0149c25],.mobile-overview-stats[data-v-d0149c25],.mobile-capabilities[data-v-d0149c25],.mobile-section-heading[data-v-d0149c25],.mobile-media-row[data-v-d0149c25],.mobile-search-dock[data-v-d0149c25]{display:flex;align-items:center}.mobile-overview-head[data-v-d0149c25],.mobile-section-heading[data-v-d0149c25]{justify-content:space-between;gap:12px}.mobile-overview-label[data-v-d0149c25],.mobile-section-heading p[data-v-d0149c25],.mobile-media-copy small[data-v-d0149c25],.mobile-media-copy i[data-v-d0149c25]{color:var(--smu-text-muted);font-size:12px}.mobile-overview-head strong[data-v-d0149c25]{font-size:19px}.mobile-status-dot[data-v-d0149c25]{width:9px;height:9px;border-radius:50%;background:rgba(var(--v-theme-on-surface),.28)}.mobile-status-dot.active[data-v-d0149c25]{background:rgb(var(--v-theme-primary));box-shadow:0 0 0 5px rgba(var(--v-theme-primary),.12)}.mobile-overview-stats[data-v-d0149c25]{flex-wrap:wrap;gap:8px;color:var(--smu-text-muted);font-size:12px}.mobile-overview-stats span[data-v-d0149c25]:not(:last-child):after{margin-left:8px;color:var(--smu-border-strong);content:\"·\"}.mobile-overview-stats strong[data-v-d0149c25]{color:var(--smu-text)}.mobile-capabilities[data-v-d0149c25]{justify-content:space-between;padding-top:10px;border-top:1px solid var(--smu-border)}.mobile-capabilities span[data-v-d0149c25]{display:inline-flex;align-items:center;gap:4px;color:var(--smu-text-soft);font-size:12px}.mobile-capabilities .ready[data-v-d0149c25]{color:var(--smu-text)}.mobile-capabilities[data-v-d0149c25] .v-icon{color:var(--smu-text-soft);font-size:15px}.mobile-capabilities .ready[data-v-d0149c25] .v-icon{color:var(--smu-accent)}.mobile-quick-actions[data-v-d0149c25]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mobile-quick-actions button[data-v-d0149c25]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:62px;padding:10px;color:var(--smu-text);text-align:left}.mobile-quick-actions button>span[data-v-d0149c25]:not(.mobile-action-icon){font-size:13px;font-weight:600;line-height:1.4;text-wrap:balance}.mobile-action-icon[data-v-d0149c25]{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:var(--smu-accent-soft);color:var(--smu-accent)}.mobile-media-section[data-v-d0149c25]{display:grid;gap:8px}.mobile-section-heading h2[data-v-d0149c25]{margin:0;font-size:16px}.mobile-section-heading>div[data-v-d0149c25]{min-width:0}.mobile-section-heading p[data-v-d0149c25]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:3px 0 0}.mobile-section-heading>span[data-v-d0149c25]{color:var(--smu-text-muted);font-size:12px}.mobile-media-list[data-v-d0149c25]{display:grid;gap:8px}.mobile-media-row[data-v-d0149c25]{width:100%;gap:12px;padding:10px;color:var(--smu-text);text-align:left}.mobile-poster[data-v-d0149c25]{position:relative;flex:0 0 72px;width:72px;height:102px;overflow:hidden;border-radius:10px;background:var(--smu-poster-bg)}.mobile-poster img[data-v-d0149c25]{width:100%;height:100%;object-fit:cover}.mobile-poster>span[data-v-d0149c25]{display:grid;width:100%;height:100%;place-items:center;color:var(--smu-accent);font-size:11px}.mobile-poster em[data-v-d0149c25]{position:absolute;bottom:5px;left:5px;padding:2px 5px;border-radius:4px;background:#000000a3;color:#fff;font-size:10px;font-style:normal}.mobile-media-copy[data-v-d0149c25]{display:grid;min-width:0;flex:1;gap:4px}.mobile-media-copy strong[data-v-d0149c25]{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15px;line-height:1.3}.mobile-media-copy i[data-v-d0149c25]{width:max-content;max-width:100%;overflow:hidden;padding:3px 6px;border-radius:6px;background:var(--smu-card-bg-soft);font-style:normal;text-overflow:ellipsis;white-space:nowrap}.mobile-media-row[data-v-d0149c25]>.v-icon{color:var(--smu-text-soft)}.mobile-empty-state[data-v-d0149c25],.mobile-loading-state[data-v-d0149c25]{display:flex;justify-content:center;gap:10px;min-height:132px;align-items:center;padding:16px;color:var(--smu-text-muted);text-align:center}.mobile-load-more[data-v-d0149c25]{margin-top:4px}.mobile-search-dock[data-v-d0149c25]{position:fixed;z-index:8;right:max(var(--smu-mobile-edge),env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));left:max(var(--smu-mobile-edge),env(safe-area-inset-left));gap:4px;min-height:52px;padding:4px 5px 4px 10px;border:1px solid rgba(var(--v-theme-on-surface),.12);border-radius:999px;background:rgba(var(--v-theme-surface),.88);box-shadow:0 10px 28px #0000002e;-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}.mobile-search-dock[data-v-d0149c25]>*{min-width:0}.mobile-search-dock[data-v-d0149c25] input{text-overflow:ellipsis}.mobile-filter-sheet[data-v-d0149c25]{padding-bottom:max(12px,env(safe-area-inset-bottom))}.mobile-filter-options[data-v-d0149c25]{display:grid;gap:8px}@supports not (backdrop-filter: blur(1px)){.mobile-search-dock[data-v-d0149c25]{background:rgb(var(--v-theme-surface))}}.subtitle-upload-page[data-v-7534ea68]{min-height:100%;padding:24px;background:var(--smu-page-bg);color:var(--smu-text);font-family:LXGW WenKai Screen,\"Noto Serif SC\",PingFang SC,sans-serif}.root-tabs[data-v-7534ea68]{display:flex;gap:8px;margin-bottom:14px}.root-tabs button[data-v-7534ea68]{padding:9px 16px;border:1px solid var(--smu-border);border-radius:999px;background:var(--smu-card-bg);color:var(--smu-text-muted);font-weight:900}.root-tabs button.active[data-v-7534ea68]{border-color:var(--smu-border-active);background:var(--smu-card-bg-active);color:var(--smu-accent);box-shadow:inset 0 -3px 0 var(--smu-accent)}.media-stage[data-v-7534ea68],.episode-stage[data-v-7534ea68]{display:grid;gap:16px}@media(max-width:900px){.subtitle-upload-page[data-v-7534ea68]{padding:14px}}\n";
     if (!style.isConnected) document.head.appendChild(style);
   }
   const enabled = ref2(false);
@@ -8786,7 +8802,6 @@ function install(sdk) {
       return () => h(provider, { defaults }, { default: () => h(AppPage, { api, pluginId }) });
     }
   });
-  sdk.registerPage({ pluginId, route: "plugin-" + pluginId, title: "海拉鲁字幕大师", icon: "mdi-subtitles-outline", section: "tools", order: 48, component });
   sdk.registerContribution({ pluginId, slot: "plugin.statistics", key: "hyrule-overview", presentation: "dialog", component });
   sdk.registerEditor({
     domain: "plugin",
@@ -8799,6 +8814,7 @@ function install(sdk) {
       setup(props, { emit }) {
         const root = ref2(null);
         const saving = ref2(false);
+        const initialConfig = { ...props.modelValue };
         const close = () => {
           var _a, _b, _c;
           return (_c = (_b = (_a = root.value) == null ? void 0 : _a.closest(".standard-config-dialog")) == null ? void 0 : _b.querySelector(".standard-config-dialog-header .app-dialog-close")) == null ? void 0 : _c.click();
@@ -8818,7 +8834,7 @@ function install(sdk) {
         }
         return () => h("div", { ref: root, style: "min-width:0;grid-column:1/-1" }, [
           h(Config, {
-            initialConfig: props.modelValue,
+            initialConfig,
             saving: props.disabled || saving.value,
             onChange: (value) => emit("update:modelValue", value),
             onSave: save,

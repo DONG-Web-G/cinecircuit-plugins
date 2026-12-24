@@ -37,7 +37,6 @@ TIMELINE_VAD_MODES = {"webrtc", "rms"}
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "enabled": False,
-    "show_sidebar_nav": True,
     "rar_dependency_mode": "none",
     "rar_tool_path": DEFAULT_RAR_TOOL_PATH,
     "traditional_to_simplified": False,
@@ -235,7 +234,6 @@ def normalize_plugin_config(
 
     return {
         "enabled": bool(raw_config.get("enabled")),
-        "show_sidebar_nav": bool(raw_config.get("show_sidebar_nav", True)),
         "rar_dependency_mode": normalize_rar_dependency_mode(raw_config.get("rar_dependency_mode")),
         "rar_tool_path": normalize_text(raw_config.get("rar_tool_path")) or DEFAULT_RAR_TOOL_PATH,
         "online_providers": online_provider_ids,

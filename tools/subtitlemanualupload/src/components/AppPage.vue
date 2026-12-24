@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onUnmounted, onMounted, reactive, ref, watch } from 'vue'
 import '../styles/theme.css'
 import { createSubtitleManualUploadApi } from '../api/subtitleManualUploadApi'
 import { aiRestartSourceOptions, useAiTasks } from '../composables/useAiTasks'
@@ -845,7 +845,7 @@ onMounted(async () => {
   await loadStatus()
 })
 
-onBeforeUnmount(() => {
+onUnmounted(() => {
   stopAiPolling()
   stopTimelinePolling()
   stopHistoryTimelinePolling()

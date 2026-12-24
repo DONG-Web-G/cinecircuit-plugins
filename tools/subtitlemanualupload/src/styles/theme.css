@@ -76,3 +76,29 @@ body[data-theme='transparent'] {
   --smu-card-bg-soft: rgba(var(--v-theme-surface), var(--transparent-opacity-light, 0.18));
   --smu-card-bg-disabled: rgba(var(--v-theme-surface), var(--transparent-opacity-light, 0.16));
 }
+
+/* CC renders the editor inside its own dialog. Keep the host backdrop visible. */
+:root[data-theme="glass"] {
+  --smu-page-bg: transparent;
+  --smu-dialog-bg: var(--app-page-surface, rgb(22 23 25 / var(--app-glass-opacity, .68)));
+  --smu-dialog-bar-bg: rgb(22 23 25 / .38);
+  --smu-config-surface: rgb(22 23 25 / .38);
+  --smu-card-bg: rgb(255 255 255 / .05);
+  --smu-card-bg-strong: rgb(255 255 255 / .06);
+  --smu-card-bg-soft: rgb(255 255 255 / .04);
+  --smu-border: var(--app-border, rgb(255 255 255 / .16));
+  --smu-text: var(--app-text, #f3f5fb);
+  --smu-text-muted: var(--app-text-secondary, #c6cddb);
+  --smu-shadow: none;
+}
+
+:root[data-theme="glass"] .v-card.smu-settings-dialog {
+  background: var(--smu-dialog-bg);
+  backdrop-filter: blur(var(--app-glass-blur, 12px));
+}
+
+:root[data-theme="glass"] .subtitlemanualupload-config .v-card.config-card {
+  background: var(--smu-card-bg-strong);
+  color: var(--smu-text);
+  backdrop-filter: none;
+}

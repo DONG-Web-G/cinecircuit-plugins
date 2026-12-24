@@ -25,13 +25,17 @@ async function test(browser,width) {
     await page.addScriptTag({path:'node_modules/vue/dist/vue.global.prod.js'})
     await page.addScriptTag({path:'node_modules/vuetify/dist/vuetify.min.js'})
     await page.addStyleTag({path:'node_modules/vuetify/dist/vuetify.min.css'})
-    await page.evaluate(async script=>{
-      window.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__=Vue
+    await page.evaluate(async ([script,runtime])=>{
+      const vue=Object.fromEntries(runtime.map(name=>[name,Vue[name]]))
+      window.__CINECIRCUIT_PLUGIN_VUE_RUNTIME__=vue
       const mod=await import(URL.createObjectURL(new Blob([script],{type:'text/javascript'})))
       let root
       window.calls=[]
       mod.install({
-        vue:Vue,registerPage:p=>{root=p.component},registerEditor(){},registerContribution(){},
+        vue,registerPage(){throw Error('unexpected plugin page')},registerEditor(){},
+        registerContribution(p){
+          if(p.slot==='plugin.statistics' && p.presentation==='dialog')root=p.component
+        },
         ui:{notify:msg=>calls.push(msg.title)},
         request:async(path,options={})=>{
           if (path==='/plugins/')return {items:[]}
@@ -44,7 +48,7 @@ async function test(browser,width) {
       })
       Vue.createApp({render:()=>Vue.h(Vuetify.components.VApp,{},()=>Vue.h(root))})
         .use(Vuetify.createVuetify({theme:{defaultTheme:innerWidth<600?'light':'dark'}})).mount('#app')
-    },script)
+    },[script,require('./cc-vue.json')])
     await page.getByText(/星际旅人/).first().waitFor()
     const screenshot = name => page.screenshot({path:'/tmp/hyrule-'+name+'-'+width+'.png'})
     await page.waitForFunction(()=>calls.includes('status'))
@@ -54,7 +58,11 @@ async function test(browser,width) {
     await page.locator('[aria-label="插件设置"]').first().click()
     await page.getByText('基础设置',{exact:true}).first().waitFor()
     await page.waitForTimeout(400)
+    await page.evaluate(()=>{document.documentElement.dataset.theme='glass'})
+    assert.equal(await page.getByText('显示侧边栏入口').count(),0)
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.config-card')).backgroundColor.includes('0.06'))
     await screenshot('config')
+    await page.evaluate(()=>{delete document.documentElement.dataset.theme})
     await page.locator('[aria-label="保存配置"]').first().click()
     await page.waitForFunction(()=>calls.includes('patch'))
     await page.locator('[aria-label="保存配置"]').first().waitFor({state:'hidden'})
@@ -62,11 +70,25 @@ async function test(browser,width) {
     await page.locator('.v-dialog').first().waitFor()
     await page.locator('[aria-label="关闭队列"]').first().click()
     await page.locator('.v-dialog').first().waitFor({state:'hidden'})
+    if(width===390){
+      assert.equal(await page.getByText('资源筛选',{exact:true}).count(),0)
+      await page.locator('[title^="筛选："]').first().click()
+      await page.getByText('资源筛选',{exact:true}).waitFor()
+      await page.locator('.mobile-filter-options button').first().click()
+      await page.locator('.smu-bottom-dialog').waitFor({state:'hidden'})
+    }
     await page.getByText(/星际旅人/).first().click()
     await page.waitForFunction(()=>calls.includes('targets'))
     await page.waitForTimeout(350)
     await screenshot('detail')
-    if(width===390) await page.locator('[aria-label="批量上传字幕"]').first().click()
+    if(width===390){
+      assert.equal(await page.getByText('更多批量操作',{exact:true}).count(),0)
+      await page.locator('[aria-label="更多批量操作"]').first().click()
+      await page.getByText('更多批量操作',{exact:true}).waitFor()
+      await page.locator('[aria-label="关闭更多批量操作"]').click()
+      await page.locator('.smu-bottom-dialog').waitFor({state:'hidden'})
+      await page.locator('[aria-label="批量上传字幕"]').first().click()
+    }
     else await page.getByText('单集上传',{exact:true}).first().click()
     await page.locator('input[type=file]').last().setInputFiles({
       name:'Demo.chi.srt',mimeType:'application/x-subrip',

@@ -1,7 +1,7 @@
 {
   "id": "subtitlemanualupload",
   "name": "海拉鲁字幕大师",
-  "version": "0.1.109",
+  "version": "0.1.110",
   "description": "搜索本地电影和剧集，在线匹配或批量上传字幕，支持语言与格式排序、繁简转换、智能调轴、匹配历史和入库队列。",
   "icon": "mdi-subtitles-outline",
   "api_version": 2,
@@ -15,7 +15,6 @@
     "media_server:refresh"
   ],
   "capabilities": [
-    "plugin_page",
     "statistics_page",
     "subtitle_sidecar",
     "online_subtitle",
@@ -33,12 +32,6 @@
       {
         "key": "enabled",
         "label": "启用插件",
-        "default": true,
-        "input_type": "switch"
-      },
-      {
-        "key": "show_sidebar_nav",
-        "label": "显示侧边栏",
         "default": true,
         "input_type": "switch"
       },
@@ -422,13 +415,6 @@
     ]
   },
   "frontend_module": "frontend.js",
-  "navigation": {
-    "title": "海拉鲁字幕大师",
-    "icon": "mdi-subtitles-outline",
-    "section": "tools",
-    "order": 48,
-    "visibility_config_key": "show_sidebar_nav"
-  },
   "jobs": [
     {
       "name": "maintain",

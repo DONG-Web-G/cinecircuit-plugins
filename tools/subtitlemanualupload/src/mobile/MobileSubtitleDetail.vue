@@ -130,9 +130,13 @@ const bulkActionsOpen = ref(false)
       </div>
     </section>
 
-    <VBottomSheet v-model="bulkActionsOpen" inset>
+    <VDialog v-model="bulkActionsOpen" class="smu-bottom-dialog" max-width="580" transition="dialog-bottom-transition">
       <VCard class="mobile-bulk-sheet" rounded="t-xl">
-        <VCardTitle>更多批量操作</VCardTitle>
+        <VCardTitle class="smu-sheet-title">
+          <span>更多批量操作</span>
+          <VSpacer />
+          <VBtn icon="mdi-close" variant="text" aria-label="关闭更多批量操作" @click="bulkActionsOpen = false" />
+        </VCardTitle>
         <VCardText class="mobile-bulk-actions">
           <VBtn
             v-if="detail.aiEnabled"
@@ -187,7 +191,7 @@ const bulkActionsOpen = ref(false)
           </VBtn>
         </VCardText>
       </VCard>
-    </VBottomSheet>
+    </VDialog>
   </section>
 </template>
 

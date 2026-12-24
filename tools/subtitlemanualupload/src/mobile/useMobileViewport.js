@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onUnmounted, onMounted, ref } from 'vue'
 
 const MOBILE_QUERY = '(max-width: 899px)'
 
@@ -21,7 +21,7 @@ export function useMobileViewport(query = MOBILE_QUERY) {
     mediaQueryList.addListener(syncViewport)
   })
 
-  onBeforeUnmount(() => {
+  onUnmounted(() => {
     if (!mediaQueryList) return
     if (typeof mediaQueryList.removeEventListener === 'function') {
       mediaQueryList.removeEventListener('change', syncViewport)
