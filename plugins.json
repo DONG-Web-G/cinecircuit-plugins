@@ -3887,6 +3887,94 @@
         "readme": "plugins/hdhavensignin/README.md",
         "changelog": "plugins/hdhavensignin/CHANGELOG.md"
       }
+    },
+    {
+      "manifest": {
+        "id": "embyusermanager",
+        "name": "Emby 用户管理",
+        "version": "1.3.0",
+        "description": "管理 Emby 账号、权限和同名 CC 普通账号，查看订阅，审批 /emby_request 申请。CC 1.6.3 无原生登录和订阅创建前拦截接口。",
+        "icon": "mdi-account-group-outline",
+        "api_version": 2,
+        "entrypoint": "plugin:Plugin",
+        "permissions": [
+          "media_server:read",
+          "subscription:read",
+          "subscription:create",
+          "media:discover",
+          "notification:command",
+          "notification:send"
+        ],
+        "capabilities": [
+          "statistics_page",
+          "scheduled_task"
+        ],
+        "events": [],
+        "schedule_seconds": 0,
+        "config_schema": {
+          "fields": [
+            {
+              "key": "manage_cc",
+              "input_type": "switch",
+              "label": "允许管理同名 CC 普通账号",
+              "description": "允许修改启用状态、删除同名本地账号及清理其订阅。管理员受保护。",
+              "default": false
+            },
+            {
+              "key": "manage_emby",
+              "input_type": "switch",
+              "label": "允许修改 Emby 账号",
+              "description": "使用 CC 已启用的 Emby 连接。开启后管理员可创建、修改和删除账号及权限。",
+              "default": false
+            },
+            {
+              "key": "telegram_bot_token",
+              "input_type": "password",
+              "secret": true,
+              "label": "Telegram 审批专用 Bot Token",
+              "description": "可选。只使用独立机器人，勿复用 CC 正在收消息的机器人。审批人需绑定 CC 管理员账号。",
+              "default": ""
+            },
+            {
+              "key": "notification_enabled",
+              "input_type": "switch",
+              "label": "允许发送审批通知",
+              "default": true
+            }
+          ]
+        },
+        "frontend_module": "frontend.js",
+        "navigation": {
+          "title": "Emby 用户管理",
+          "icon": "mdi-account-group-outline",
+          "section": "tools",
+          "order": 39
+        },
+        "jobs": [
+          {
+            "name": "process",
+            "interval_seconds": 60,
+            "cron": "",
+            "events": [],
+            "manual": true,
+            "timeout_seconds": 110,
+            "coalesce": true
+          }
+        ],
+        "commands": [
+          {
+            "name": "emby_request",
+            "description": "申请订阅，示例 /emby_request movie 550 或 /emby_request tv 1399 1",
+            "category": "订阅"
+          }
+        ]
+      },
+      "package_url": "packages/embyusermanager-1.3.0-02bdf4b1ade90975.zip",
+      "sha256": "02bdf4b1ade909756601f610dbddd398d1062bd4fee5afd07d3151d23a54f121",
+      "documentation": {
+        "readme": "plugins/embyusermanager/README.md",
+        "changelog": "plugins/embyusermanager/CHANGELOG.md"
+      }
     }
   ]
 }
