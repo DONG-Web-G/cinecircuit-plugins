@@ -1,7 +1,7 @@
 {
   "id": "person-meta",
   "name": "演职人员刮削",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "刮削演职人员图片以及中文名称。",
   "icon": "mdi-account-star-outline",
   "api_version": 1,

@@ -127,6 +127,37 @@ const __DW2_CSS = `
 :root[data-theme=glass] .__P__-footr{color:rgb(var(--v-theme-primary))}
 `;
 
+function __dw2ScopeCss(css) {
+  const out = [];
+  let i = 0;
+  const scoped = (sel) => sel.split(",").map((s) => {
+    const t = s.trim();
+    if (!t) return t;
+    if (/^(\.dw2-root|\[data-dashboard-tile)/.test(t) || t.startsWith("@")) return t;
+    return ".dw2-root " + t;
+  }).join(",");
+  while (i < css.length) {
+    const open = css.indexOf("{", i);
+    if (open < 0) { out.push(css.slice(i)); break; }
+    const head = css.slice(i, open).trim();
+    let depth = 1, j = open + 1;
+    while (j < css.length && depth > 0) {
+      if (css[j] === "{") depth++;
+      else if (css[j] === "}") depth--;
+      j++;
+    }
+    const body = css.slice(open + 1, j - 1);
+    if (head.startsWith("@keyframes")) {
+      out.push(head + "{" + body + "}");
+    } else if (head.startsWith("@media") || head.startsWith("@container") || head.startsWith("@supports")) {
+      out.push(head + "{" + __dw2ScopeCss(body) + "}");
+    } else {
+      out.push(scoped(head) + "{" + body + "}");
+    }
+    i = j;
+  }
+  return out.join("");
+}
 function __dw2EnsureStyle(prefix, accent) {
   if (typeof document === "undefined") return;
   if (!document.getElementById("cc-dw2-grid-style")) {
@@ -139,7 +170,7 @@ function __dw2EnsureStyle(prefix, accent) {
   if (document.getElementById(id)) return;
   const el = document.createElement("style");
   el.id = id;
-  el.textContent = String(__DW2_CSS).split("__P__").join(prefix).split("__ACCENT__").join(accent || "59,130,246");
+  el.textContent = __dw2ScopeCss(String(__DW2_CSS).split("__P__").join(prefix).split("__ACCENT__").join(accent || "59,130,246"));
   document.head.appendChild(el);
 }
 const __dw2State = { items: [], ts: 0, inflight: null, subs: new Set(), bound: false };
@@ -162,12 +193,10 @@ function __dw2Refresh(sdk, force) {
 function __dw2BindGlobal(sdk) {
   if (__dw2State.bound || typeof window === "undefined") return;
   __dw2State.bound = true;
-  const kick = () => { __dw2Refresh(sdk, true); };
-  window.addEventListener("hashchange", kick);
-  window.addEventListener("focus", kick);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
-  const iv = setInterval(() => { if (typeof document === "undefined" || !document.hidden) __dw2Refresh(sdk, true); }, 12000);
-  if (iv && typeof iv.unref === "function") iv.unref();
+  // 不设常驻轮询定时器：只在页面切换（进入插件页/仪表盘）、插件列表被其他操作更新时刷新。
+  // 之前 12 秒 setInterval + focus/visibility 反复拉 /plugins/，手机停在设置页时会持续触发请求。
+  window.addEventListener("hashchange", () => { __dw2Refresh(sdk, true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) __dw2Refresh(sdk, true); });
 }
 function __dw2Gate(sdk, pluginId) {
   const on = sdk.vue.ref(false);
@@ -671,6 +700,9 @@ export function install(sdk) {
 
   const STATS_CSS = `
 .nix-dialog-card{height:780px!important;max-height:92dvh!important;flex:0 0 auto!important}
+:root[data-theme=glass] .nix-dialog-card{background:var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)))!important;border-color:var(--app-border,rgb(112 114 118 / .58))!important;color:var(--app-text,#e7edf6)!important;-webkit-backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%);backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(100%)}
+:root[data-theme=glass] .nix-card,:root[data-theme=glass] .nix-top{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+:root[data-theme=glass] .nix-table th{background:var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)))}
 @media (max-width:640px){.nix-dialog-card{height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;flex:0 0 auto!important}}
 .nix-root,.nix-root *{box-sizing:border-box}
 .nix-root{display:flex;flex-direction:column;gap:10px;height:auto;min-height:0;flex:1 1 0;color:rgb(var(--v-theme-on-surface));font-variant-numeric:tabular-nums}
@@ -699,9 +731,13 @@ export function install(sdk) {
 .nix-fact__label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:rgba(var(--v-theme-on-surface),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nix-fact__value{font-size:16px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nix-fact__hint{font-size:10px;color:rgba(var(--v-theme-on-surface),.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nix-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+.nix-bar{display:flex;flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
 .nix-bar__meta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:rgba(var(--v-theme-on-surface),.42)}
 .nix-bar__meta b{font-weight:600;color:rgba(var(--v-theme-on-surface),.62)}
+.nix-bar>*{flex:0 0 auto!important;min-width:0}
+.nix-bar>button{white-space:nowrap!important;width:auto!important}
+.nix-bar>button .v-btn__content{white-space:nowrap!important;flex:0 0 auto}
+.nix-bar .v-btn{flex-shrink:0!important;min-width:auto!important}
 .nix-grid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);grid-template-rows:minmax(0,1fr);gap:10px;align-items:stretch}
 .nix-grid>*{min-width:0;min-height:0}
 .nix-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
@@ -764,13 +800,17 @@ export function install(sdk) {
 .nix-empty{padding:22px 12px;text-align:center;color:rgba(var(--v-theme-on-surface),.62);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 auto;justify-content:center}
 .nix-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45;flex:0 0 auto;background:rgba(var(--v-theme-warning),.12);color:rgb(var(--v-theme-warning))}
 @media (max-width:860px){
-.nix-root{height:auto!important;flex:0 0 auto}
-.nix-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;flex:0 0 auto}
-.nix-col>.nix-card.nix-grow,.nix-col:first-child>.nix-card.nix-presc-wrap{flex:0 0 auto}
-.nix-scrollshell{flex:0 0 auto}
-.nix-presc-wrap .nix-scroll{max-height:200px}
-.nix-sites .nix-scroll{max-height:260px}
-.nix-records .nix-scroll{max-height:330px}
+.nix-root{height:auto!important;flex:0 0 auto;overflow:visible}
+.nix-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;flex:0 0 auto;height:auto!important}
+.nix-col{flex:0 0 auto;min-height:0}
+.nix-col>.nix-card,.nix-col>.nix-card.nix-grow,.nix-col:first-child>.nix-card.nix-presc-wrap{flex:0 0 auto!important;min-height:0;height:auto}
+.nix-col>.nix-card .nix-body{display:block!important;flex:0 0 auto!important;min-height:0!important}
+.nix-scrollshell{flex:0 0 auto!important;overflow:visible!important;min-height:0}
+.nix-scroll{overflow:visible!important;max-height:none!important;flex:0 0 auto!important}
+.nix-table{height:auto!important}
+.nix-table tbody{height:auto!important}
+.nix-thumbtrack{display:none}
+.nix-empty{flex:0 0 auto;min-height:0}
 }
 @media (max-width:640px){
 .nix-root{gap:8px}
@@ -1200,6 +1240,7 @@ export function install(sdk) {
     name: "NiStatistics",
     props: { context: { type: Object, required: false } },
     setup(props) {
+      try { ensureStyle(); } catch (e) {}
       const ui = sdk.ui.components;
       const tokens = sdk.ui.tokens;
       const VIcon = resolveComponent("VIcon");
@@ -1703,7 +1744,7 @@ export function install(sdk) {
                 ]),
               ]),
               h("main", {
-                style: { flex: "1 1 0", minHeight: 0, overflow: "hidden", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
+                style: { flex: "1 1 0", minHeight: 0, overflow: isMobile ? "auto" : "hidden", WebkitOverflowScrolling: "touch", padding: isMobile ? "10px 10px 12px" : "12px", display: "flex", flexDirection: "column" },
               }, [h("div", { class: "nix-root" }, body)]),
             ],
           })],
@@ -1712,6 +1753,7 @@ export function install(sdk) {
     },
   });
 
+  try { ensureStyle(); } catch (e) {}
   sdk.registerContribution({
     pluginId: PLUGIN_ID,
     slot: "plugin.statistics",
