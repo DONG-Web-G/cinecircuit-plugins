@@ -1,8 +1,8 @@
 {
   "id": "embyusermanager",
   "name": "Emby 用户管理",
-  "version": "1.3.0",
-  "description": "管理 Emby 账号、权限和同名 CC 普通账号，查看订阅，审批 /emby_request 申请。CC 1.6.3 无原生登录和订阅创建前拦截接口。",
+  "version": "1.3.1",
+  "description": "管理 Emby 账号、媒体库权限与同名 CC 普通账号，查看订阅并审批 /emby_request 申请。",
   "icon": "mdi-account-group-outline",
   "api_version": 2,
   "entrypoint": "plugin:Plugin",
@@ -21,6 +21,7 @@
   "events": [],
   "schedule_seconds": 0,
   "config_schema": {
+    "editor_width": 960,
     "fields": [
       {
         "key": "manage_cc",
@@ -53,12 +54,6 @@
     ]
   },
   "frontend_module": "frontend.js",
-  "navigation": {
-    "title": "Emby 用户管理",
-    "icon": "mdi-account-group-outline",
-    "section": "tools",
-    "order": 39
-  },
   "jobs": [
     {
       "name": "process",

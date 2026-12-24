@@ -47,6 +47,7 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         self.a = Accounts.__new__(Accounts)
         self.a.config = normalize({"subscribe_approval_enabled": True})
         self.a.store = Store()
+        self.a.revision = 0
         self.a.context = NS(
             config={},
             owner_user_id=1,
@@ -131,6 +132,24 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(servers([dict(row, enabled=False)]))
         with self.assertRaises(Problem):
             servers([row, row])
+
+    def test_config_only_reports_whether_bot_is_configured(self):
+        self.a.options["telegram_bot_token"] = "private-value"
+        self.a.options["unrelated"] = "private-value"
+        public = self.a.editor_options()
+        self.assertTrue(public["telegram_bot_token_configured"])
+        self.assertNotIn("private-value", json.dumps(public))
+
+    def test_settings_cannot_overwrite_newer_list_changes(self):
+        old = self.a.policy_snapshot()
+        self.a.change_list(
+            {"username": "Alice", "list_type": "whitelist", "action": "add"}
+        )
+        with self.assertRaisesRegex(Problem, "重新打开"):
+            self.a.save(old)
+        self.assertEqual(self.a.store.get("policy")["whitelist"], ["Alice"])
+        self.assertEqual(self.a.policy_snapshot()["revision"], 1)
+        self.assertNotIn("revision", self.a.store.get("policy"))
 
     async def test_create_copy_policy_and_password(self):
         self.client.users.return_value = []

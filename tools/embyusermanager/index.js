@@ -1,3 +1,4 @@
+import Config from './Config.vue'
 import AppPage from './AppPage.vue'
 
 const pluginId = 'embyusermanager'
@@ -14,6 +15,11 @@ export function install(sdk) {
   const endpoint = path => '/plugins/' + pluginId + '/api/' +
     path.replace(/^plugin\/[^/]+\//, '').replace(/[/-]/g, '_')
   const api = {
+    saveOptions(config) {
+      return sdk.request('/plugins/' + pluginId, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }),
+      })
+    },
     get(path, { params } = {}) {
       return sdk.request(endpoint(path) + (params ? '?' + new URLSearchParams(params) : ''), { method: 'GET' })
     },
@@ -35,7 +41,19 @@ export function install(sdk) {
       return () => h(provider, { defaults }, { default: () => h(AppPage, { api, pluginId }) })
     },
   })
-  sdk.registerPage({ pluginId, route: 'plugin-' + pluginId, title: 'Emby 用户管理',
-    icon: 'mdi-account-group-outline', section: 'tools', order: 39, component })
-  sdk.registerContribution({ pluginId, slot: 'plugin.statistics', key: 'embyusermanager-overview', component })
+  sdk.registerContribution({
+    pluginId, slot: 'plugin.statistics', key: 'embyusermanager-overview',
+    presentation: 'dialog', component,
+  })
+  sdk.registerEditor({
+    domain: 'plugin', key: pluginId,
+    component: defineComponent({
+      name: 'EmbyConfigEditor',
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        provide('cc:toast', toast)
+        return () => h(Config, { ...attrs, api })
+      },
+    }),
+  })
 }

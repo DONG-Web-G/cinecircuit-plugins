@@ -26,16 +26,36 @@ async function check(browser, width) {
       stats:{cc_registered_count:1},approvals:[{id:'r1',status:'pending',username:'Alice',type:'电影',title:'Demo'}]}
     window.calls = []
     window.notes = []
-    let root
+    let root, editor
+    overview.config = {enabled:true, allow_emby_admin:true, allow_mode:'all',
+      whitelist:[], blacklist:[], allowed_servers:[], subscribe_approval_enabled:false,
+      approval_notify_telegram:true, approval_tg_chat_id:'', approval_bypass_users:[], revision:3}
     mod.install({
       vue:Vue, ui:{notify:m => notes.push(m)},
-      registerPage(p){root=p.component},
-      registerContribution(c){if (c.slot !== 'plugin.statistics') throw Error('bad slot')},
+      registerPage(){throw Error('standalone page is forbidden')},
+      registerEditor(e){
+        if(e.domain!=='plugin'||e.key!=='embyusermanager') throw Error('bad editor')
+        editor=e.component
+      },
+      registerContribution(c){
+        if(c.slot !== 'plugin.statistics' || c.presentation !== 'dialog') throw Error('bad slot')
+        root=c.component
+      },
       async request(url,opts) {
         const action=url.split('?')[0].split('/').pop()
         const body=opts.body && JSON.parse(opts.body)
         calls.push({action,body,url})
+        if (url==='/plugins/embyusermanager' && opts.method==='PATCH') {
+          window.savedOptions=body.config
+          return {id:'embyusermanager'}
+        }
         if (!url.startsWith('/plugins/embyusermanager/api/')) throw Error(url)
+        if (action==='config') {
+          if (body) overview.config={...body,revision:body.revision+1}
+          const data=structuredClone(overview.config)
+          if (!body) data.cc_options=window.savedOptions || Vue.toRaw(options.value)
+          return {success:true,data}
+        }
         if (action==='overview') return {success:true,data:overview}
         if (action==='emby_user') return {success:true,data:{username:'Alice',user_id:'abc',policy:acc}}
         if (action==='user_subscribes') return {success:true,data:[{name:'Example movie',type:'电影',id:'m1'}]}
@@ -44,12 +64,73 @@ async function check(browser, width) {
         return {success:true,data:{}}
       }
     })
-    Vue.createApp({render:()=>Vue.h(Vuetify.components.VApp,{},()=>Vue.h(root))})
-      .use(Vuetify.createVuetify()).mount('#app')
+    const {h,ref}=Vue
+    const {VApp,VDialog,VCard,VCardText,VForm}=Vuetify.components
+    const config=ref(true), stats=ref(false)
+    const options=ref({manage_emby:false,manage_cc:false,notification_enabled:true,
+      telegram_bot_token:'',telegram_bot_token_configured:true,telegram_bot_token_clear:false})
+    Vue.createApp({render:()=>h(VApp,{},()=>[
+      h('section',{class:'installed-section'},[
+        h('button',{class:'plugin-library-card__card-action','aria-label':'查看 Emby 用户管理 数据统计',
+          onClick:()=>stats.value=true},'数据统计'),
+        h('button',{onClick:()=>config.value=true},'打开配置')
+      ]),
+      h(VDialog,{modelValue:config.value,width:960,scrollable:true,fullscreen:innerWidth<600,transition:false},
+        ()=>h(VCard,{class:'standard-config-dialog'},()=>[
+          h('header',{class:'standard-config-dialog-header'},[
+            h('button',{class:'app-dialog-close',onClick:()=>config.value=false},'CC 关闭')]),
+          h(VCardText,{class:'standard-config-dialog-content'},()=>h(VForm,{class:'plugin-config-form'},
+            ()=>config.value ? h(editor,{modelValue:options.value,'onUpdate:modelValue':v=>options.value=v}):null)),
+          h('footer',{class:'standard-config-dialog-actions'},'CC 保存'),
+        ])),
+      h(VDialog,{modelValue:stats.value,width:1160,scrollable:true,fullscreen:innerWidth<600,transition:false},
+        ()=>h(VCard,{class:'statistics-dialog'},()=>[
+          h('header','Emby 用户管理 · 数据统计'),h(VCardText,{},()=>stats.value?h(root):null)
+        ]))
+    ])}).use(Vuetify.createVuetify({theme:{defaultTheme:'dark'}})).mount('#app')
   },script)
   const click = text => page.getByText(text,{exact:true}).first().click()
-  const dialog = page.locator('.v-dialog .v-card')
+  const dialog = page.locator('.v-dialog .emby-dialog')
   const close = async () => { await dialog.locator('.emby-dialog__header button').click(); await dialog.waitFor({state:'hidden'}) }
+  const form = page.locator('.emby-config')
+  const whitelist = form.locator('textarea:not([readonly])').first()
+  await whitelist.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  if (process.env.CC_SCREEN) await page.screenshot({path:process.env.CC_SCREEN+'config'+width+'.png'})
+  assert.equal(await form.locator('.v-switch').count(),4)
+  assert.equal(await page.locator('.standard-config-dialog-actions').isVisible(),false)
+  assert.ok(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.querySelector('.emby-config__footer').getBoundingClientRect().bottom<=innerHeight+1))
+  await whitelist.fill('do not save')
+  await click('取消')
+  await click('打开配置')
+  await whitelist.waitFor()
+  assert.equal(await whitelist.inputValue(),'')
+  await whitelist.fill('Alice，Bob\nAlice')
+  await form.locator('.v-switch input').nth(2).check({force:true})
+  await click('保存')
+  await form.waitFor({state:'hidden'})
+  const saved = await page.evaluate(()=>calls.find(c=>c.action==='config' && c.body).body)
+  assert.deepEqual(saved.whitelist,['Alice','Bob'])
+  assert.equal(saved.revision,3)
+  assert.equal(saved.subscribe_approval_enabled,true)
+  assert.ok(!('telegram_bot_token' in saved) && !('cc_options' in saved))
+  await click('打开配置')
+  await whitelist.waitFor()
+  assert.equal(await whitelist.inputValue(),'Alice, Bob')
+  await click('CC 设置')
+  await form.locator('.v-switch input').nth(1).check({force:true})
+  await click('保存')
+  await form.waitFor({state:'hidden'})
+  const options = await page.evaluate(()=>savedOptions)
+  assert.equal(options.manage_emby,true)
+  assert.equal(options.telegram_bot_token_clear,false)
+  assert.ok(!('whitelist' in options))
+  await click('打开配置')
+  await whitelist.waitFor()
+  await click('CC 设置')
+  assert.ok(await form.locator('.v-switch input').nth(1).isChecked())
+  await click('查看用户与审批')
+  await page.locator('.statistics-dialog .emby-page').waitFor()
   await page.getByText('Alice',{exact:true}).waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2))
   if (process.env.CC_SCREEN) await page.screenshot({path:process.env.CC_SCREEN + width + '.png'})
@@ -80,7 +161,7 @@ async function check(browser, width) {
   const calls = await page.evaluate(() => window.calls)
   assert.equal(calls.find(c=>c.action==='emby_user_update').body.cc_user_id,8)
   assert.equal(calls.find(c=>c.action==='approval_action').body.request_id,'r1')
-  assert.equal(calls.find(c=>c.action==='config').body.subscribe_approval_enabled,true)
+  assert.equal(calls.filter(c=>c.action==='config' && c.body).at(-1).body.revision,4)
   assert.equal((await page.evaluate(() => notes)).filter(n=>n.tone==='error').length,0)
   assert.deepEqual(errors,[])
   console.log('UI OK',width,calls.length)

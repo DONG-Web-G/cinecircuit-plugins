@@ -71,7 +71,12 @@ class Plugin(PluginBase):
             if action == "overview":
                 return ok(await accounts.overview(queue.public()))
             if action == "config":
-                return ok(accounts.config)
+                return ok(
+                    {
+                        **accounts.policy_snapshot(),
+                        "cc_options": accounts.editor_options(),
+                    }
+                )
             if action == "approvals":
                 return ok(queue.public())
             if action == "emby_user":

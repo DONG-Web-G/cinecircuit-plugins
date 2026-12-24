@@ -52,6 +52,7 @@ interface HostToast {
 }
 
 interface PluginConfig {
+  revision?: number
   enabled: boolean
   allow_mode: 'all' | 'whitelist' | 'blacklist'
   whitelist: string[]
@@ -353,6 +354,7 @@ async function fetchOverview() {
     for (const message of res.data.errors || []) notifyError(message)
     if (res.data) {
       config.value = {
+        revision: res.data.config?.revision,
         enabled: Boolean(res.data.config?.enabled ?? true),
         allow_mode: res.data.config?.allow_mode || 'all',
         whitelist: res.data.config?.whitelist || [],

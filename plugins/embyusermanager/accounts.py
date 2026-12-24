@@ -119,13 +119,31 @@ class Accounts:
         self.cc = ConfigService()
         self.store = context.state.scoped("emby_users")
         self.options = context.config
-        self.config = normalize(self.store.get("policy", {}))
+        record = self.store.get_record("policy") or {}
+        self.revision = record.get("version", 0)
+        self.config = normalize(record.get("value", {}))
+
+    def policy_snapshot(self):
+        return {**self.config, "revision": self.revision}
+
+    def editor_options(self):
+        return {
+            "manage_cc": self.options.get("manage_cc") is True,
+            "manage_emby": self.options.get("manage_emby") is True,
+            "notification_enabled": self.options.get("notification_enabled", True),
+            "telegram_bot_token_configured": bool(
+                self.options.get("telegram_bot_token")
+            ),
+        }
 
     def save(self, values):
+        if values.get("revision", self.revision) != self.revision:
+            raise Problem("准入与审批策略已更改，请重新打开配置后再保存")
         policy = normalize({**self.config, **values})
-        self.store.set("policy", policy)
+        record = self.store.set("policy", policy, expected_version=self.revision)
+        self.revision = record["version"]
         self.config = policy
-        return policy
+        return self.policy_snapshot()
 
     def change_list(self, data):
         name = username(data.get("username"))
@@ -241,7 +259,7 @@ class Accounts:
         return {
             "users": users,
             "servers": instances,
-            "config": cfg,
+            "config": self.policy_snapshot(),
             "approvals": approvals,
             "errors": errors,
             "manage_cc": self.options.get("manage_cc") is True,
