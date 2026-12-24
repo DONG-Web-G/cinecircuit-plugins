@@ -3984,7 +3984,7 @@
       "manifest": {
         "id": "barkmsg",
         "name": "Bark消息通知",
-        "version": "1.4.0",
+        "version": "1.4.1",
         "description": "支持使用Bark发送消息通知。",
         "icon": "mdi-bell-outline",
         "api_version": 1,
@@ -4020,20 +4020,23 @@
               "input_type": "text",
               "label": "服务器",
               "placeholder": "https://api.day.app",
-              "default": "https://api.day.app"
+              "default": "https://api.day.app",
+              "description": "填写基础地址，插件会追加 /push；自建服务请使用可信的 HTTPS 地址"
             },
             {
               "key": "params",
               "input_type": "text",
               "label": "附加参数",
-              "placeholder": "",
-              "default": ""
+              "placeholder": "如 group=CC&sound=bell&level=active",
+              "default": "",
+              "description": "可留空；特殊字符请做 URL 编码。title、body、device_key 由插件自动填入"
             },
             {
               "key": "apikey",
               "input_type": "textarea",
               "label": "密钥",
               "placeholder": "每行一个用户密钥",
+              "description": "每行一个 Bark 设备密钥。保存后不回显明文，点输入框末尾的眼睛图标可查看并编辑",
               "secret": true,
               "default": "",
               "rows": 5
@@ -4093,8 +4096,8 @@
           "icon": "mdi-bell-outline"
         }
       },
-      "package_url": "packages/barkmsg-1.4.0-155b57ef735aebdb.zip",
-      "sha256": "155b57ef735aebdb25d76fafd1d9349995c523e2ac0f22e7a18462a032278565",
+      "package_url": "packages/barkmsg-1.4.1-0cc12be55594128c.zip",
+      "sha256": "0cc12be55594128c516998c50ff2bcea2e734901b53dcff22d78cc16c2939b3f",
       "documentation": {
         "readme": "plugins/barkmsg/README.md",
         "changelog": "plugins/barkmsg/CHANGELOG.md"

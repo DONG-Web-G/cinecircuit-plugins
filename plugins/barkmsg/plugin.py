@@ -62,12 +62,29 @@ def _endpoint(server: str) -> str:
     raise BarkError("请填写有效的 HTTP(S) 服务器地址")
 
 
+def _selected_types(value: Any) -> list[str]:
+    """Normalize ``msgtypes`` to a list of option values.
+
+    CC normally stores it as a list of strings, but older or hand-edited configs
+    may hold a single string; treating a string as an iterable would turn the
+    membership test into a substring match, so wrap it explicitly.
+    """
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
 def _accept(message: Mapping[str, Any], config: Mapping[str, Any]) -> bool:
+    # ``channel``/``target`` are not produced by CC's envelope (kept from the
+    # MoviePilot port as a guard against accidentally forwarding targeted
+    # messages that another channel already owns).
     if not config.get("enabled") or message.get("channel") or message.get("target"):
         return False
     kind = message.get("notification_type") or message.get("type")
     name = str(getattr(kind, "name", kind) or "").strip().casefold()
-    selected = config.get("msgtypes")
+    selected = _selected_types(config.get("msgtypes"))
     return not name or not selected or _TYPES.get(name, "Other") in selected
 
 
@@ -95,7 +112,7 @@ async def _send(context: PluginContext, title: str, body: str) -> int:
     )
     if not all(isinstance(value, str) for value in (server, apikey, params)):
         raise BarkError("服务器、密钥和附加参数必须是文本")
-    keys = apikey.split()
+    keys = list(dict.fromkeys(apikey.split()))
     if not keys:
         raise BarkError("请填写 Bark 密钥")
     url = _endpoint(server)
@@ -126,6 +143,8 @@ async def _send(context: PluginContext, title: str, body: str) -> int:
             )
     except TimeoutError:
         raise BarkError("Bark 投递超时，部分设备可能已收到消息") from None
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, OSError):
+        raise BarkError("Bark 请求失败，请查看插件日志") from None
     count = sum(counts)
     if count != len(keys):
         raise BarkError(f"Bark 消息发送失败，成功 {count}/{len(keys)}，请查看插件日志")
@@ -166,10 +185,16 @@ class BarkMsg(PluginBase):
     async def handle_api(
         self, request: PluginApiRequest, context: PluginContext
     ) -> dict[str, Any]:
-        if request.action != "test" or request.method != "POST":
+        action = str(getattr(request, "action", "") or "").strip().casefold()
+        method = str(getattr(request, "method", "GET") or "GET").upper()
+        if action != "test":
+            # CC maps KeyError to 404, distinguishing unknown actions from
+            # malformed calls to a known action.
             raise KeyError("未知的 Bark 操作")
+        if method != "POST":
+            raise ValueError("测试操作仅支持 POST 请求")
         result = await self.run(context)
         return {
             "success": result["status"] == "completed",
-            "message": result.get("message") or result.get("reason"),
+            "message": result.get("message") or result.get("reason") or "",
         }

@@ -8,7 +8,8 @@ const styles = `
 @media (min-width:960px) {
   .barkmsg-form .barkmsg-switches {grid-template-columns:repeat(2,minmax(0,1fr))}
   .barkmsg-form .barkmsg-server {grid-template-columns:repeat(3,minmax(0,1fr))}
-}`;
+}
+.barkmsg-form .barkmsg-help {margin:-16px 0 0;font-size:12px;line-height:1.45;color:rgba(var(--v-theme-on-surface),.62)}`;
 
 export function install(sdk) {
   const { defineComponent, h, onMounted, onUnmounted, ref, resolveComponent } = sdk.vue;
@@ -29,18 +30,29 @@ export function install(sdk) {
       let dialog;
       let active = true;
       let editingSavedKey = false;
+      let revealed = false;
 
       function applySaved(config) {
         if (!active) return;
         editingSavedKey = false;
+        revealed = false;
         update({ ...config, apikey: "", apikey_clear: false, run_once: false });
       }
 
       async function reveal() {
         if (busy.value) return;
+        // Toggle back to the masked state without re-reading, so a second
+        // click never overwrites edits the user made after revealing.
+        if (revealed) {
+          revealed = false;
+          editingSavedKey = false;
+          update({ apikey: "", apikey_clear: false });
+          return;
+        }
         busy.value = true;
         try {
           const result = await sdk.request(base + "/config/secret/apikey", { cache: "no-store" });
+          revealed = true;
           editingSavedKey = true;
           if (active) update({ apikey: result.value });
         } catch {
@@ -55,9 +67,11 @@ export function install(sdk) {
       async function onSave(event) {
         if (!event.target.closest(".app-save-button")) return;
         if (!busy.value && !props.modelValue.run_once) return;
+        // When the form is disabled or a test is already in flight, let CC
+        // handle the click instead of swallowing the save.
+        if (busy.value || props.disabled) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (busy.value || props.disabled) return;
         busy.value = true;
         let saved = false;
         try {
@@ -125,18 +139,20 @@ export function install(sdk) {
           ]),
           h("div", { class: "barkmsg-row barkmsg-server" }, [
             input("VTextField", "server", { placeholder: fields.server.placeholder }),
-            input("VTextField", "params", { placeholder: "" }),
+            input("VTextField", "params", { placeholder: fields.params.placeholder }),
             input("VTextarea", "apikey", {
               rows: 5, autocomplete: "off", spellcheck: false,
               placeholder: savedKey ? "已保存，留空保留原密钥" : fields.apikey.placeholder,
               persistentPlaceholder: !!savedKey,
-              ...(savedKey ? { appendInnerIcon: "mdi-eye-outline", "onClick:appendInner": reveal } : {}),
+              ...(savedKey || revealed ? { appendInnerIcon: revealed ? "mdi-eye-off-outline" : "mdi-eye-outline", "onClick:appendInner": reveal } : {}),
               "onUpdate:modelValue": value => {
                 const empty = !value?.trim();
                 update({ apikey: empty ? "" : value, apikey_clear: editingSavedKey && empty });
               },
             }),
           ]),
+          h("p", { class: "barkmsg-help" },
+            "密钥每行一个 Bark 设备密钥；保存后不回显明文，点输入框末尾的眼睛图标可查看并编辑。附加参数可留空，特殊字符请做 URL 编码。"),
           input("VSelect", "msgtypes", {
             items: fields.msgtypes.options, itemTitle: "label", itemValue: "value",
             multiple: true, chips: true,
