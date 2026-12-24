@@ -25,7 +25,7 @@ from __future__ import annotations
 import html
 import re
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from xml.etree import ElementTree as ET
 
 from .norm import first_num

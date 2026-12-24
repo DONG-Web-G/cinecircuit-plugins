@@ -140,8 +140,8 @@ async def main():
     assert page["total"]["upload"] == "184.59 TB", page["total"]
     assert page["total"]["download"] == "9.91 TB", page["total"]
     assert len(page["sites"]) == 2 and page["sites"][0]["ratio"] == "19.429"
-    assert page["today_upload"]["items"][0]["name"] == "馒头" and page["today_upload"]["total_gb"] > 0
-    assert page["today_download"]["total_gb"] > 0
+    # No prior snapshot, so lifetime totals are not daily increments.
+    assert page["today_upload"] == page["today_download"] == {"items": [], "total_gb": 0}
 
     # 3) yesterday snapshot for delta / inc notify
     st["day:" + yesterday] = {"date": yesterday, "saved_at": yesterday + " 23:59:00", "sites": [
@@ -159,6 +159,9 @@ async def main():
     print(text)
     assert "【汇总】" in text and "【馒头】" in text and "上传量：3.09 TB" in text, text
     assert "下载量：430.08 GB" in text, text
+    page = (await plugin.handle_api(PluginApiRequest(action="page", method="GET"), ctx2))["data"]
+    assert page["today_upload"]["items"][0]["name"] == "馒头"
+    assert page["today_download"]["total_gb"] == 430.08
     assert "观众" not in text  # no delta for the second site
 
     # 4) all notify shows full totals including both sites
@@ -173,7 +176,7 @@ async def main():
     notif4 = FakeNotifications(skipped=True)
     ctx4 = FakeContext({"enabled": True, "notify_type": "all", "notification_enabled": False}, notifications=notif4)
     res = await plugin.run(ctx4)
-    assert res["notified"] is False and res["notify_skipped"] == "disabled", res
+    assert res["notified"] is False and res["notify_disabled"] is True and not notif4.sent, res
 
     # 6) scheduled while disabled -> skipped
     res = await plugin.run(FakeContext({"enabled": False}, trigger="scheduled"))
@@ -203,7 +206,7 @@ async def main():
 
     # 10) normalization
     cfg = sd._normalize_config({"dashboard_type": "bad", "notify_type": "weird", "cron": ""})
-    assert cfg["dashboard_type"] == "today" and cfg["notify_type"] == "" and cfg["cron"] == "59 23 * * *"
+    assert cfg["dashboard_type"] == "today" and cfg["notify_type"] == "" and cfg["cron"] == "0 */6 * * *"
     print("SITEDAILYSTATISTIC OK")
 
 

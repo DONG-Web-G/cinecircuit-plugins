@@ -1178,9 +1178,9 @@ class DebugMixin:
                 _qs: Dict[str, Any] = {}
                 if "?" in _p:
                     _p, _raw = _p.split("?", 1)
-                    for _kv in _raw.split("&"):
-                        if "=" in _kv:
-                            _k, _v = _kv.split("=", 1)
+                    for pair in _raw.split("&"):
+                        if "=" in pair:
+                            _k, _v = pair.split("=", 1)
                             _qs[_k] = _v
                 if hash:
                     _qs["hash"] = str(hash)

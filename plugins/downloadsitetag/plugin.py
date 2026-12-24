@@ -785,20 +785,22 @@ class DownloadSiteTagPlugin(PluginBase):
             stats["categories_set"] += 1
 
     async def _del_unused_qb(self, client: Any, torrents: Optional[List[Dict[str, Any]]] = None) -> int:
-        if not torrents:
+        if torrents is None:
             response = await self._qb_request(client, "GET", "/api/v2/torrents/info")
-            try:
-                fresh = response.json()
-            except Exception:  # noqa: BLE001
-                fresh = []
-            torrents = [t for t in (fresh if isinstance(fresh, list) else []) if isinstance(t, dict)]
+            torrents = response.json()
+        # 不完整的清单无法证明任何标签未被使用，尤其不能把请求失败当成空下载器。
+        if not isinstance(torrents, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("tags"), str) for item in torrents
+        ):
+            raise ValueError("qB 任务标签清单不完整，已取消清理")
+        if not torrents:
+            return 0
         response = await self._qb_request(client, "GET", "/api/v2/torrents/tags")
-        try:
-            all_tags = response.json()
-        except Exception:  # noqa: BLE001
-            return 0
-        if not isinstance(all_tags, list) or not all_tags:
-            return 0
+        all_tags = response.json()
+        if not isinstance(all_tags, list) or not all(
+            isinstance(tag, str) and tag.strip() and "," not in tag for tag in all_tags
+        ):
+            raise ValueError("qB 标签列表无效，已取消清理")
         used: set = set()
         for torrent in torrents:
             raw = str(torrent.get("tags") or "")
@@ -829,7 +831,8 @@ class DownloadSiteTagPlugin(PluginBase):
             await adapter.authenticate(client)
             response = await self._qb_request(client, "GET", "/api/v2/torrents/info")
             torrents = response.json()
-            torrents = [t for t in (torrents if isinstance(torrents, list) else []) if isinstance(t, dict)]
+            if not isinstance(torrents, list) or not all(isinstance(t, dict) for t in torrents):
+                raise ValueError("qB 任务列表无效")
             torrents.sort(key=lambda t: float(t.get("added_on") or 0))
             stats["torrents"] = len(torrents)
             indexers = {self._generate_site_tag(name, cfg) for name in site_names} | {"JackettIndexers"}
@@ -1072,7 +1075,10 @@ class DownloadSiteTagPlugin(PluginBase):
         }
         record = {"time": now, "trigger": trigger, "downloaders": per_downloader, "errors": errors, **totals}
         self._save_last_run(context, record)
-        return {"status": "completed", "downloaders": len(per_downloader), **totals, "errors": errors}
+        status = "completed"
+        if errors:
+            status = "partial" if totals["tagged"] or any(not row["errors"] for row in per_downloader) else "failed"
+        return {"status": status, "downloaders": len(per_downloader), **totals, "errors": errors}
 
     def _save_last_run(self, context: PluginContext, record: Dict[str, Any]) -> None:
         try:

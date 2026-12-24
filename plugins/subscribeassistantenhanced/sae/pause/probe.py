@@ -163,13 +163,13 @@ class PausedProbeCoordinator:
             data[sid] = task
             return data
 
-        self._update("subscribes", updater)
         with self._lock:
+            self._update("subscribes", updater)
             generation = self._generation
             old_timer = self._timers.pop(sid, None)
             if old_timer and getattr(old_timer, "cancel", None):
                 old_timer.cancel()
-            timer = self._timer_factory(delay, lambda: self._execute(sid, generation))
+            timer = self._timer_factory(delay, lambda: self._execute(sid, generation, timer))
             self._timers[sid] = timer
         timer.start()
         run_text = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(run_at))
@@ -178,40 +178,40 @@ class PausedProbeCoordinator:
             f"预计时间 {run_text}，原因={reason}"
         )
 
-    def _execute(self, sid: str, generation: int):
-        """Timer 回调：执行前复核状态，满足条件时调用主程序单订阅搜索。"""
-        stale_generation = False
+    def _execute(self, sid: str, generation: int, timer):
+        """已取消或被同一订阅的新定时器替换的回调不得执行或清除新调度。"""
+        def current() -> bool:
+            return generation == self._generation and self._timers.get(sid) is timer
+
+        with self._lock:
+            if not current():
+                return
+        subscribe = None
+        cleanup_last = False
         try:
             subscribe = self._subscribe_oper.get(sid) if self._subscribe_oper else None
-            cleanup_last = False
             skip_reason = self._preflight_skip_reason(sid, subscribe, generation)
             if skip_reason:
                 logger.info(f"暂停补搜：{format_subscribe_label(subscribe, sid)} 执行前跳过：{skip_reason}")
-                if skip_reason == "调度已失效":
-                    stale_generation = True
-                    return
-                if subscribe:
-                    cleanup_last = skip_reason in {
-                        "配置已关闭", "未配置补搜场景", "暂停满天数为 0", "当前原因未配置", "暂停原因变化"
-                    }
-                    self._pause_manager.clear_probe_schedule(subscribe, include_last=cleanup_last)
-                else:
-                    self._clear_probe_schedule_by_sid(sid, include_last=False)
+                cleanup_last = skip_reason in {
+                    "配置已关闭", "未配置补搜场景", "暂停满天数为 0", "当前原因未配置", "暂停原因变化"
+                }
                 return
+            with self._lock:
+                if not current():
+                    return
             logger.info(f"暂停补搜：{format_subscribe(subscribe)} 开始执行单订阅搜索")
             self._subscribe_chain.search(sid=subscribe.id)
         except Exception as err:
             logger.error(f"暂停补搜：订阅 {sid} 执行失败，本次已计入间隔：{err}", exc_info=True)
         finally:
             with self._lock:
-                self._timers.pop(sid, None)
-            if stale_generation:
-                return
-            subscribe = self._subscribe_oper.get(sid) if self._subscribe_oper else None
-            if subscribe:
-                self._pause_manager.clear_probe_schedule(subscribe, include_last=False)
-            else:
-                self._clear_probe_schedule_by_sid(sid, include_last=False)
+                if current():
+                    self._timers.pop(sid, None)
+                    if subscribe:
+                        self._pause_manager.clear_probe_schedule(subscribe, include_last=cleanup_last)
+                    else:
+                        self._clear_probe_schedule_by_sid(sid, include_last=False)
 
     def _clear_probe_schedule_by_sid(self, sid: str, include_last: bool = False):
         """订阅对象不可用时按 sid 清理本轮调度字段。"""

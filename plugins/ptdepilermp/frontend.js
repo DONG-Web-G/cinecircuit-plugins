@@ -1470,7 +1470,7 @@ export function install(sdk) {
       function renderTable() {
         const isMobile = mobile.value;
         const list = filteredRows.value;
-        const openRow = expandedSite.value ? rows.value.find((r) => r.site_name === expandedSite.value) : null;
+        const openRow = expandedSite.value ? list.find((r) => r.site_name === expandedSite.value) : null;
         const cols = isMobile ? ["站点", "状态", "总结"] : ["站点", "状态", "当前等级", "保号等级", "总结", "数据时间"];
         return h("div", { class: "pts-card pts-grow" }, [
           h("div", { class: "pts-head" }, [

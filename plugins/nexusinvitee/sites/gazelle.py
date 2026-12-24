@@ -29,19 +29,23 @@ class GazelleHandler(_ISiteHandler):
             headers = [cell.get_text(strip=True) for cell in table.select("tr:first-child th, tr:first-child td")]
             if not any("user" in header.lower() or "用户" in header for header in headers):
                 continue
-            def col(*names):
-                return next((i for i, value in enumerate(headers)
+            def col(*names, columns=headers):
+                return next((i for i, value in enumerate(columns)
                              if any(name.lower() in value.lower() for name in names)), None)
             user, email, uploaded, downloaded, ratio = (
                 col("username", "用户名", "user"), col("email", "邮箱"),
                 col("uploaded", "上传"), col("downloaded", "下载"), col("ratio", "分享率"),
             )
+            if user is None:
+                continue
             invitees = []
             for row in table.select("tr")[1:]:
                 cells = [cell.get_text(" ", strip=True) for cell in row.select("td")]
                 if not cells:
                     continue
-                value = lambda index: cells[index] if index is not None and index < len(cells) else ""
+                def value(index, values=cells):
+                    return values[index] if index is not None and index < len(values) else ""
+
                 if value(user):
                     invitees.append({"username": value(user), "email": value(email),
                                      "uploaded": value(uploaded), "downloaded": value(downloaded),

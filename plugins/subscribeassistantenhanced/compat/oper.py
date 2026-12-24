@@ -7,7 +7,7 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .core import MediaSource, MediaType
 from .runtime import current_runtime, log_warning

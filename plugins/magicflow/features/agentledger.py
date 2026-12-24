@@ -1088,7 +1088,7 @@ class AgentLedgerMixin:
         - live=1 → **不限时真抓**（block/fresh=True，等到抓完，可能较慢）；
         - live=0 → 纯缓存秒回（**仅供展示**，不作决策依据）。
         """
-        from ..common import LIVE_AGENT_WAIT_S  # noqa: WPS433（顶层零相对 import 纪律）
+        from ..common import LIVE_AGENT_WAIT_S  # noqa: WPS433  # （顶层零相对 import 纪律）
         t0 = time.time()
         _sid = self._agent_int(site_id, 0)
         _lv = str(live).strip() if live is not None else ""

@@ -1061,7 +1061,7 @@ class MagicFlowPlugin(PluginBase):
 
     # ------------------------------------------------------------ 定时作业
     async def run_job(self, job: PluginJobSpec, context: PluginContext) -> Dict[str, Any]:
-        mf = await asyncio.to_thread(_ensure_runtime, context)
+        await asyncio.to_thread(_ensure_runtime, context)
         sched = _get_scheduler()
         try:
             sched.start()
@@ -1101,7 +1101,6 @@ class MagicFlowPlugin(PluginBase):
             return {"status": "skipped", "reason": "unsupported_event", "type": etype}
         try:
             from .compat.core_shim import dispatch_event
-            from .compat.chains_shim import run_async
 
             # 转换 CC 载荷 → MP transfer.complete 期望结构（尽量兼容）
             payload = _cc_event_payload_to_mp(mapped, data)

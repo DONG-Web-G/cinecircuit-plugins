@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -552,10 +551,10 @@ class SiteDailyStatisticPlugin(PluginBase):
             for site in yesterday_sites
             if isinstance(site, dict)
         }
-        messages: Dict[float, str] = {}
+        messages: List[Tuple[int, str]] = []
         inc_uploads = 0
         inc_downloads = 0
-        for index, site in enumerate(today_sites):
+        for site in today_sites:
             name = str(site.get("site_name") or "未知站点")
             upload = int(site.get("upload") or 0)
             download = int(site.get("download") or 0)
@@ -575,15 +574,15 @@ class SiteDailyStatisticPlugin(PluginBase):
             if upload > 0 or download > 0:
                 inc_uploads += upload
                 inc_downloads += download
-                messages[upload + (index / 1000)] = (
+                messages.append((upload,
                     f"【{name}】{updated_text}\n"
                     + f"上传量：{_fmt_size(upload)}\n"
                     + f"下载量：{_fmt_size(download)}\n"
                     + "————————————"
-                )
+                ))
         if not inc_uploads and not inc_downloads:
             return "", ""
-        sorted_messages = [messages[key] for key in sorted(messages.keys(), reverse=True)]
+        sorted_messages = [text for _, text in sorted(messages, key=lambda pair: pair[0], reverse=True)]
         sorted_messages.insert(
             0,
             "【汇总】\n"

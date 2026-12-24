@@ -162,10 +162,12 @@ class MediaServerRefreshPlugin(PluginBase):
         paths = self._pending_paths(store)
         if not paths:
             return {"status": "skipped", "reason": "no_pending_paths"}
-        # 先原子清空 pending_paths，避免并发/重复触发的 drain 重复刷新同一批路径；
-        # _refresh 期间新到达的路径会被写入新的 pending_paths 并在下方合并处理。
-        store.set(PENDING_KEY, [])
-        summary = await self._refresh(context, paths=paths, source=REFRESH_EVENT)
+        # 持锁期间保留队列。请求异常、超时取消或重启时，下一次唤醒仍可恢复。
+        try:
+            summary = await self._refresh(context, paths=paths, source=REFRESH_EVENT)
+        except Exception as error:
+            context.logger.warning("读取媒体服务器失败，保留待刷新路径：%s", error)
+            summary = {"status": "failed", "error": str(error), "results": []}
 
         # 只把「所有服务器都刷新失败」的路径留在 pending 中重试；
         # 只要有一台服务器成功，该路径即视为完成，避免无限重试。
@@ -191,7 +193,7 @@ class MediaServerRefreshPlugin(PluginBase):
             next_retries[path] = count
 
         # 保留本轮仍失败且在重试上限内的路径，合并刷新期间新到达的路径
-        arrived = [p for p in self._pending_paths(store) if p not in remaining]
+        arrived = [p for p in self._pending_paths(store) if p not in paths]
         store.set(PENDING_KEY, remaining + arrived)
         store.set(RETRY_KEY, next_retries)
         summary["retried_paths"] = len(remaining)
@@ -253,6 +255,11 @@ class MediaServerRefreshPlugin(PluginBase):
                     response = await context.media_servers.refresh(
                         server_id, path=target_path
                     )
+                    if response is False or (
+                        isinstance(response, dict)
+                        and (response.get("success") is False or response.get("ok") is False)
+                    ):
+                        raise RuntimeError("媒体服务器返回刷新失败")
                     succeeded += 1
                     results.append(
                         {
@@ -306,7 +313,7 @@ class MediaServerRefreshPlugin(PluginBase):
         if isinstance(raw, str):
             selected = [item.strip() for item in raw.split(",") if item.strip()]
         else:
-            selected = [str(item) for item in raw if str(item).strip()]
+            selected = [str(item).strip() for item in raw if str(item).strip()]
         if not selected:
             return []
         payload = await context.media_servers.configurations()
@@ -323,7 +330,8 @@ class MediaServerRefreshPlugin(PluginBase):
             if item is None:
                 context.logger.warning("媒体服务器 %s 不存在或未启用，跳过", key)
                 continue
-            result.append(item)
+            if item not in result:
+                result.append(item)
         return result
 
     @staticmethod

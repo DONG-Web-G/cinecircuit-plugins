@@ -637,7 +637,7 @@ _DEDUP_LOCK = threading.Lock()
 def _dedup_key(title: str, text: str) -> tuple[str, str]:
     return (
         re.sub(r"\s+", " ", str(title or "").strip()),
-        re.sub(r"\s+", " ", str(text or "").strip())[:500],
+        re.sub(r"\s+", " ", str(text or "").strip()),
     )
 
 

@@ -200,65 +200,56 @@ def _display_name(item: Dict[str, Any]) -> str:
         return f"{title} ({year})"
     return title
 
-def _cron_match(expr: str, dt: datetime) -> bool:
-    """判断 dt（本地时间）是否命中 5 段 Cron 表达式。"""
-    parts = str(expr or "").strip().split()
+def _cron_fields(expr: str) -> list[set[int]]:
+    parts = str(expr or "").split()
     if len(parts) != 5:
-        return False
+        return []
+    fields = []
+    for field, (lo, hi) in zip(parts, [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)]):
+        values = set()
+        for chunk in field.split(","):
+            base, slash, step_text = chunk.partition("/")
+            try:
+                step = int(step_text) if slash else 1
+                if base == "*":
+                    start, end = lo, hi
+                elif "-" in base:
+                    start, end = map(int, base.split("-"))
+                else:
+                    start = int(base)
+                    end = hi if slash else start
+            except ValueError:
+                return []
+            if not lo <= start <= end <= hi or step < 1:
+                return []
+            values.update(range(start, end + 1, step))
+        fields.append(values)
+    fields[4] = {value % 7 for value in fields[4]}
+    return fields
 
-    def in_field(field: str, value: int, lo: int, hi: int) -> bool:
-        for item in field.split(","):
-            item = item.strip()
-            if not item:
-                continue
-            step = 1
-            if "/" in item:
-                item, step_s = item.split("/", 1)
-                try:
-                    step = int(step_s)
-                except ValueError:
-                    return False
-                if step <= 0:
-                    return False
-            if item == "*":
-                start, end = lo, hi
-            elif "-" in item:
-                a, b = item.split("-", 1)
-                try:
-                    start, end = int(a), int(b)
-                except ValueError:
-                    return False
-            else:
-                try:
-                    start = int(item)
-                except ValueError:
-                    return False
-                end = start if item else hi
-            if start <= value <= end and (value - start) % step == 0:
-                return True
-        return False
 
-    try:
-        return (
-            in_field(parts[0], dt.minute, 0, 59)
-            and in_field(parts[1], dt.hour, 0, 23)
-            and in_field(parts[2], dt.day, 1, 31)
-            and in_field(parts[3], dt.month, 1, 12)
-            and in_field(parts[4], (dt.weekday() + 1) % 7, 0, 6)
-        )
-    except Exception:  # noqa: BLE001
-        return False
+def _cron_match(expr: str, dt: datetime) -> bool:
+    fields = _cron_fields(expr)
+    values = (dt.minute, dt.hour, dt.day, dt.month, (dt.weekday() + 1) % 7)
+    return bool(fields) and all(value in field for value, field in zip(values, fields))
 
 
 def _next_cron_time(expr: str, now: Optional[datetime] = None) -> Optional[datetime]:
-    """计算下一次命中 Cron 的时间（分钟级搜索，最多向前找 366 天）。"""
-    current = (now or datetime.now()).replace(second=0, microsecond=0) + timedelta(minutes=1)
-    if len(str(expr or "").strip().split()) != 5:
+    """只解析一次，按有效日期和时分查找，避免无效配置阻塞状态接口。"""
+    fields = _cron_fields(expr)
+    if not fields:
         return None
-    for _ in range(60 * 24 * 366):
-        if _cron_match(expr, current):
-            return current
-        current += timedelta(minutes=1)
+    minutes, hours, days, months, weekdays = fields
+    current = (now or datetime.now()).replace(second=0, microsecond=0)
+    for offset in range(367):
+        day = current + timedelta(days=offset)
+        if day.month not in months or day.day not in days or (day.weekday() + 1) % 7 not in weekdays:
+            continue
+        for hour in sorted(hours):
+            for minute in sorted(minutes):
+                candidate = day.replace(hour=hour, minute=minute)
+                if candidate > current:
+                    return candidate
     return None
 
 

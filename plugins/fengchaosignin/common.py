@@ -24,7 +24,7 @@ API_READ_TIMEOUT_SECONDS = 20
 API_TRANSPORT_RETRY_DELAYS_SECONDS = (1.0, 3.0)
 API_RETRYABLE_STATUS_CODES = frozenset({408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524})
 
-PLUGIN_VERSION = "1.1.2"
+PLUGIN_VERSION = "1.1.3"
 PLUGIN_ID = "fengchaosignin"
 DEFAULT_CRON = "30 8 * * *"
 DEFAULT_TIMED_UPDATE_CRON = "0 3 * * *"
@@ -284,7 +284,8 @@ def _cron_values(field: str, minimum: int, maximum: int, *, sunday: bool = False
             start_text, end_text = base.split("-", 1)
             start, end = int(start_text), int(end_text)
         else:
-            start = end = int(base)
+            start = int(base)
+            end = maximum if "/" in part else start
         if start < minimum or end > maximum or start > end:
             raise ValueError(f"cron 字段超出范围：{field}")
         result.update(range(start, end + 1, step))

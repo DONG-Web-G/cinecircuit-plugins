@@ -26,6 +26,7 @@ from app.modules.plugins.runtime_services import http_client
 
 from .identity import resolve as resolve_identity
 from .manifest import manifest
+from .titles import annotate
 
 
 def _required_field_errors(config: object) -> list[str]:
@@ -47,7 +48,7 @@ def _required_field_errors(config: object) -> list[str]:
 
 def _enable_config_errors(context: PluginContext) -> list[str]:
     return _required_field_errors(context.config)
-from .titles import annotate
+
 
 SOURCES = {"bilibili": "哔哩哔哩"}
 
@@ -193,7 +194,14 @@ def _remember(context: PluginContext, key: str, value: Any, ttl: int) -> None:
 
 def _cached(context: PluginContext, key: str) -> Any:
     try:
-        return context.state.get(key, {})
+        entry = context.state.get(key, {})
+        expected = str if key == "bili-buvid:v1" else dict
+        if not isinstance(entry, dict) or not isinstance(entry.get("data"), expected):
+            return {}
+        timestamp = float(entry.get("time") or 0)
+        if not 0 < timestamp <= time.time():
+            return {}
+        return {"time": timestamp, "data": entry["data"]}
     except Exception:  # noqa: BLE001
         return {}
 
@@ -242,7 +250,10 @@ class BilibiliExplorePlugin(PluginBase):
             raise ValueError("请选择有效的片库频道")
         if payload.get("operation") == "resolve":
             return await self._resolve(payload, context, kind)
-        page = max(1, min(500, int(payload.get("page") or 1)))
+        try:
+            page = max(1, min(500, int(payload.get("page") or 1)))
+        except (TypeError, ValueError, OverflowError) as error:
+            raise ValueError("页码无效") from error
         filters = payload.get("filters") or {}
         if not isinstance(filters, dict) or len(filters) > 24:
             raise ValueError("筛选条件无效")
@@ -306,6 +317,8 @@ class BilibiliExplorePlugin(PluginBase):
         data = payload.get("data") or {}
         rows: List[Dict[str, Any]] = []
         for item in data.get("list") or []:
+            if not isinstance(item, dict):
+                continue
             pid = item.get("season_id") or item.get("media_id")
             if not pid:
                 continue

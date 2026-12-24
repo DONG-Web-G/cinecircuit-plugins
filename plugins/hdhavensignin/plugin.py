@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import math
 import time
 import uuid
 import zlib
@@ -773,6 +774,9 @@ class HdhavenSigninPlugin(PluginBase):
         today = local_now().strftime("%Y-%m-%d")
         already_done_today = str(self._get(state, "last_success_date", "") or "") == today
 
+        if not manual and isinstance(retry_info, dict) and float(retry_info.get("next_at") or 0) > now:
+            self._ensure_tick(context, cfg, state)
+            return {"status": "idle", "reason": "retry_not_due"}
         run_retry = retry_due
         run_manual = manual
         run_scheduled = (not manual) and cfg["enabled"] and (not retry_due) and (not already_done_today)
@@ -843,7 +847,7 @@ class HdhavenSigninPlugin(PluginBase):
             delta = next_at - now
             if delta <= 0 or delta > 24 * 3600:
                 return
-            delay = max(1, int(delta))
+            delay = max(1, math.ceil(delta))
             jobs = getattr(context, "jobs", None)
             if jobs is not None and hasattr(jobs, "schedule_event"):
                 jobs.schedule_event(
@@ -864,7 +868,12 @@ class HdhavenSigninPlugin(PluginBase):
         state = self._state(context)
         retry_info = self._get(state, "retry", {}) or {}
         next_at = float(retry_info.get("next_at") or 0) if isinstance(retry_info, dict) else 0
-        if next_at <= 0 or next_at > epoch(utc_now()):
+        if not cfg["enabled"]:
+            return {"status": "skipped", "reason": "disabled"}
+        if next_at <= 0:
+            return {"status": "skipped", "reason": "no_retry"}
+        if next_at > epoch(utc_now()):
+            self._ensure_tick(context, cfg, state)
             return {"status": "pending", "reason": "retry_not_due"}
         return await self._dispatch(context, cfg, state, trigger="retry")
 

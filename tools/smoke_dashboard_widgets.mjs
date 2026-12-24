@@ -61,12 +61,14 @@ function collectText(node, out = []) {
   return out;
 }
 
+const selected = new Set(process.argv.slice(3));
 const manifestDirs = fs.readdirSync(path.join(repoRoot, "plugins"))
+  .filter((d) => !selected.size || selected.has(d))
   .filter((d) => fs.existsSync(path.join(repoRoot, "plugins", d, "manifest.json")))
   .sort();
 
 let tested = 0;
-const failures = [];
+const failures = [...selected].filter(id => !manifestDirs.includes(id)).map(id => `Unknown plugin: ${id}`);
 
 for (const pid of manifestDirs) {
   const mp = path.join(repoRoot, "plugins", pid, "manifest.json");
@@ -124,7 +126,7 @@ for (const pid of manifestDirs) {
     continue;
   }
 
-  const setup = contrib.component.setup || contrib.component.setup;
+  const setup = contrib.component.setup;
   const renderFn = setup ? setup({ context: {} }) : null;
   // Render BEFORE data resolves (initial loading state must not throw)
   const earlyTree = typeof renderFn === "function" ? renderFn() : null;

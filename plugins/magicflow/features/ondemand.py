@@ -1422,7 +1422,7 @@ class OnDemandMixin:
           · ``H&R`` **不自造逐种标记**：详情页解析不出 ≠ 欠 H&R，判定归 H&R 模块
             （站点规则账本 ``_site_hr_flag``：True→site_hr；False→不开账；未知→unknown）。
         """
-        from .claim import _torrent_id_of  # noqa: WPS433（惰性：claim 硬依赖 app.sdk.logging，离线单测无它）
+        from .claim import _torrent_id_of  # noqa: WPS433  # （惰性：claim 硬依赖 app.sdk.logging，离线单测无它）
 
         raw_url = str(url or "").strip()
         if not raw_url:

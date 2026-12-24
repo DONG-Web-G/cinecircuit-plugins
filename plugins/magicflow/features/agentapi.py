@@ -1213,7 +1213,7 @@ class AgentApiMixin:
         """
         t0 = time.time()
         try:
-            from .siteops import deleted_sites_rows  # noqa: WPS433（延迟导入：勿在 module 级拉兄弟 feature）
+            from .siteops import deleted_sites_rows  # noqa: WPS433  # （延迟导入：勿在 module 级拉兄弟 feature）
             rows = deleted_sites_rows(self)
         except Exception as e:  # noqa: BLE001
             return self._agent_err("internal", f"已删除站点盘点失败:{e}", t0, trace_id="sites")
@@ -1242,7 +1242,7 @@ class AgentApiMixin:
         """
         t0 = time.time()
         try:
-            from .siteops import deleted_site_act  # noqa: WPS433（延迟导入：勿在 module 级拉兄弟 feature）
+            from .siteops import deleted_site_act  # noqa: WPS433  # （延迟导入：勿在 module 级拉兄弟 feature）
             rep = deleted_site_act(self, site_id=site_id, action=action,
                                    reuse_only=reuse_only, dry_run=dry_run, force_asset=force_asset)
         except Exception as e:  # noqa: BLE001

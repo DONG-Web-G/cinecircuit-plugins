@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 # 默认框架（其余常量在文件后半段从规则包读取；这里先定，避免前向引用）
 _NEXUS = "nexusphp"
@@ -466,7 +466,7 @@ def parse_hr_from_html(html_text: str) -> Dict[str, Any]:
         "hr": None, "seed_window_hours": None, "confidence": "low",
         "seed_cap": None, "evidence": "", "hits": 0,
         "exam_avg_hours": None,
-        "seed_need_hours": None, "seed_window_hours": None,
+        "seed_need_hours": None,
     }
     if not html_text:
         return out

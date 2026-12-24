@@ -1182,7 +1182,7 @@ class AssetsMixin:
         if not raw.startswith("/music/"):
             return False
         try:
-            from .musicgrab import MUSIC_AUDIO_EXTS  # noqa: WPS433（避免模块级循环导入）
+            from .musicgrab import MUSIC_AUDIO_EXTS  # noqa: WPS433  # （避免模块级循环导入）
         except Exception:  # noqa: BLE001
             MUSIC_AUDIO_EXTS = frozenset((".flac", ".mp3", ".m4a", ".aac", ".wav", ".ape"))
         cands = [raw]

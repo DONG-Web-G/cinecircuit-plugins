@@ -311,9 +311,9 @@ async def main():
 
     # 6) scheduled gating
     res = await plugin.run(FakeContext({"enabled": False}, trigger="scheduled"))
-    assert res["status"] == "skipped" and res["reason"] == "disabled", res
+    assert res["status"] == "idle" and res["reason"] == "disabled", res
     res = await plugin.run(FakeContext({"enabled": True, "cron": ""}, trigger="scheduled"))
-    assert res["status"] == "skipped" and res["reason"] == "no_schedule", res
+    assert res["status"] == "idle" and res["reason"] == "no_schedule", res
 
     # 7) downloader filter by name
     ctx_f = FakeContext({"enabled": True, "downloaders": ["Transmission1"], "enabled_media_tag": False, "enabled_tag": True})

@@ -1343,10 +1343,7 @@ def _is_completed(task: Dict[str, Any]) -> bool:
 
 
 async def _list_downloader_tasks(context: PluginContext, downloader_id: str) -> List[Dict[str, Any]]:
-    try:
-        sdk = context.sdk.require("torrents", min_version=1)
-    except Exception:  # noqa: BLE001
-        return []
+    sdk = context.sdk.require("torrents", min_version=1)
     tasks: List[Dict[str, Any]] = []
     offset = 0
     while offset < MAX_SCAN_PER_DOWNLOADER:
@@ -1359,13 +1356,21 @@ async def _list_downloader_tasks(context: PluginContext, downloader_id: str) -> 
             )
         except TypeError:
             page = await sdk.inventory(downloader_id, offset=offset, limit=INVENTORY_PAGE)
-        items = page.get("items") or []
-        tasks.extend(item for item in items if isinstance(item, dict))
-        total = int(page.get("total") or 0)
+        items = page.get("items")
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not item.get("hash") for item in items
+        ):
+            raise ValueError("下载器返回了不完整的任务列表")
+        tasks.extend(items)
+        total = page.get("total")
         offset += len(items)
-        if not items or offset >= total or len(items) < INVENTORY_PAGE:
+        if total is not None and offset >= int(total):
+            return tasks
+        if total is None and len(items) < INVENTORY_PAGE:
+            return tasks
+        if not items:
             break
-    return tasks
+    raise ValueError("任务列表未完整读取，保留已有状态")
 
 
 async def _delete_downloader_task(
@@ -1395,8 +1400,10 @@ async def _delete_downloader_task(
         result = await sdk.operate(downloader_id, task_hash, "remove", added_on=added)
     except Exception as error:  # noqa: BLE001
         return False, f"{type(error).__name__}: {error}"
-    if isinstance(result, dict) and str(result.get("status") or "") == "missing":
-        return True, ""
+    if result is False or (isinstance(result, dict) and (
+        result.get("success") is False or result.get("status") in ("failed", "error")
+    )):
+        return False, "下载器拒绝移除任务"
     return True, ""
 
 
@@ -1405,14 +1412,11 @@ def _source_path(task: Dict[str, Any]) -> str:
     save_path = _norm_path(task.get("save_path") or "")
     content_path = _norm_path(task.get("content_path") or "")
     name = str(task.get("name") or "").strip()
-    if content_path and os.path.exists(content_path):
+    if content_path:
         return content_path
-    if save_path and name:
-        candidate = _norm_path(save_path.rstrip("/") + "/" + name)
-        if os.path.exists(candidate):
-            return candidate
-        return candidate
-    return content_path
+    if save_path and name and "/" not in name and "\\" not in name:
+        return _norm_path(os.path.join(save_path, name))
+    return ""
 
 
 def _relative_for_source(source: str, seed_root: str) -> str:
@@ -1522,7 +1526,7 @@ def _remove_empty_dir(path: str) -> bool:
     返回是否删除了该目录。非空目录、根目录或删除失败都返回 False。
     """
     target = _norm_path(path)
-    if not target or not os.path.isdir(target):
+    if not target or os.path.realpath(target) == "/" or os.path.islink(target) or not os.path.isdir(target):
         return False
     try:
         # 先清理其下所有空的子目录（自底向上），再判断自身是否为空
@@ -1542,8 +1546,17 @@ def _remove_empty_dir(path: str) -> bool:
     return False
 
 
+def _within_root(path: str, root: str) -> bool:
+    """同时检查目录层级和符号链接解析后的真实位置。"""
+    if not os.path.isabs(root) or not _is_under(path, root):
+        return False
+    real_root = os.path.realpath(root)
+    real_path = os.path.realpath(path)
+    return real_path != real_root and _is_under(real_path, real_root)
+
+
 def _move_task_files(
-    source: str, seed_root: str, upload_root: str, *, save_path: str = "",
+    source: str, seed_root: str, upload_root: str, *, save_path: str = "", dry_run: bool = False,
 ) -> Tuple[bool, str, str]:
     """把任务的源内容转移到 115 上传目录，返回 (成功, 目标路径, 错误)。
 
@@ -1567,17 +1580,26 @@ def _move_task_files(
     ):
         return False, "", "拒绝移动保种根目录或保存目录本身"
 
+    if not _within_root(source, seed_root_norm) or os.path.islink(source):
+        return False, "", "源文件不在保种目录内或为符号链接"
+    if save_path_norm and not _within_root(source, save_path_norm):
+        return False, "", "源文件不在任务保存目录内"
     rel = _relative_for_source(source, seed_root_norm)
-    if rel:
-        dest = _norm_path(upload_root_norm.rstrip("/") + "/" + rel)
-    else:
-        dest = _norm_path(upload_root_norm.rstrip("/") + "/" + os.path.basename(source))
+    dest = _norm_path(os.path.join(upload_root_norm, rel))
+    if not _within_root(dest, upload_root_norm):
+        return False, dest, "目标不在上传目录内"
+    real_source, real_dest = os.path.realpath(source), os.path.realpath(dest)
+    if _is_under(real_dest, real_source) or _is_under(real_source, real_dest):
+        return False, dest, "目标与源路径存在包含关系，拒绝移动"
     if _paths_same(dest, source):
         return False, dest, "目标与源路径相同"
     if _is_under(dest, source) or _is_under(source, dest):
         return False, dest, "目标与源路径存在包含关系，拒绝移动"
-    if os.path.exists(dest):
+    if os.path.lexists(dest):
         return False, dest, "目标已存在，跳过"
+
+    if dry_run:
+        return True, dest, ""
 
     is_dir_source = os.path.isdir(source)
     src_parent = _norm_path(os.path.dirname(source) or "")
@@ -1626,7 +1648,7 @@ def _cleanup_empty_parents_for_moved(processed: Dict[str, Dict[str, Any]]) -> in
         seen.add(parent)
         if parent in (seed_root, save_path):
             continue
-        if seed_root and not _is_under(parent, seed_root):
+        if not _within_root(parent, seed_root) or not _within_root(parent, save_path):
             continue
         if _remove_empty_dir(parent):
             removed += 1
@@ -1866,9 +1888,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
 
                 seed_seconds = _seeding_seconds(task)
                 completed_ts = _completed_timestamp(task)
-                content_path = _norm_path(task.get("content_path") or "") or _norm_path(
-                    save_path.rstrip("/") + "/" + str(task.get("name") or "")
-                )
+                content_path = _source_path(task)
                 if not state:
                     state = {
                         "downloader_id": downloader["uid"],
@@ -1906,7 +1926,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     processed[key] = state
                     continue
 
-                source = _source_path({**task, "content_path": content_path})
+                source = content_path
                 if not source or not os.path.exists(source):
                     skipped += 1
                     state.update({"stage": STAGE_SKIPPED, "detail": "本地源文件不存在"})
@@ -1925,15 +1945,14 @@ class SeedUploadAfterSeedPlugin(PluginBase):
                     records.append(self._record(downloader, state, "目录对应中未找到该任务的 115 上传目录"))
                     continue
 
-                rel = _relative_for_source(source, seed_root)
-                dest = _norm_path(upload_root.rstrip("/") + "/" + (rel or os.path.basename(source)))
-                state["destination"] = dest
-
                 if dry_run:
                     skipped += 1
-                    detail = f"预演：已保种 {_format_duration(seed_seconds)}，将移动到 {dest}"
-                    if os.path.exists(dest):
-                        detail += "（目标已存在，实际将跳过）"
+                    valid, dest, reason = await asyncio.to_thread(
+                        _move_task_files, source, seed_root, upload_root, save_path=save_path, dry_run=True
+                    )
+                    state["destination"] = dest
+                    detail = (f"预演：已保种 {_format_duration(seed_seconds)}，将移动到 {dest}"
+                              if valid else f"预演：{reason}")
                     state.update({"stage": STAGE_DRY, "detail": detail})
                     _save_task_state(context, key, state)
                     processed[key] = state
@@ -2032,18 +2051,13 @@ class SeedUploadAfterSeedPlugin(PluginBase):
         #   MOVED_STATE_KEEP_LIMIT 条，避免移动后删种导致统计归零或联动清理丢失。
         stale_tasks_removed = 0
         if not dry_run and readable_downloader_ids:
-            failed_downloader_ids = {
-                str(d.get("uid") or "").lower()
-                for d in downloaders
-                if str(d.get("uid") or "").lower() not in readable_downloader_ids
-            }
             try:
                 before = _load_processed(context)
                 moved_done_disappeared: List[Tuple[str, str]] = []
                 for key, state in before.items():
                     dl_id = str(state.get("downloader_id") or key.split(":", 1)[0] or "").lower()
                     # 读取失败的下载器：其名下状态暂不清理，等下次读取成功后判断
-                    if dl_id in failed_downloader_ids:
+                    if dl_id not in readable_downloader_ids:
                         continue
                     if key.lower() in live_task_keys:
                         continue
@@ -2164,7 +2178,7 @@ class SeedUploadAfterSeedPlugin(PluginBase):
             payload = getattr(request, "payload", None) or {}
             dry_run = bool(cfg.get("dry_run", True))
             if isinstance(payload, dict) and "dry_run" in payload:
-                dry_run = _to_bool(payload.get("dry_run"), dry_run)
+                dry_run = dry_run or _to_bool(payload.get("dry_run"), True)
             processed = _load_processed(context)
             pending = _pending_move_states(processed)
             result, _updated = await asyncio.to_thread(

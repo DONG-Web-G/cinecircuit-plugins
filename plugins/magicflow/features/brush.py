@@ -36,6 +36,7 @@ from ..downloader_ops import (
     QB_PAUSED_STATES,
 )
 from ..fingerprint import fingerprint, info_hash
+from ..collect_rows import merge_free_candidates, remaining_free_seconds
 from ..fetcher import (
     SITE_TZ_OFFSET_HOURS,
     NP_FREE_SPSTATES,
@@ -439,49 +440,7 @@ class BrushMixin:
                 if site and getattr(site, "cookie", None):
                     self._pv_spend(_sid, "browse", len(NP_FREE_SPSTATES))  # PV 账本:免费定向视图
                     np_free = fetcher.browse_site_np_free(site, pages=1) or []
-                    if np_free:
-                        def _ck(c: Any) -> str:
-                            return (
-                                getattr(c, "page_url", "")
-                                or getattr(c, "hash", "")
-                                or getattr(c, "title", "")
-                            )
-
-                        by_key = {_ck(c): c for c in cands if _ck(c)}
-                        added = 0
-                        upgraded = 0
-                        for c in np_free:
-                            k = _ck(c)
-                            if not k:
-                                continue
-                            old = by_key.get(k)
-                            if old is None:
-                                by_key[k] = c
-                                cands.append(c)
-                                added += 1
-                        else:
-                            # ★ 同一种：把「限时免费到期时间」等促销信息并进已有候选。
-                            # 最新页走 SDK（不含到期时间），免费定向视图才有 → 必须回填，
-                            # 否则「免费即将到期」闸门对最新页那批种失效。
-                            try:
-                                if float(getattr(c, "free_remaining_sec", -1.0) or -1.0) >= 0:
-                                    old.free_until = getattr(c, "free_until", "") or ""
-                                    old.free_remaining_sec = c.free_remaining_sec
-                                    if getattr(c, "is_free", False):
-                                        old.is_free = True
-                                        old.is_double_free = bool(
-                                            getattr(c, "is_double_free", False)
-                                        )
-                                        old.downloadvolumefactor = getattr(
-                                            c, "downloadvolumefactor", 0.0
-                                        )
-                                        old.uploadvolumefactor = getattr(
-                                            c, "uploadvolumefactor", 1.0
-                                        )
-                                        old.volume_factor = getattr(c, "volume_factor", 0.0)
-                                    upgraded += 1
-                            except Exception:  # noqa: BLE001
-                                pass
+                    added, upgraded = merge_free_candidates(cands, np_free)
                     if added or upgraded:
                         self._log(
                             f"魔流 [{task.name}] 站点共享列表补充免费定向 {added} 个"
@@ -721,10 +680,11 @@ class BrushMixin:
         #   本任务只在 Check 周期承接/分诊。Brush 周期直接空转。
         if task is not None and str(getattr(task, "task_type", "") or "").strip().lower() == "crossseed":
             return
-        self._apply_task_traffic_limit()
-        self._apply_seed_upload_limit()
-        if task and self._maybe_autostop_for_goal(task):
-            return
+        if not dry:
+            self._apply_task_traffic_limit()
+            self._apply_seed_upload_limit()
+            if task and self._maybe_autostop_for_goal(task):
+                return
         if not self._acquire_worker_slot(f"刷流·{task.name if task else task_id}"):
             return
         if not self._try_begin_run(task_id):
@@ -1188,7 +1148,7 @@ class BrushMixin:
                 )
             return {"status": "skipped", "reason": "任务未启用"}
         self._log(f"魔流 [{task.name}] brush 开始(任务 {task_id})")
-        if self._store:
+        if self._store and not dry:
             self._store.record_run_start(task.id)
         # ★ 19.10.37：配置硬伤先重评（写/清粘性 last_error），再谈这一轮干不干活。
         self._recheck_task_config(task)
@@ -1211,6 +1171,8 @@ class BrushMixin:
                         "→ 转「做种中」保种(不再下载、不删种)"
                     )
                     self._log(f"魔流 [{task.name}] {note}")
+                    if dry:
+                        return {"status": "noop", "reason": note, "added": 0, "deleted": 0}
                     task.run_mode = RUN_MODE_SEEDING
                     task.enabled = enabled_of_run_mode(RUN_MODE_SEEDING)
                     try:
@@ -1240,35 +1202,36 @@ class BrushMixin:
             )
             return {"status": "skipped", "reason": "未配置保存目录"}
 
-        # ---------- 0 先清理(放在**入口检查之前**)----------
-        # 池满时不再直接 noop,而是先清掉零魔 / 做种人数过多 / 低于门槛 / 无进度的种子
-        # 腾出空间与名额,再进入入口检查决定是否抓取。Master 口径:清理任务前置。
-        try:
-            _cl = self._cleanup_round(task, downloader)
-            self._note_decision(task.id, (_cl or {}).get("decision"))
-            self._trend_sample_task(task, _cl)
-            if _cl.get("deleted"):
-                self._log(
-                    f"魔流 [{task.name}] 入口前清理:删 {_cl['deleted']} 个"
-                    f"(无进度 {_cl.get('no_progress', 0)} / 低效 {_cl.get('low_eff', 0)})"
-                )
-        except Exception as _cle:
-            self._log(f"魔流 [{task.name}] 入口前清理异常: {_cle}", "warning")
+        if not dry:
+            # ---------- 0 先清理(放在**入口检查之前**)----------
+            # 池满时不再直接 noop,而是先清掉零魔 / 做种人数过多 / 低于门槛 / 无进度的种子
+            # 腾出空间与名额,再进入入口检查决定是否抓取。Master 口径:清理任务前置。
+            try:
+                _cl = self._cleanup_round(task, downloader)
+                self._note_decision(task.id, (_cl or {}).get("decision"))
+                self._trend_sample_task(task, _cl)
+                if _cl.get("deleted"):
+                    self._log(
+                        f"魔流 [{task.name}] 入口前清理:删 {_cl['deleted']} 个"
+                        f"(无进度 {_cl.get('no_progress', 0)} / 低效 {_cl.get('low_eff', 0)})"
+                    )
+            except Exception as _cle:
+                self._log(f"魔流 [{task.name}] 入口前清理异常: {_cle}", "warning")
 
-        # ---------- 0b 同站纳管:把本机上「属于本站」的已有种子补打 tag ----------
-        # 本插件自己刷流加的照常按效率清理;本机早已存在的同站种子(IYUU/其它插件/
-        # 手动添加/自己下载的影视资源)纳管并**永久保护**,绝不被删种。
-        try:
-            _ad = self._adopt_same_site(task, downloader) or {}
-            if int(_ad.get("adopted") or 0) > 0:
-                self._emit_event(
-                    "tag", action="同站纳管", level="info", task_id=task.id,
-                    reason=f"新接管 {int(_ad.get('adopted') or 0)} 个（匹配 {int(_ad.get('matched') or 0)}）",
-                    metrics={"count": int(_ad.get("adopted") or 0), "matched": int(_ad.get("matched") or 0)},
-                    dedup_key=f"adopt:{task.id}:{int(_ad.get('adopted') or 0)}",
-                )
-        except Exception as _ade:
-            self._log(f"魔流 [{task.name}] 同站纳管异常: {_ade}", "warning")
+            # ---------- 0b 同站纳管:把本机上「属于本站」的已有种子补打 tag ----------
+            # 本插件自己刷流加的照常按效率清理;本机早已存在的同站种子(IYUU/其它插件/
+            # 手动添加/自己下载的影视资源)纳管并**永久保护**,绝不被删种。
+            try:
+                _ad = self._adopt_same_site(task, downloader) or {}
+                if int(_ad.get("adopted") or 0) > 0:
+                    self._emit_event(
+                        "tag", action="同站纳管", level="info", task_id=task.id,
+                        reason=f"新接管 {int(_ad.get('adopted') or 0)} 个（匹配 {int(_ad.get('matched') or 0)}）",
+                        metrics={"count": int(_ad.get("adopted") or 0), "matched": int(_ad.get("matched") or 0)},
+                        dedup_key=f"adopt:{task.id}:{int(_ad.get('adopted') or 0)}",
+                    )
+            except Exception as _ade:
+                self._log(f"魔流 [{task.name}] 同站纳管异常: {_ade}", "warning")
 
         try:
             # ---------- 本任务托管(tag)快照 ----------
@@ -1296,7 +1259,6 @@ class BrushMixin:
 
             formula_params = self._build_formula_params(task)
             official_titles = self._site_official_titles(task.site_id)
-            protected_hashes = self._store.get_protected_torrents(task.id) if self._store else set()
             self._backfill_pub_dates(task, managed)
             managed_bonus = self._convert_to_bonus_list(managed, formula_params, self._task_pub_dates(task), getattr(task, "ti_source", "publish"), self._site_ni_map(task.site_id, managed), official_titles)
             policy = self._build_magic_policy(task, managed_bonus)
@@ -1306,7 +1268,7 @@ class BrushMixin:
 
             # ---------- 0 跨站取种：独立并行（RSS 候选，不占刷流候选池） ----------
             try:
-                if bool(getattr(task, "crossseed_enabled", False)):
+                if not dry and bool(getattr(task, "crossseed_enabled", False)):
                     _cs_flag = getattr(self, "_cs_parallel_running", None)
                     if not isinstance(_cs_flag, dict):
                         _cs_flag = self._cs_parallel_running = {}
@@ -1410,7 +1372,7 @@ class BrushMixin:
                 next_cursor = 0
             # 非并发满:沿用原行为,抓取成功即推进游标;
             # 并发满:先不推进,待处理完按「本轮是否复用成功」再决定(零复用=空转不推进)。
-            if self._store and not concurrency_full:
+            if self._store and not concurrency_full and not dry:
                 self._store.set_page_cursor(task.id, next_cursor)
             self._log(
                 f"魔流 [{task.name}] 抓取返回 {len(candidates)} 个候选"
@@ -1574,7 +1536,7 @@ class BrushMixin:
             wash_reasons["死种缓存"] = skipped_dead
             wash_reasons["无做种源"] = skipped_nosrc
             wash_reasons["低于魔力门槛"] = skipped_low
-            if self._store:
+            if self._store and not dry:
                 self._store.record_filter_stats(
                     task.id,
                     {k: v for k, v in wash_reasons.items() if v},
@@ -1612,6 +1574,17 @@ class BrushMixin:
                 f"[{task.name}] 洗池 {len(candidates)}→通过 {len(scored)}→Top{len(topn)}"
                 f"(disk_left={_disk_left} count_left={_count_left})"
             )
+
+            # 预演只列出候选，避免取种、跨站下载以及占用全局去重标记。
+            if dry:
+                for _, candidate in topn:
+                    self._log(f"干跑·候选: {candidate.title} ({candidate.size_gb:.2f}GB)")
+                self._set_phase(task.id, "done")
+                return {
+                    "status": "done", "reason": f"预演候选 {len(topn)} 个",
+                    "candidates": len(candidates), "filtered": len(scored),
+                    "added": 0, "deleted": 0, "kept": base_cnt,
+                }
 
             # ---------- 4 分类:下载候选 TopN ----------
             #   ★ 14.0.0：复用/辅种已彻底切出，交给独立的「全站辅种」worker（reseed_scan）。
@@ -1938,9 +1911,6 @@ class BrushMixin:
                         if _sk:
                             self._store.seen.mark(task.id, _sk)
                     continue
-                if dry:
-                    self._log(f"干跑·would-download: {cand.title} ({size_gb:.2f}GB)")
-                    continue
                 hash_string, error = downloader.add_torrent(
                     content=cand.raw,
                     download_dir=task.save_path or "",
@@ -1976,7 +1946,7 @@ class BrushMixin:
                                 self._tag_state().put(nh, {"fp": _fp})
                         except Exception as _ferr:  # noqa: BLE001
                             self._dbg(f"特征码记录失败 {nh[:8]}:{_ferr}")
-                    _fu2 = float(getattr(cand, "free_remaining_sec", -1.0) or -1.0)
+                    _fu2 = remaining_free_seconds(cand)
                     if nh and _fu2 >= 0:
                         new_free[nh] = time.time() + _fu2
                     if self._store:

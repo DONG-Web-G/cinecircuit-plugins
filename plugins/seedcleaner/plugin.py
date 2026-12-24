@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.modules.plugins.contracts import (
     PluginApiRequest,
@@ -21,7 +21,7 @@ from app.modules.plugins.contracts import (
     PluginContext,
 )
 
-from .engine import CleanEngine, CleanRule, GIB, _normalize_path, _string_list, _value
+from .engine import CleanEngine, CleanRule, GIB, _normalize_path, _value
 from .manifest import manifest
 
 
@@ -406,7 +406,7 @@ def _task_to_raw(task: Dict[str, Any], downloader_type: str, now: float) -> Dict
         "tracker_msg": "",
         "error": True if errored else None,
         "errorString": "下载器报告任务错误" if errored else "",
-        "content_path": "",
+        "content_path": str(task.get("content_path") or ""),
     }
 
 
@@ -683,16 +683,22 @@ def _match_transferred_index(
     return False
 
 
-def _disk_space(save_paths: List[str]) -> Tuple[Optional[float], Optional[float]]:
+def _disk_spaces(save_paths: List[str]) -> Dict[str, Tuple[int, float, float]]:
+    """按实际文件系统记录水位，无法确认归属的目录不参与应急清理。"""
+    spaces = {}
+    devices = {}
     for path in dict.fromkeys(save_paths):
-        if not path:
+        if not os.path.isabs(path):
             continue
         try:
-            usage = shutil.disk_usage(path)
-        except OSError:
+            device = os.stat(path).st_dev
+            if device not in devices:
+                usage = shutil.disk_usage(path)
+                devices[device] = (device, float(usage.free), float(usage.total))
+            spaces[path] = devices[device]
+        except (OSError, ValueError):
             continue
-        return float(usage.free), float(usage.total)
-    return None, None
+    return spaces
 
 
 class SeedCleanerPlugin(PluginBase):
@@ -774,6 +780,9 @@ class SeedCleanerPlugin(PluginBase):
             name = str(item.get("name") or item.get("uid") or "").strip()
             dtype = str(item.get("type") or "").strip().lower()
             downloader_id = str(item.get("uid") or "").strip()
+            if not downloader_id or sum(row.get("name") == name for row in downloaders) > 1:
+                errors.append(f"下载器 {name} 缺少标识或名称重复，已跳过")
+                continue
             try:
                 raw_tasks = await _fetch_raw_torrents(
                     item, dtype, fetch_trackers=need_qb_trackers
@@ -835,9 +844,9 @@ class SeedCleanerPlugin(PluginBase):
                     }
                 else:
                     # 1:1 原始数据路径：直接喂给 engine.normalize_torrent
-                    def _prepare(raw: Dict[str, Any]) -> Dict[str, Any]:
+                    def _prepare(raw: Dict[str, Any], kind: str = dtype) -> Dict[str, Any]:
                         prepared = dict(raw)
-                        if dtype == "transmission":
+                        if kind == "transmission":
                             prepared["state"] = _tr_state(raw)
                         return prepared
 
@@ -861,10 +870,12 @@ class SeedCleanerPlugin(PluginBase):
                         )
                         for t in tasks
                     }
-                free_space, total_space = _disk_space(
-                    [torrent.save_path for torrent in torrents]
+                spaces = await asyncio.to_thread(_disk_spaces, [t.save_path for t in torrents])
+                _, free_space, total_space = min(
+                    spaces.values(), key=lambda row: row[1], default=(None, None, None)
                 )
                 snapshots[name] = {
+                    "disk_spaces": spaces,
                     "torrents": torrents,
                     "free_space": free_space,
                     "total_space": total_space,
@@ -926,13 +937,24 @@ class SeedCleanerPlugin(PluginBase):
         if not instance:
             return False
         downloader_id = instance["id"]
-        if delete_files:
-            await context.downloads.delete(downloader_id, torrent_hash, delete_files=True)
-            return True
         added_on = int((instance.get("added_on") or {}).get(torrent_hash.lower()) or 0)
-        if not added_on:
-            raise ValueError("任务缺少添加时间，无法安全移除")
-        await sdk.operate(downloader_id, torrent_hash, "remove", added_on=added_on)
+        if not downloader_id or not torrent_hash or added_on <= 0:
+            raise ValueError("任务缺少标识或有效添加时间，无法安全移除")
+        if delete_files:
+            # delete 不接受 added_on，删除文件前先确认仍是采集时的同一任务。
+            detail = await sdk.inspect(downloader_id, torrent_hash, added_on=added_on, include_files=False)
+            if not isinstance(detail, dict) or not detail or detail.get("status") in ("missing", "failed", "error"):
+                raise ValueError("无法确认原任务仍存在，跳过文件删除")
+            if (detail.get("success") is False or int(detail.get("added_on", added_on)) != added_on
+                    or str(detail.get("hash", torrent_hash)).lower() != torrent_hash.lower()):
+                raise ValueError("下载任务信息已变化，跳过文件删除")
+            result = await context.downloads.delete(downloader_id, torrent_hash, delete_files=True)
+        else:
+            result = await sdk.operate(downloader_id, torrent_hash, "remove", added_on=added_on)
+        if result is False or (isinstance(result, dict) and (
+            result.get("success") is False or result.get("status") in ("missing", "failed", "error")
+        )):
+            raise ValueError("下载器未确认移除任务")
         return True
 
     async def _run_cleanup(self, context: PluginContext, dry_run: bool) -> Dict[str, Any]:
@@ -987,7 +1009,7 @@ class SeedCleanerPlugin(PluginBase):
                         result["deleted"].append(item)
                     else:
                         result["failed"].append(item)
-            result["success"] = True
+            result["success"] = not result["failed"] and not plan.errors
             result["message"] = (
                 f"干跑预览：命中 {len(result['candidates'])} 个种子"
                 if dry_run
@@ -1029,7 +1051,7 @@ class SeedCleanerPlugin(PluginBase):
 
     async def _notify_result(self, context: PluginContext, result: Dict[str, Any]) -> None:
         deleted = result.get("deleted", [])
-        size_gb = sum(float(item.get("size") or 0) for item in deleted) / GIB
+        size_gb = sum(float(item.get("size") or 0) for item in deleted if item.get("delete_files")) / GIB
         rule_summary: Dict[str, int] = {}
         for item in deleted:
             name = str(item.get("rule_name") or "未知规则")

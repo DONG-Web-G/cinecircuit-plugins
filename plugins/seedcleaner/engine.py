@@ -553,7 +553,7 @@ class CleanEngine:
 
     def match_rule(self, torrent: NormalizedTorrent, rule: CleanRule) -> Tuple[bool, List[str]]:
         """判断种子是否满足规则，并返回所有命中条件的人类可读原因。"""
-        if not rule.enabled:
+        if not rule.enabled or not torrent.hash:
             return False, []
         if rule.regex_errors():
             return False, []
@@ -656,6 +656,8 @@ class CleanEngine:
             return []
         threshold = (_optional_float(guard.get("free_space_threshold_gb")) or 0) * GIB
         target = (_optional_float(guard.get("target_free_space_gb")) or 0) * GIB
+        if not all(math.isfinite(n) and n >= 0 for n in (free_space, threshold, target)):
+            return []
         if free_space >= threshold or free_space >= target:
             return []
         min_protect_seconds = max(
@@ -663,7 +665,7 @@ class CleanEngine:
         ) * 3600
         safe: List[NormalizedTorrent] = []
         for torrent in torrents:
-            if torrent.progress < 100 or not torrent.is_transferred:
+            if not torrent.hash or torrent.size <= 0 or torrent.progress < 100 or not torrent.is_transferred:
                 continue
             if torrent.seeding_seconds < min_protect_seconds:
                 continue
@@ -750,24 +752,35 @@ class CleanEngine:
                         selected_keys.add(key)
                         rule_count += 1
             guard = disk_guard if disk_guard is not None else self.config.get("disk_guard")
+            # 多个下载器共享磁盘时只计算一次目标，普通规则的预计释放量也只计入所属磁盘。
+            groups: Dict[Any, List[NormalizedTorrent]] = {}
+            free_by_device: Dict[Any, float] = {}
+            reclaim: Dict[Any, int] = {}
+            deleting = {(c.torrent.downloader, c.hash) for c in candidates if c.delete_files}
             for downloader, snapshot in snapshots.items():
-                normal_reclaim = sum(
-                    candidate.torrent.size
-                    for candidate in candidates
-                    if candidate.torrent.downloader == downloader and candidate.delete_files
-                )
-                free_space = snapshot.get("free_space")
-                adjusted_free = free_space + normal_reclaim if free_space is not None else None
-                remaining_torrents = [
-                    torrent
-                    for torrent in snapshot.get("torrents", [])
-                    if isinstance(torrent, NormalizedTorrent)
-                    and (downloader, torrent.hash) not in selected_keys
-                ]
-                for candidate in self.select_disk_guard(
-                    remaining_torrents, adjusted_free, guard
-                ):
-                    key = (downloader, candidate.hash)
+                for torrent in snapshot.get("torrents", []):
+                    if not isinstance(torrent, NormalizedTorrent):
+                        continue
+                    if "disk_spaces" in snapshot:
+                        space = snapshot["disk_spaces"].get(torrent.save_path)
+                        if space is None:
+                            continue
+                        device, free, _ = space
+                    else:
+                        # 兼容仅提供单一水位的旧快照。
+                        device, free = downloader, snapshot.get("free_space")
+                    if free is None:
+                        continue
+                    free_by_device[device] = min(free_by_device.get(device, free), free)
+                    key = (downloader, torrent.hash)
+                    if key in deleting:
+                        reclaim[device] = reclaim.get(device, 0) + torrent.size
+                    elif key not in selected_keys:
+                        groups.setdefault(device, []).append(torrent)
+            for device, remaining in groups.items():
+                adjusted_free = free_by_device[device] + reclaim.get(device, 0)
+                for candidate in self.select_disk_guard(remaining, adjusted_free, guard):
+                    key = (candidate.torrent.downloader, candidate.hash)
                     if key in selected_keys:
                         continue
                     candidates.append(candidate)

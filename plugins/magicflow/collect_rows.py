@@ -101,7 +101,7 @@ def promo_remaining_sec(until: str) -> float:
     """
     try:
         dt = datetime.strptime(str(until).strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=SITE_TZ)
-        return dt.timestamp() - time.time()
+        return max(0.0, dt.timestamp() - time.time())
     except Exception:  # noqa: BLE001
         return -1.0
 
@@ -342,16 +342,58 @@ FREE_ASSUMED_SPEED_MBPS = 20.0   # 预估下载速度（MB/s），用于估算�
 FREE_MIN_MARGIN_SEC = 1800.0     # 安全余量（秒）：再留 30 分钟缓冲
 
 
+def remaining_free_seconds(cand: Any) -> float:
+    """缓存候选按绝对到期时间重算，0 表示已到期，-1 表示未知。"""
+    until = getattr(cand, "free_until", "")
+    if until:
+        remaining = promo_remaining_sec(until)
+        if remaining >= 0:
+            return remaining
+    try:
+        return float(getattr(cand, "free_remaining_sec", -1.0))
+    except (TypeError, ValueError):
+        return -1.0
+
+
+def merge_free_candidates(candidates: List[Any], rows: List[Any]) -> Tuple[int, int]:
+    """合并免费列表，为每一条已有候选补齐时限与促销信息。"""
+    def key(row: Any) -> str:
+        return getattr(row, "page_url", "") or getattr(row, "hash", "") or getattr(row, "title", "")
+
+    by_key = {key(c): c for c in candidates if key(c)}
+    added = upgraded = 0
+    for row in rows:
+        identity = key(row)
+        if not identity:
+            continue
+        old = by_key.get(identity)
+        if old is None:
+            by_key[identity] = row
+            candidates.append(row)
+            added += 1
+            continue
+        remaining = remaining_free_seconds(row)
+        if remaining < 0:
+            continue
+        old.free_until = getattr(row, "free_until", "") or ""
+        old.free_remaining_sec = remaining
+        if getattr(row, "is_free", False):
+            old.is_free = True
+            old.is_double_free = bool(getattr(row, "is_double_free", False))
+            old.downloadvolumefactor = getattr(row, "downloadvolumefactor", 0.0)
+            old.uploadvolumefactor = getattr(row, "uploadvolumefactor", 1.0)
+            old.volume_factor = getattr(row, "volume_factor", 0.0)
+        upgraded += 1
+    return added, upgraded
+
+
 def free_time_ok(cand) -> Tuple[bool, float, float]:
     """限时免费种子的剩余免费时间是否足够下完。
 
     返回 ``(是否放行, 预估需要秒数, 剩余秒数)``。
     剩余时间未知（-1）→ 放行（不误杀：非限时/非 NexusPHP 站点本就没有该字段）。
     """
-    try:
-        remain = float(getattr(cand, "free_remaining_sec", -1.0) or -1.0)
-    except (TypeError, ValueError):
-        remain = -1.0
+    remain = remaining_free_seconds(cand)
     if remain < 0:
         return True, 0.0, -1.0
     try:

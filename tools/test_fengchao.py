@@ -278,7 +278,7 @@ async def main():
     from fengchaosignin.manifest import manifest
 
     assert manifest.id == "fengchaosignin"
-    assert manifest.version == "1.0.1"
+    assert manifest.version == plugin_mod.PLUGIN_VERSION
     assert manifest.api_version == 2
     fields = manifest.configuration_fields()
     keys = [f.key for f in fields]
@@ -311,7 +311,7 @@ async def main():
     p2 = FengchaoSigninPlugin()
     res = await p2.on_event(types.SimpleNamespace(type="fengchaosignin.tick", data={}), ctx2)
     print("signin dispatch:", res)
-    assert res["status"] == "ok" and "signin" in res["executed"]
+    assert res["status"] == "completed" and res["record_status"] == "ok" and "signin" in res["executed"]
     print("notifications:", [t for t, _ in ctx2.notifications.sent])
     assert any("蜂巢签到成功" in t for t, _ in ctx2.notifications.sent)
     history = state.get("history")
@@ -456,9 +456,9 @@ async def main():
     page = await p6.handle_api(PluginApiRequest(action="page", method="GET"), ctx6)
     assert page["success"] and page["data"]["mpPushEnabled"] is True
     status_res = await p6.handle_api(PluginApiRequest(action="fengchao_status", method="GET"), ctx6)
-    assert status_res["success"] and set(status_res["data"].keys()) == {"lastSync", "history", "status", "webhook"}
+    assert status_res["success"] and set(status_res["data"].keys()) == {"lastSync", "history", "runs", "status", "webhook"}
     ctx6b = FakeContext(cfg5, state5, trigger="manual", sites=PT_SITES)
-    test_res = await p6.handle_api(PluginApiRequest(action="fengchao_test", method="GET"), ctx6b)
+    test_res = await p6.handle_api(PluginApiRequest(action="fengchao_test", method="POST"), ctx6b)
     assert test_res["success"] and test_res["data"]["connected"] is True
     ctx6c = FakeContext(cfg5, state5, trigger="manual", sites=PT_SITES)
     chk = await p6.handle_api(PluginApiRequest(action="fengchao_checkin", method="POST"), ctx6c)

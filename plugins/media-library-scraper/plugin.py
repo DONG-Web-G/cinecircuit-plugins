@@ -400,7 +400,12 @@ def _scan_target(
     """同步遍历目标目录收集候选媒体文件（供 asyncio.to_thread 调用）。"""
     if not target.exists():
         return False, False, []
-    if target.is_file():
+    is_file = target.is_file()
+    if _is_excluded(_lexical_path(target), excludes):
+        return True, is_file, []
+    if is_file:
+        if target.name.startswith(".") or target.suffix.casefold().lstrip(".") not in extensions:
+            return True, True, []
         return True, True, [target]
     candidates: list[Path] = []
     for current, dirnames, filenames in os.walk(target, followlinks=False):

@@ -5,7 +5,6 @@ import time
 from typing import Any
 
 from app.modules.plugins.contracts import PluginBase, PluginContext, PluginEvent
-from app.modules.plugins.permissions import PluginPermission as P
 
 from .manifest import manifest
 
@@ -138,8 +137,26 @@ def _is_completed(task: dict[str, Any]) -> bool:
     return progress >= 100.0 and amount_left == 0
 
 
-def _local_path(save_path: str, relative: str) -> str:
-    return _norm_path(os.path.join(save_path, str(relative or "").lstrip("/")))
+def _missing_files(save_path: str, files: list[str] | None, roots: list[str] | None) -> list[str]:
+    """只有目录可访问、清单完整且所有文件均明确不存在时才可移除任务。"""
+    if not files or not os.path.isabs(save_path) or not os.path.isdir(save_path):
+        return []
+    paths = []
+    for name in files:
+        if not name.strip() or os.path.isabs(name) or ".." in name.split("/"):
+            return []
+        path = os.path.join(save_path, name)
+        if not _under_any(path, roots):
+            return []
+        try:
+            os.lstat(path)
+        except FileNotFoundError:
+            paths.append(path)
+        except (OSError, ValueError):
+            return []
+        else:
+            return []
+    return paths
 
 
 async def _downloader_names(context: PluginContext) -> dict[str, str]:
@@ -188,13 +205,11 @@ async def _inspect_files(
     if not isinstance(detail, dict):
         return None
     files = detail.get("files")
-    if not isinstance(files, list):
-        return []
-    return [
-        str(item["name"])
-        for item in files
-        if isinstance(item, dict) and item.get("name")
-    ]
+    if not isinstance(files, list) or not all(
+        isinstance(item, dict) and isinstance(item.get("name"), str) for item in files
+    ):
+        return None
+    return [item["name"] for item in files]
 
 
 def _candidate(
@@ -277,7 +292,7 @@ class QbUploadCleanupPlugin(PluginBase):
 
     async def run(self, context: PluginContext) -> dict[str, Any]:
         trigger = str(getattr(context, "trigger", "manual") or "manual")
-        if trigger != "manual" and not bool(_config(context).get("enabled", False)):
+        if _config(context).get("enabled") is not True:
             return {"status": "skipped", "reason": "disabled"}
         candidates, scanned, downloader_ids, names = await self._collect_candidates(context)
         summary = await self._execute(
@@ -298,7 +313,7 @@ class QbUploadCleanupPlugin(PluginBase):
         kind = str(data.get("organizer_kind") or "").strip().lower()
         if kind != "upload":
             return {"status": "skipped", "reason": "unsupported_organizer_kind"}
-        if not bool(_config(context).get("enabled", False)):
+        if _config(context).get("enabled") is not True:
             return {"status": "skipped", "reason": "disabled"}
 
         source = _norm_path(data.get("source"))
@@ -335,25 +350,8 @@ class QbUploadCleanupPlugin(PluginBase):
                 if not _tag_allowed(task, required, excluded):
                     continue
                 files = await _inspect_files(sdk, downloader_id, task)
-                if files is None:
-                    continue
-                if files:
-                    full_paths = [_local_path(save_path, item) for item in files]
-                    source_prefix = source.rstrip("/") + "/"
-                    matched = any(p == source or p.startswith(source_prefix) for p in full_paths)
-                    files_total = len(full_paths)
-                    files_missing = sum(1 for item in full_paths if not os.path.lexists(item))
-                    all_missing = files_missing == files_total
-                else:
-                    task_name = str(task.get("name") or "").strip()
-                    if not task_name:
-                        continue
-                    content = _local_path(save_path, task_name)
-                    matched = source == content or source.startswith(content.rstrip("/") + "/")
-                    files_total = 1
-                    files_missing = 1 if (content and not os.path.lexists(content)) else 0
-                    all_missing = files_missing == 1
-                if not matched or not all_missing:
+                paths = _missing_files(save_path, files, roots)
+                if not any(_under_any(path, [source]) for path in paths):
                     continue
                 candidates.append(
                     _candidate(
@@ -361,8 +359,8 @@ class QbUploadCleanupPlugin(PluginBase):
                         downloader_id=downloader_id,
                         downloader_name=names.get(downloader_id, downloader_id),
                         save_path=save_path,
-                        files_total=files_total,
-                        files_missing=files_missing,
+                        files_total=len(paths),
+                        files_missing=len(paths),
                         source=source,
                     )
                 )
@@ -397,6 +395,8 @@ class QbUploadCleanupPlugin(PluginBase):
                 },
             }
         if action == "cleanup" and method == "POST":
+            if _config(context).get("enabled") is not True:
+                return {"success": False, "message": "请先开启上传后联动清理"}
             candidates, scanned, downloader_ids, names = await self._collect_candidates(context)
             summary = await self._execute(
                 context,
@@ -452,31 +452,17 @@ class QbUploadCleanupPlugin(PluginBase):
                 if not _tag_allowed(task, required, excluded):
                     continue
                 files = await _inspect_files(sdk, downloader_id, task)
-                if files is None:
+                paths = _missing_files(save_path, files, roots)
+                if not paths:
                     continue
-                if files:
-                    full_paths = [_local_path(save_path, item) for item in files]
-                    files_total = len(full_paths)
-                    files_missing = sum(1 for item in full_paths if not os.path.lexists(item))
-                    if files_missing < files_total:
-                        continue
-                else:
-                    task_name = str(task.get("name") or "").strip()
-                    if not task_name:
-                        continue
-                    content = _local_path(save_path, task_name)
-                    if not content or os.path.lexists(content):
-                        continue
-                    files_total = 1
-                    files_missing = 1
                 candidates.append(
                     _candidate(
                         task,
                         downloader_id=downloader_id,
                         downloader_name=names.get(downloader_id, downloader_id),
                         save_path=save_path,
-                        files_total=files_total,
-                        files_missing=files_missing,
+                        files_total=len(paths),
+                        files_missing=len(paths),
                     )
                 )
         return candidates, scanned, downloader_ids, names
@@ -519,12 +505,12 @@ class QbUploadCleanupPlugin(PluginBase):
                     }
                 )
                 continue
-            if not item.get("added_on"):
+            if not item["hash"] or item.get("added_on", 0) <= 0:
                 records.append(
                     {
                         **base,
                         "status": "failed",
-                        "detail": "任务缺少添加时间，无法安全移除",
+                        "detail": "任务缺少标识或有效添加时间，无法安全移除",
                     }
                 )
                 continue
@@ -535,6 +521,10 @@ class QbUploadCleanupPlugin(PluginBase):
                     "remove",
                     added_on=int(item["added_on"]),
                 )
+                if result is False or (isinstance(result, dict) and (
+                    result.get("success") is False or result.get("status") in ("failed", "error")
+                )):
+                    raise RuntimeError("下载器拒绝移除任务")
                 missing = isinstance(result, dict) and result.get("status") == "missing"
                 records.append(
                     {
@@ -567,7 +557,7 @@ class QbUploadCleanupPlugin(PluginBase):
         failed = sum(1 for item in records if item["status"] == "failed")
         dry_count = sum(1 for item in records if item["status"] == "dry_run")
         summary: dict[str, Any] = {
-            "status": "completed",
+            "status": "completed" if not failed else ("partial" if removed else "failed"),
             "time": _now_text(),
             "trigger": trigger,
             "dry_run": dry_run,

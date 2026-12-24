@@ -288,7 +288,7 @@ class PersonMetaPlugin(PluginBase):
         return [
             str(item.get("id") or "")
             for item in payload.get("items") or []
-            if item.get("enabled") and item.get("id")
+            if item.get("enabled", True) and item.get("id")
         ]
 
     async def _process_server(
@@ -368,14 +368,14 @@ class PersonMetaPlugin(PluginBase):
             await process_checkpoint(self, context, state, server_id, media)
         except asyncio.CancelledError:
             raise
-        except BaseException as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001
+            state.failures += 1
             try:
                 context.logger.warning(
                     "演职员处理单条失败，已跳过该条：%s - %s",
                     media.get("name") or media.get("id") or "未知作品",
                     error,
                 )
-                state.failures += 1
             except Exception:  # noqa: BLE001
                 pass
 

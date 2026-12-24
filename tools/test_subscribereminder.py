@@ -155,10 +155,10 @@ async def main():
     assert res["data"]["last_run"]["movie_count"] == 1
     assert res["data"]["subscription_count"] == 4
 
-    # scheduled with plugin disabled -> skipped
+    # scheduled with plugin disabled -> idle
     ctx_off = FakeContext({"enabled": False}, media=media, notifications=FakeNotifications(), trigger="scheduled")
     res = await plugin.run(ctx_off)
-    assert res["status"] == "skipped" and res["reason"] == "disabled", res
+    assert res["status"] == "idle" and res["reason"] == "disabled", res
 
     # scheduled with plugin enabled -> runs
     ctx_on = FakeContext({"enabled": True, "subtype": "tv"}, media=media, notifications=FakeNotifications(), trigger="scheduled")
@@ -173,6 +173,9 @@ async def main():
     # notification disabled returns skipped flag from gateway
     notif_skip = FakeNotifications(skipped=True)
     ctx_skip = FakeContext({"enabled": True, "notification_enabled": False}, media=media, notifications=notif_skip)
+    res = await plugin.run(ctx_skip)
+    assert res["sent"] == 0 and res["notify_disabled"] and not notif_skip.sent, res
+    ctx_skip.config["notification_enabled"] = True
     res = await plugin.run(ctx_skip)
     assert res["sent"] == 0 and res["skipped"] == 2, res
 

@@ -48,7 +48,7 @@ def _resolve_emby_connection(config: dict[str, Any]) -> tuple[str, str]:
     ]
     by_key: dict[str, dict[str, Any]] = {}
     for row in enabled_rows:
-        for key in (row.get("uid"), row.get("name")):
+        for key in (row.get("uid"), row.get("id"), row.get("name")):
             text = str(key or "").strip()
             if text:
                 by_key.setdefault(text, row)
@@ -191,8 +191,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
             days = max(1, int(config.get("num") or 5))
         except (TypeError, ValueError):
             days = 5
-        replace_meta = str(config.get("ReplaceAllMetadata") or "true").lower()
-        replace_images = str(config.get("ReplaceAllImages") or "true").lower()
+        replace_meta = str(config.get("ReplaceAllMetadata", "true")).strip().lower()
+        replace_images = str(config.get("ReplaceAllImages", "true")).strip().lower()
         if replace_meta not in {"true", "false", "auto"}:
             replace_meta = "true"
         if replace_images not in {"true", "false", "auto"}:
@@ -278,6 +278,8 @@ class EmbyMetaRefreshPlugin(PluginBase):
             store.set("episodes_images", episodes_images)
         except Exception:  # noqa: BLE001
             pass
+        if summary["status"] == "completed" and summary["failed"]:
+            summary["status"] = "partial" if summary["refreshed"] else "failed"
         summary["updated"] = summary["refreshed"]
         summary["duration_seconds"] = round(time.monotonic() - started, 2)
         summary["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -1199,12 +1201,14 @@ class EmbyMetaRefreshPlugin(PluginBase):
             return True
         try:
             payload = await context.media_servers.configurations()
-        except Exception:  # noqa: BLE001
-            return True
+        except Exception as error:  # noqa: BLE001
+            context.logger.warning("无法确认所选媒体服务器，跳过本轮刷新：%s", error)
+            return False
         keys: set[str] = set()
         for item in payload.get("items") or []:
             if item.get("enabled", True):
                 keys.add(str(item.get("id") or ""))
+                keys.add(str(item.get("uid") or ""))
                 keys.add(str(item.get("name") or ""))
         matched = [key for key in selected if key in keys]
         if not matched:

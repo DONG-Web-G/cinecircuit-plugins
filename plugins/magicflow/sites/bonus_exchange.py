@@ -52,7 +52,7 @@ def exchange_upload(base: str, option: int, cookie: str, ua: str = "",
       - ``evidence``：页面回显关键句（脱敏后，最多 400 字），便于审计。
     """
     try:
-        from app.utils.http import RequestUtils  # noqa: WPS433（惰性导入，离线可测）
+        from app.utils.http import RequestUtils  # noqa: WPS433  # （惰性导入，离线可测）
     except Exception as err:  # pragma: no cover
         return False, "fail", f"SDK 不可用：{err}", ""
     url = f"{base}/mybonus.php?action=exchange"
@@ -67,7 +67,7 @@ def exchange_upload(base: str, option: int, cookie: str, ua: str = "",
     except Exception as err:  # noqa: BLE001
         detail = f"{type(err).__name__}: {str(err)[:180]}"
         try:
-            from ..envops import log  # noqa: WPS433（惰性导入，避免加载期循环）
+            from ..envops import log  # noqa: WPS433  # （惰性导入，避免加载期循环）
             log(f"魔力兑换写请求失败 site={base} option={option} → {detail}", "error")
         except Exception:  # noqa: BLE001
             pass

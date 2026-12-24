@@ -39,7 +39,6 @@ from ..sites import search_presets as _search_presets
 from .assets import _clean_title_from_torrent
 from ..iyuu_cloud import (
     build_download_url,
-    harvest_passkey,
     resolve_link_vars,
 )
 from ..tags import STATE_SILENT, SUB_NEW, SUB_PLAIN, SUB_RESOURCE, tag_for

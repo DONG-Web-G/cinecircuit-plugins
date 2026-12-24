@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOGGER = logging.getLogger("cinecircuit.plugins.hdhavensignin")
 
-PLUGIN_VERSION = "1.4.2"
+PLUGIN_VERSION = "1.4.3"
 PLUGIN_ID = "hdhavensignin"
 DEFAULT_BASE_URL = "https://hdhaven.com"
 DEFAULT_CRON = "30 8 * * *"
@@ -172,7 +172,8 @@ def _cron_values(field: str, minimum: int, maximum: int) -> set:
             start_text, end_text = base.split("-", 1)
             start, end = int(start_text), int(end_text)
         else:
-            start = end = int(base)
+            start = int(base)
+            end = maximum if "/" in part else start
         if start < minimum or end > maximum or start > end:
             raise ValueError(f"cron 字段超出范围：{field}")
         for value in range(start, end + 1, step):

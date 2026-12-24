@@ -863,5 +863,6 @@ class SaveptPlugin(PluginBase):
             return {"success": True, "message": "", "data": snapshot}
         if action == "refresh":
             snapshot = await asyncio.to_thread(self._load_snapshot, context, True)
-            return {"success": True, "message": "刷新成功", "data": snapshot}
+            warning = snapshot.get("warning")
+            return {"success": not warning, "message": warning or "刷新成功", "data": snapshot}
         raise KeyError(f"未知操作：{action}")

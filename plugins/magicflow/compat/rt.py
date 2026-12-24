@@ -16,7 +16,7 @@ import threading
 import time
 import types
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SHIM_VERSION = "7"
 
@@ -105,7 +105,6 @@ class HostState:
             lvl = "warning"
         if lvl not in ("debug", "info", "warning", "error", "critical"):
             lvl = "info"
-        text = time.strftime("%Y-%m-%d %H:%M:%S") + " " + str(message)
         with self.log_lock:
             self.log_buffer.append({"ts": time.time(), "level": lvl, "text": str(message)})
             if len(self.log_buffer) > 2000:

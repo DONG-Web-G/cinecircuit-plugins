@@ -64,6 +64,7 @@ from ..tags import (
 
 
 from ..common import (
+    MagicFlowTaskConfig,
     KEEP_TASK_ID,
     KEEP_TASK_NAME,
     MEDIA_ASSET_HISTORY_TTL,

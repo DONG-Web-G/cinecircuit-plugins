@@ -702,7 +702,7 @@ def fetch_yema_bonus(site: Any, timeout: int = 30) -> FormulaCapture:
     try:
         req = _mk_client(site, base, "formula", cookie=cookie, ua=ua, timeout=timeout)
         resp = req.get_res(url)
-    except Exception as err:  # noqa: BLE001（采集层绝不抛，这里只兜 SDK 通道）
+    except Exception as err:  # noqa: BLE001  # （采集层绝不抛，这里只兜 SDK 通道）
         return FormulaCapture(source="yemapt-point", note=f"请求失败: {err}")
     if resp is None:
         return FormulaCapture(source="yemapt-point", note="无响应")

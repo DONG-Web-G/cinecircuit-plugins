@@ -954,7 +954,10 @@ export function install(sdk) {
         loading.value = true;
         try {
           const result = await post("refresh", {});
-          if (!result || !result.success) throw new Error((result && result.message) || "刷新失败");
+          if (!result || !result.success) {
+            if (result?.data?.sites?.length) applySnapshot(result.data, false);
+            throw new Error((result && result.message) || "刷新失败");
+          }
           applySnapshot(result.data, false);
           pushMessage(result.message || "刷新成功", "success");
         } catch (error) {
