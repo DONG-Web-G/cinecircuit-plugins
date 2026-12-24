@@ -115,6 +115,17 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Problem):
             normalize({"enabled": "false"})
 
+    def test_policy_list_separators(self):
+        for key in (
+            "allowed_servers",
+            "whitelist",
+            "blacklist",
+            "approval_bypass_users",
+        ):
+            raw = " 甲，乙, 甲\r\n丙\r丁 , "
+            self.assertEqual(normalize({key: raw})[key], ["甲", "乙", "丙", "丁"])
+            self.assertEqual(normalize({key: ["甲，乙"]})[key], ["甲，乙"])
+
     def test_policy_validation(self):
         self.assertEqual(
             changes({"enabled_folders": ["a", "a"], "simultaneous_stream_limit": 3}),

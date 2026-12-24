@@ -31,7 +31,7 @@ def normalize(raw):
         v = raw.get(k, default)
         if isinstance(default, list):
             if isinstance(v, str):
-                v = v.replace("\n", ",").split(",")
+                v = re.split(r"[,，\r\n]", v)
             if not isinstance(v, list) or not all(isinstance(i, str) for i in v):
                 raise Problem("名单格式错误")
             v = list(dict.fromkeys(i.strip() for i in v if i.strip()))

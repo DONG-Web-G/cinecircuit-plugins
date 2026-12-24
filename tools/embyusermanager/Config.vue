@@ -1,4 +1,5 @@
 <script setup>
+import { parseList } from './policy'
 import { inject, nextTick, onMounted, reactive, ref } from 'vue'
 import { mdiAccountCogOutline, mdiClose, mdiDatabaseEyeOutline } from '@mdi/js'
 
@@ -39,10 +40,6 @@ async function load() {
   }
 }
 onMounted(load)
-
-function parseList(raw) {
-  return [...new Set((raw || '').split(/[,，\n]/).map(value => value.trim()).filter(Boolean))]
-}
 
 // CC 1.6.3 gives editors a v-model but no dialog controls. Only use this editor's host.
 function hostControl(selector) {

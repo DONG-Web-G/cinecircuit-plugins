@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseList } from './policy'
 import {
   mdiAccountCancelOutline,
   mdiAccountCheckOutline,
@@ -333,14 +334,6 @@ function notifySuccess(msg: string) {
 
 function notifyError(msg: string) {
   toast?.error(msg)
-}
-
-function parseListText(text: string): string[] {
-  return (text || '')
-    .replace(/\n/g, ',')
-    .split(',')
-    .map(item => item.trim())
-    .filter((item, idx, arr) => Boolean(item) && arr.indexOf(item) === idx)
 }
 
 async function fetchOverview() {
@@ -841,9 +834,9 @@ async function savePolicyConfig() {
       ...draft.value,
       allowed_servers: draft.value.allowed_servers || [],
       approval_tg_chat_id: (draft.value.approval_tg_chat_id || '').trim(),
-      whitelist: parseListText(whitelistInput.value),
-      blacklist: parseListText(blacklistInput.value),
-      approval_bypass_users: parseListText(approvalBypassInput.value),
+      whitelist: parseList(whitelistInput.value),
+      blacklist: parseList(blacklistInput.value),
+      approval_bypass_users: parseList(approvalBypassInput.value),
     }
     const res = await props.api.post(`plugin/${resolvedPluginId.value}/config`, payload)
     if (res?.success) {

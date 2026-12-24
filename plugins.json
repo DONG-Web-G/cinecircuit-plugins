@@ -3892,7 +3892,7 @@
       "manifest": {
         "id": "embyusermanager",
         "name": "Emby 用户管理",
-        "version": "1.3.3",
+        "version": "1.3.4",
         "description": "管理 Emby 账号、媒体库权限与同名 CC 普通账号，查看订阅并审批 /emby_request 申请。",
         "icon": "mdi-account-group-outline",
         "api_version": 2,
@@ -3973,8 +3973,8 @@
           }
         ]
       },
-      "package_url": "packages/embyusermanager-1.3.3-5fb8aa5b7a25e137.zip",
-      "sha256": "5fb8aa5b7a25e137c956227d71bf51a197a4b800fbc0c0d8a2ce7e780b79a198",
+      "package_url": "packages/embyusermanager-1.3.4-f00fc7ce2c45ce56.zip",
+      "sha256": "f00fc7ce2c45ce568179dc03281e89a6cf4346ed2588b31517690a6e2cf25c6e",
       "documentation": {
         "readme": "plugins/embyusermanager/README.md",
         "changelog": "plugins/embyusermanager/CHANGELOG.md"
