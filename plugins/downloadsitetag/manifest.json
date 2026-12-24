@@ -1,7 +1,7 @@
 {
   "id": "downloadsitetag",
   "name": "下载任务分类与标签",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "自动给下载任务分类与打站点标签、剧集名称标签",
   "icon": "mdi-tag-text-outline",
   "api_version": 1,
@@ -15,6 +15,7 @@
   ],
   "events": [
     "download.added",
+    "download.completed",
     "downloadsitetag.run"
   ],
   "schedule_seconds": 86400,

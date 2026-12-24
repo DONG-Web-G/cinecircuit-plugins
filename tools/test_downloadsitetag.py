@@ -10,7 +10,7 @@ import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CC = ROOT / "mp-ref" / "cc-ref"
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "plugins"))
 
 
 def _pkg(name, path=None):
@@ -29,6 +29,14 @@ _pkg("app.extensions", CC / "extensions")
 _pkg("app.modules.downloads")
 _pkg("app.modules.downloads.adapters")
 
+if not (CC / "modules/plugins/contracts.py").exists():
+    contracts = _pkg("app.modules.plugins.contracts")
+    contracts.PluginBase = object
+    contracts.PluginApiRequest = contracts.PluginContext = contracts.PluginEvent = types.SimpleNamespace
+    contracts.PluginManifest = types.SimpleNamespace(
+        from_dict=lambda data: types.SimpleNamespace(**data, configuration_fields=lambda: [])
+    )
+
 from app.modules.plugins.contracts import PluginApiRequest  # noqa: E402
 
 import downloadsitetag.plugin as dst  # noqa: E402
@@ -42,7 +50,11 @@ class FakeStateNS:
     def get(self, key):
         return self.data.get(key)
 
-    def set(self, key, value):
+    def list(self, *, prefix, limit, after):
+        keys = sorted(k for k in self.data if k.startswith(prefix) and k > after)
+        return [{"key": k, "value": self.data[k]} for k in keys[:limit]]
+
+    def set(self, key, value, ttl_seconds=None):
         self.data[key] = value
 
     def delete(self, key):
@@ -263,7 +275,7 @@ async def main():
         "h5": {"title": "流浪地球", "media_type": "movie", "tmdbid": 535167, "genre_ids": [], "site_name": "观众"},
         "tr1": {"title": "流浪地球", "media_type": "movie", "tmdbid": 535167, "genre_ids": [], "site_name": None},
     }
-    plugin._load_history = lambda: history
+    plugin._load_history = lambda: {("d2" if k.startswith("tr") else "d1", k): v for k, v in history.items()}
     cfg = {
         "enabled": True, "enabled_tag": True, "enabled_media_tag": True, "enabled_category": True,
         "enabled_del_tags": True, "site_prefix": "", "media_prefix": "", "downloaders": [],
@@ -333,7 +345,110 @@ async def main():
     assert c["cron"] == "" and c["downloaders"] == ["qB"] and c["tracker_mappings_str"] == "a -> b" and c["use_default_mappings"] is False
     c = dst._normalize_config({})
     assert c["cron"] == "5 4 * * *" and c["category_movie"] == "电影" and c["enabled_tag"] is True
+    await test_events(plugin, qb_state, cfg)
     print("DOWNLOADSITETAG OK")
 
 
-asyncio.run(main())
+class FakeJobs:
+    def __init__(self):
+        self.queue = {}
+
+    def schedule_event(self, event_type, data, *, key, delay_seconds, survive_restart):
+        assert survive_restart
+        if key in self.queue:
+            return False
+        self.queue[key] = (delay_seconds, dst.PluginEvent(type=event_type, data=data))
+        return True
+
+    def pop(self, expected_delay):
+        delay, event = self.queue.pop(next(iter(self.queue)))
+        assert delay == expected_delay, delay
+        return event
+
+
+async def test_events(plugin, qb, cfg):
+    from unittest.mock import patch
+    ctx = FakeContext({**cfg, "downloaders": ["d1"], "event_delay_seconds": 5}, "event")
+    ctx.jobs = FakeJobs()
+    plugin._load_history = lambda: {("d2", "a"): {"site_name": "错误站点"}}
+    qb.update(torrents=[], posts=[], trackers={})
+
+    def submit(identity, **extra):
+        data = dict(downloader_id="d1", info_hash=identity, title="资源名", **extra)
+        return dst.PluginEvent(type="download.added", data=data)
+
+    def torrent(identity, added=1):
+        return dict(hash=identity, tags="我的标签", category="", added_on=added)
+
+    # 同批第二个种子还不可见，CC 的下载元数据已被清理。
+    with patch.object(dst.time, "time", return_value=1000000):
+        await plugin.on_event(submit("A", site_name="观众", media_title="甲"), ctx)
+        await plugin.on_event(submit("B", site_name="馒头", media_title="乙"), ctx)
+    assert len(ctx.jobs.queue) == 1
+    a, b, c = torrent("a"), torrent("b"), torrent("c")
+    qb["torrents"] = [a, c]
+    r = await plugin.on_event(ctx.jobs.pop(5), ctx)
+    assert r["tags_added"] == 2 and r["unresolved"] == 1 and a["tags"] == "我的标签,观众,甲", r
+    qb["torrents"].append(b)
+    r = await DownloadSiteTagPlugin().on_event(ctx.jobs.pop(15), ctx)
+    assert r["unresolved"] == 0 and b["tags"] == "我的标签,馒头,乙", r
+    r = await plugin.on_event(ctx.jobs.pop(60), ctx)
+    assert not ctx.jobs.queue and not r["tags_added"]
+    assert len(qb["posts"]) == 2 and c["tags"] == "我的标签"
+
+    # Tracker 请求失败不阻断剧名。复查时只补缺失的站点。
+    await plugin.on_event(submit("c", media_title="丙"), ctx)
+    with patch.object(plugin, "_qb_trackers", side_effect=RuntimeError("timeout")):
+        r = await plugin.on_event(ctx.jobs.pop(5), ctx)
+    assert r["unresolved"] == 1 and c["tags"] == "我的标签,丙", r
+    qb["trackers"]["c"] = [{"tier": 0, "url": "https://tracker.cinefiles.info/announce"}]
+    r = await plugin.on_event(ctx.jobs.pop(15), ctx)
+    assert c["tags"] == "我的标签,丙,观众", r
+    await plugin.on_event(ctx.jobs.pop(60), ctx)
+    assert not ctx.jobs.queue
+
+    # 永久缺失最多重试两次。禁用、未选择的下载器不入队。
+    await plugin.on_event(submit("not-visible"), ctx)
+    for delay in (5, 15, 60):
+        r = await plugin.on_event(ctx.jobs.pop(delay), ctx)
+        assert r["unresolved"] == 1
+    assert not ctx.jobs.queue
+    event = submit("a")
+    event.data["downloader_id"] = "d2"
+    assert (await plugin.on_event(event, ctx))["reason"] == "downloader_not_selected"
+    assert (await plugin.on_event(submit("a"), FakeContext()))["reason"] == "disabled"
+
+    # 没有收到新增事件时，完成通知和重新启用均可补漏，不改分类或清理全局标签。
+    ctx.config["enabled_media_tag"] = False
+    d, e = torrent("d"), torrent("e", dst.time.time() - 60)
+    qb["torrents"] = [d, e]
+    qb["trackers"]["d"] = qb["trackers"]["e"] = qb["trackers"]["c"]
+    qb["posts"].clear()
+    await plugin.on_lifecycle("enable", ctx)
+    r = await plugin.on_event(ctx.jobs.pop(10), ctx)
+    assert e["tags"] == "我的标签,观众" and d["tags"] == "我的标签", r
+    await plugin.on_event(dst.PluginEvent(type="download.completed", data=submit("d").data), ctx)
+    await plugin.on_event(ctx.jobs.pop(5), ctx)
+    await plugin.on_event(ctx.jobs.pop(15), ctx)
+    assert not ctx.jobs.queue and d["tags"] == "我的标签,观众"
+    assert len(qb["posts"]) == 2 and all(p.endswith("/addTags") for p, _ in qb["posts"])
+
+
+    # 宿主无法排队时不能把它当作已合并。写入回执成功但未生效时再次补标签。
+    f = torrent("f")
+    qb["torrents"].append(f)
+    with patch.object(ctx.jobs, "schedule_event", return_value=False):
+        r = await plugin.on_event(submit("f", site_name="观众"), ctx)
+    assert r["tags_added"] == 1 and f["tags"] == "我的标签,观众"
+    f["tags"] = "我的标签"
+    await plugin.on_event(submit("f", site_name="观众"), ctx)
+    await plugin.on_event(ctx.jobs.pop(5), ctx)
+    f["tags"] = "我的标签"
+    await plugin.on_event(ctx.jobs.pop(15), ctx)
+    assert f["tags"] == "我的标签,观众"
+    await plugin.on_event(ctx.jobs.pop(60), ctx)
+    assert not ctx.jobs.queue
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
