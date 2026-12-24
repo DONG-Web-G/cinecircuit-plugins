@@ -24,7 +24,7 @@ PLUGINS = [
     "hdhavensignin",
 ]
 
-EXCLUDE_DIRS = {"__pycache__", ".git"}
+EXCLUDE_DIRS = {"__pycache__", ".git", ".ruff_cache", ".pytest_cache"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".zip", ".md", ".bak", ".log"}
 # CHANGELOG.md / README.md 必须随包发布：CC 详情页的「版本记录」「关于」
 # 从已安装目录读取这两个文件；一旦排除，详情页就显示「暂无版本记录」。

@@ -1,6 +1,6 @@
 """Run offline checks from the repository root using python tools/check_plugins.py.
 
-Requires Python 3.12, httpx, pydantic 2, beautifulsoup4 and Node.js 22+.
+Requires Python 3.12, httpx, pydantic 2, beautifulsoup4, fastapi and Node.js 22+.
 Use --python-only when Node.js is unavailable. No live CC or downloader is needed.
 """
 
@@ -39,7 +39,7 @@ def verify_packages(ids):
                 for p in directory.rglob("*")
                 if p.is_file()
                 and not p.is_symlink()
-                and "__pycache__" not in p.parts
+                and not {"__pycache__", ".git", ".ruff_cache", ".pytest_cache"}.intersection(p.parts)
                 and not p.name.startswith(".")
                 and p.suffix not in {".pyc", ".pyo", ".zip", ".log", ".bak"}
                 and (p.suffix != ".md" or p.name in {"README.md", "CHANGELOG.md"})
@@ -71,7 +71,10 @@ def main():
     )
     verify_packages(ids)
     subprocess.run(
-        [sys.executable, "-m", "unittest", "tools.test_plugin_regressions", "tools.test_barkmsg"],
+        [
+            sys.executable, "-m", "unittest", "tools.test_plugin_regressions",
+            "tools.test_barkmsg", "tools.test_subtitlemanualupload",
+        ],
         cwd=ROOT,
         check=True,
     )

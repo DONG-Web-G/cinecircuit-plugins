@@ -1,0 +1,443 @@
+{
+  "id": "subtitlemanualupload",
+  "name": "海拉鲁字幕大师",
+  "version": "0.1.109",
+  "description": "搜索本地电影和剧集，在线匹配或批量上传字幕，支持语言与格式排序、繁简转换、智能调轴、匹配历史和入库队列。",
+  "icon": "mdi-subtitles-outline",
+  "api_version": 2,
+  "entrypoint": "plugin:Plugin",
+  "permissions": [
+    "organizer:history",
+    "media_files:read",
+    "media_files:write_sidecar",
+    "media:discover",
+    "media_server:read",
+    "media_server:refresh"
+  ],
+  "capabilities": [
+    "plugin_page",
+    "statistics_page",
+    "subtitle_sidecar",
+    "online_subtitle",
+    "transfer_assistant",
+    "scheduled_task"
+  ],
+  "events": [
+    "organizer.completed",
+    "sync.completed"
+  ],
+  "schedule_seconds": 0,
+  "config_schema": {
+    "editor_width": 1080,
+    "fields": [
+      {
+        "key": "enabled",
+        "label": "启用插件",
+        "default": true,
+        "input_type": "switch"
+      },
+      {
+        "key": "show_sidebar_nav",
+        "label": "显示侧边栏",
+        "default": true,
+        "input_type": "switch"
+      },
+      {
+        "key": "rar_dependency_mode",
+        "label": "解压依赖模式",
+        "default": "none",
+        "input_type": "text"
+      },
+      {
+        "key": "rar_tool_path",
+        "label": "unar路径",
+        "default": "/usr/bin/unar",
+        "input_type": "text"
+      },
+      {
+        "key": "traditional_to_simplified",
+        "label": "繁体转简体",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_default_subtitle",
+        "label": "标记默认字幕",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "emby_refresh_after_subtitle_write",
+        "label": "写入后刷新Emby",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_search_on_transfer",
+        "label": "整理后自动搜索",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_transfer_retry_enabled",
+        "label": "启用自动重试",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_transfer_retry_interval_hours",
+        "label": "重试间隔小时",
+        "default": 24,
+        "input_type": "number"
+      },
+      {
+        "key": "auto_transfer_retry_max_attempts",
+        "label": "最大重试次数",
+        "default": 3,
+        "input_type": "number"
+      },
+      {
+        "key": "auto_skip_chinese_media_on_transfer",
+        "label": "跳过华语媒体",
+        "default": true,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_transfer_subtitle_strategy",
+        "label": "自动字幕策略",
+        "default": "online_then_ai_source",
+        "input_type": "text"
+      },
+      {
+        "key": "trust_transfer_history_paths",
+        "label": "信任整理路径",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "manual_strm_enabled",
+        "label": "额外STRM监控",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "manual_strm_paths",
+        "label": "STRM目录",
+        "default": "",
+        "input_type": "textarea"
+      },
+      {
+        "key": "auto_search_on_manual_strm",
+        "label": "自动匹配STRM",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_multi_subtitle_mode",
+        "label": "多字幕模式",
+        "default": "best",
+        "input_type": "text"
+      },
+      {
+        "key": "auto_subtitle_language_priority",
+        "label": "字幕语言优先级",
+        "default": [
+          "chi&eng",
+          "chi&jp",
+          "chi&kr",
+          "other_bilingual",
+          "chi",
+          "cht",
+          "eng"
+        ],
+        "input_type": "select",
+        "multiple": true,
+        "options": [
+          {
+            "value": "chi&eng",
+            "label": "chi&eng"
+          },
+          {
+            "value": "chi&jp",
+            "label": "chi&jp"
+          },
+          {
+            "value": "chi&kr",
+            "label": "chi&kr"
+          },
+          {
+            "value": "other_bilingual",
+            "label": "other_bilingual"
+          },
+          {
+            "value": "chi",
+            "label": "chi"
+          },
+          {
+            "value": "cht",
+            "label": "cht"
+          },
+          {
+            "value": "eng",
+            "label": "eng"
+          },
+          {
+            "value": "jpn",
+            "label": "jpn"
+          },
+          {
+            "value": "kor",
+            "label": "kor"
+          }
+        ]
+      },
+      {
+        "key": "auto_subtitle_language_strict",
+        "label": "严格限制语言",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_subtitle_language_fallback",
+        "label": "语言回退",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "auto_subtitle_format_priority",
+        "label": "字幕格式优先级",
+        "default": [
+          ".ass",
+          ".srt",
+          ".ssa",
+          ".vtt"
+        ],
+        "input_type": "select",
+        "multiple": true,
+        "options": [
+          {
+            "value": ".ass",
+            "label": ".ass"
+          },
+          {
+            "value": ".srt",
+            "label": ".srt"
+          },
+          {
+            "value": ".ssa",
+            "label": ".ssa"
+          },
+          {
+            "value": ".vtt",
+            "label": ".vtt"
+          },
+          {
+            "value": ".webvtt",
+            "label": ".webvtt"
+          },
+          {
+            "value": ".sbv",
+            "label": ".sbv"
+          },
+          {
+            "value": ".sub",
+            "label": ".sub"
+          },
+          {
+            "value": ".sup",
+            "label": ".sup"
+          },
+          {
+            "value": ".idx",
+            "label": ".idx"
+          },
+          {
+            "value": ".smi",
+            "label": ".smi"
+          },
+          {
+            "value": ".sami",
+            "label": ".sami"
+          },
+          {
+            "value": ".ttml",
+            "label": ".ttml"
+          },
+          {
+            "value": ".dfxp",
+            "label": ".dfxp"
+          }
+        ]
+      },
+      {
+        "key": "auto_ass_to_srt_for_ai",
+        "label": "AI来源转SRT",
+        "default": true,
+        "input_type": "switch"
+      },
+      {
+        "key": "timeline_max_offset_seconds",
+        "label": "最大偏移秒数",
+        "default": 120,
+        "input_type": "number"
+      },
+      {
+        "key": "timeline_min_offset_seconds",
+        "label": "最小偏移秒数",
+        "default": 0.2,
+        "input_type": "number"
+      },
+      {
+        "key": "timeline_vad_mode",
+        "label": "语音检测模式",
+        "default": "webrtc",
+        "input_type": "text"
+      },
+      {
+        "key": "timeline_allow_risky_offset",
+        "label": "允许大幅偏移",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "online_providers",
+        "label": "在线字幕源",
+        "default": [
+          "subhd",
+          "subtitlecat"
+        ],
+        "input_type": "select",
+        "multiple": true,
+        "options": [
+          {
+            "value": "subhd",
+            "label": "subhd"
+          },
+          {
+            "value": "assrt",
+            "label": "assrt"
+          },
+          {
+            "value": "opensubtitles",
+            "label": "opensubtitles"
+          },
+          {
+            "value": "subtitlecat",
+            "label": "subtitlecat"
+          },
+          {
+            "value": "subdl",
+            "label": "subdl"
+          }
+        ]
+      },
+      {
+        "key": "online_use_proxy",
+        "label": "使用代理",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "subhd_url",
+        "label": "SubHD地址",
+        "default": "https://subhd.tv",
+        "input_type": "text"
+      },
+      {
+        "key": "subtitlecat_include_translations",
+        "label": "包含机器翻译",
+        "default": false,
+        "input_type": "switch"
+      },
+      {
+        "key": "subdl_api_key",
+        "label": "SubDL密钥",
+        "default": "",
+        "input_type": "password",
+        "secret": true
+      },
+      {
+        "key": "assrt_url",
+        "label": "射手网地址",
+        "default": "https://2.assrt.net",
+        "input_type": "text"
+      },
+      {
+        "key": "assrt_api_key",
+        "label": "射手网密钥",
+        "default": "",
+        "input_type": "password",
+        "secret": true
+      },
+      {
+        "key": "assrt_api_url",
+        "label": "射手网API地址",
+        "default": "https://api.assrt.net",
+        "input_type": "text"
+      },
+      {
+        "key": "opensubtitles_url",
+        "label": "OpenSubtitles地址",
+        "default": "https://www.opensubtitles.com",
+        "input_type": "text"
+      },
+      {
+        "key": "opensubtitles_api_key",
+        "label": "OpenSubtitles密钥",
+        "default": "",
+        "input_type": "password",
+        "secret": true
+      },
+      {
+        "key": "opensubtitles_api_url",
+        "label": "OpenSubtitles接口地址",
+        "default": "https://api.opensubtitles.com/api/v1",
+        "input_type": "text"
+      },
+      {
+        "key": "opensubtitles_username",
+        "label": "OpenSubtitles用户名",
+        "default": "",
+        "input_type": "text"
+      },
+      {
+        "key": "opensubtitles_password",
+        "label": "OpenSubtitles密码",
+        "default": "",
+        "input_type": "password",
+        "secret": true
+      },
+      {
+        "key": "ai_link_enabled",
+        "label": "AI字幕联动",
+        "default": true,
+        "input_type": "switch"
+      },
+      {
+        "key": "dashboard_widget",
+        "label": "在仪表盘显示字幕状态",
+        "input_type": "switch",
+        "default": false
+      }
+    ]
+  },
+  "frontend_module": "frontend.js",
+  "navigation": {
+    "title": "海拉鲁字幕大师",
+    "icon": "mdi-subtitles-outline",
+    "section": "tools",
+    "order": 48,
+    "visibility_config_key": "show_sidebar_nav"
+  },
+  "jobs": [
+    {
+      "name": "maintain",
+      "interval_seconds": 60,
+      "cron": "",
+      "events": [],
+      "manual": true,
+      "timeout_seconds": 180,
+      "coalesce": true
+    }
+  ]
+}
