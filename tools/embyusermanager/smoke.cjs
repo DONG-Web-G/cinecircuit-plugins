@@ -64,7 +64,8 @@ async function check(browser, width) {
         if (action==='dashboard') return window.unavailable ? {success:false} : {success:true,data:{...window.summary}}
         if (action==='overview') return {success:true,data:overview}
         if (action==='emby_user') return {success:true,data:{username:'Alice',user_id:'abc',policy:acc}}
-        if (action==='user_subscribes') return {success:true,data:[{name:'Example movie',type:'电影',id:'m1'}]}
+        if (action==='user_subscribes') return {success:true,data:[{name:'Example movie',type:'电影',id:'m1'},
+          {name:'Example series',type:'电视剧',id:'s1',season:'S01',date:1704196800,state:'N'}]}
         if (action==='emby_user_create') return {success:true,data:{username:body.username}}
         if (action==='approval_action') overview.approvals=[]
         return {success:true,data:{}}
@@ -211,6 +212,8 @@ async function check(browser, width) {
   await dialog.waitFor({state:'hidden'})
   await page.locator('.emby-card__subs').first().click()
   await page.getByText('Example movie').waitFor()
+  await dialog.getByText('S01',{exact:true}).waitFor()
+  assert.match(await dialog.innerText(),/电视剧 · 状态 N · 2024-01-0[23] [0-9]{2}:[0-9]{2}/)
   await close()
   await click('准入与审批策略')
   await click('保存策略')

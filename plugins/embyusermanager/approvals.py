@@ -9,7 +9,7 @@ from datetime import datetime
 
 import httpx
 
-from .accounts import access, account
+from .accounts import access, account, season_label
 from .emby import Problem, identifier
 
 
@@ -53,7 +53,11 @@ def matches(r, s):
         s.get("source_key") == "tmdb"
         and str(s.get("source_id")) == r["source_id"]
         and s.get("media_type") == r["media_type"]
-        and (r["media_type"] == "movie" or str(s.get("season")) == str(r["season"]))
+        and not s.get("episode_group_id")
+        and (
+            r["media_type"] == "movie"
+            or season_label(s.get("season")) in ("", season_label(r["season"]))
+        )
     )
 
 
@@ -81,7 +85,7 @@ class Approvals:
             {
                 k: v
                 for k, v in row["value"].items()
-                if k not in {"card", "owner", "busy"}
+                if k not in {"card", "owner", "busy", "season_checked"}
             }
             for row in self.records()
         ]
@@ -137,11 +141,6 @@ class Approvals:
         )
 
     async def submit(self, r, user):
-        from app.integration.subscription_upsert import (
-            create_subscription_upsert_service,
-        )
-        from app.modules.config.errors import DuplicateSubscriptionError
-
         existing = self.existing(r)
         if existing:
             return existing["id"]
@@ -161,7 +160,16 @@ class Approvals:
             source_key="tmdb", plugin_id="embyusermanager", plugin_item_key=r["id"]
         )
         if r["season"] is not None:
-            media["season"] = r["season"]
+            if not r.get("season_checked"):
+                # Pending approvals from versions before 1.3.3 were not validated.
+                await self.media_detail(r)
+            media["season"] = season_label(r["season"])
+
+        from app.integration.subscription_upsert import (
+            create_subscription_upsert_service,
+        )
+        from app.modules.config.errors import DuplicateSubscriptionError
+
         try:
             saved = await create_subscription_upsert_service(self.accounts.cc).upsert(
                 media,
@@ -174,6 +182,38 @@ class Approvals:
                 raise Problem("已有同名订阅，请核对归属后处理") from None
             return existing["id"]
         return saved["id"]
+
+    async def media_detail(self, job):
+        series = job["media_type"] == "tv"
+        media = await self.context.media.detail(
+            "tmdb",
+            {
+                "source_id": job["source_id"],
+                "media_type": job["media_type"],
+                "include_library": False,
+                "include_extensions": False,
+                "include_recommendations": False,
+                "include_credits": False,
+                "include_seasons": series,
+            },
+        )
+        title = media.get("title") or media.get("name")
+        if (
+            not title
+            or media.get("media_type", job["media_type"]) != job["media_type"]
+            or str(media.get("source_id", job["source_id"])) != job["source_id"]
+        ):
+            raise Problem("无法确认 TMDB 条目")
+        if series:
+            seasons = media.get("seasons")
+            if not seasons:
+                raise Problem("未获取到 TMDB 季列表，请稍后重试")
+            if not any(
+                season_label(s.get("season_number")) == season_label(job["season"])
+                for s in seasons
+            ):
+                raise Problem(f"TMDB 条目未收录第 {job['season']} 季")
+        return media, title
 
     async def receive(self, job):
         user = self.owner(job["owner"])
@@ -188,21 +228,10 @@ class Approvals:
                 and matches(job, r)
             ):
                 return "duplicate"
-        media = await self.context.media.detail(
-            "tmdb",
-            {
-                "source_id": job["source_id"],
-                "media_type": job["media_type"],
-                "include_library": False,
-                "include_extensions": False,
-                "include_recommendations": False,
-            },
-        )
-        title = media.get("title") or media.get("name")
-        if not title or media.get("media_type", job["media_type"]) != job["media_type"]:
-            raise Problem("无法确认 TMDB 条目")
+        media, title = await self.media_detail(job)
         row = {
             **job,
+            "season_checked": job["media_type"] == "tv",
             "id": secrets.token_hex(12),
             "source_key": "tmdb",
             "username": user["username"],

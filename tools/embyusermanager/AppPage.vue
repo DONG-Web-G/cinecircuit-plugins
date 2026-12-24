@@ -139,21 +139,21 @@ interface ApprovalRequestItem {
   created_at?: string
   handled_at?: string | null
   handled_by?: string | null
-  subscribe_id?: number | null
+  subscribe_id?: string | null
 }
 
 interface UserSubscribeItem {
-  id: number
+  id: string
   name: string
   year?: string
   type: string
-  season?: number | null
+  season?: string
   poster?: string
   state?: string
   total_episode?: number
   lack_episode?: number
-  date?: string
-  last_update?: string
+  date?: number | string
+  last_update?: number
   username?: string
 }
 
@@ -437,6 +437,14 @@ function allowModeLabel(mode: PluginConfig['allow_mode']) {
   if (mode === 'whitelist') return `白名单 (${config.value.whitelist.length})`
   if (mode === 'blacklist') return `黑名单 (${config.value.blacklist.length})`
   return '全部允许'
+}
+
+function subscriptionDate(value: UserSubscribeItem['date']) {
+  if (!value) return '-'
+  const date = typeof value === 'number' ? new Date(value * 1000) : new Date(value)
+  if (Number.isNaN(date.getTime())) return '-'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 function formatCompactTime(value: string | null) {
@@ -1914,10 +1922,10 @@ onMounted(() => {
               <v-list-item-title class="font-weight-medium">
                 {{ sub.name }}
                 <span v-if="sub.year" class="text-caption text-medium-emphasis">({{ sub.year }})</span>
-                <span v-if="sub.season" class="text-caption ms-1">S{{ sub.season }}</span>
+                <span v-if="sub.season" class="text-caption ms-1">{{ sub.season }}</span>
               </v-list-item-title>
               <v-list-item-subtitle>
-                {{ sub.type }} · 状态 {{ sub.state || 'R' }} · {{ sub.date || '-' }}
+                {{ sub.type }} · 状态 {{ sub.state || 'R' }} · {{ subscriptionDate(sub.date) }}
               </v-list-item-subtitle>
             </v-list-item>
           </v-list>

@@ -1,6 +1,7 @@
 """CC 1.6.3 service adapters and the user overview."""
 
 import asyncio
+import re
 from collections import Counter, defaultdict
 
 from .emby import Problem, flag, policy_view, servers, username
@@ -87,6 +88,13 @@ def account(server, u):
     }
 
 
+def season_label(value):
+    """CC stores seasons as numbers or S-prefixed strings. Empty covers all seasons."""
+    text = str(value).strip() if value is not None else ""
+    match = re.fullmatch(r"[Ss]?([0-9]{1,4})", text)
+    return f"S{int(match[1]):02d}" if match else text
+
+
 def subscription(s):
     return {
         **{
@@ -94,7 +102,6 @@ def subscription(s):
             for k in (
                 "id",
                 "year",
-                "season",
                 "poster",
                 "state",
                 "total_episode",
@@ -104,6 +111,7 @@ def subscription(s):
             )
         },
         "name": s.get("title") or s.get("name"),
+        "season": season_label(s.get("season")) if s.get("media_type") == "tv" else "",
         "date": s.get("created_at"),
         "type": "电视剧" if s.get("media_type") == "tv" else "电影",
     }

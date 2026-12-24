@@ -7,7 +7,7 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, Mock, patch
 
-from plugins.embyusermanager.accounts import Accounts, access, normalize
+from plugins.embyusermanager.accounts import Accounts, access, normalize, subscription
 from plugins.embyusermanager.approvals import Approvals, enqueue
 from plugins.embyusermanager.emby import Emby, Problem, changes, servers
 
@@ -52,7 +52,14 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
             config={},
             owner_user_id=1,
             logger=Mock(),
-            media=NS(detail=AsyncMock(return_value={"title": "Example"})),
+            media=NS(
+                detail=AsyncMock(
+                    return_value={
+                        "title": "Example",
+                        "seasons": [{"season_number": 1}, {"season_number": 2}],
+                    }
+                )
+            ),
         )
         self.a.options = {"manage_cc": True, "manage_emby": True}
         self.a.cc = Mock()
@@ -321,6 +328,45 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.q.receive(self.job), "duplicate")
         self.assertEqual(await self.q.receive(dict(self.job, season=2)), "pending")
 
+    async def test_cc_native_seasons_and_legacy_records(self):
+        sub = dict(self.job, owner_user_id=2, source_key="tmdb", id="s")
+        for value in ("S01", 1, "01", "s1", "", None):
+            self.a.cc.get_subscriptions.return_value = [dict(sub, season=value)]
+            self.assertEqual(await self.q.receive(self.job), "duplicate")
+        self.a.context.media.detail.assert_not_awaited()
+        for value in ("S01", 1, "01", "s1"):
+            self.assertEqual(subscription(dict(sub, season=value))["season"], "S01")
+        self.a.cc.get_subscriptions.return_value = [dict(sub, season="S02")]
+        self.assertEqual(await self.q.receive(self.job), "pending")
+        self.assertNotIn("season_checked", self.q.public()[0])
+
+    async def test_unlisted_season_never_reaches_approval_or_bypass(self):
+        self.q.submit = AsyncMock()
+        for bypass in (False, True):
+            self.q.cfg["subscribe_approval_enabled"] = not bypass
+            with self.assertRaisesRegex(Problem, "未收录"):
+                await self.q.receive(dict(self.job, season=9999))
+        self.assertEqual(self.q.public(), [])
+        self.q.submit.assert_not_awaited()
+        self.a.context.media.detail.return_value = {"title": "Partial"}
+        with self.assertRaisesRegex(Problem, "季列表"):
+            await self.q.receive(self.job)
+        self.assertEqual(
+            await self.q.receive(dict(self.job, media_type="movie", season=None)),
+            "subscribed",
+        )
+
+    async def test_existing_pending_season_rechecked_on_upgrade(self):
+        await self.q.receive(self.job)
+        record = self.q.records()[0]
+        row = record["value"]
+        row.pop("season_checked")
+        row["season"] = 9999
+        self.a.store.set(record["key"], row)
+        with self.assertRaisesRegex(Problem, "未收录"):
+            await self.q.act(row["id"], "approve", "Admin")
+        self.assertEqual(self.q.public()[0]["status"], "pending")
+
     async def test_manual_and_clear_preserve_pending(self):
         await self.q.receive(self.job)
         rid = self.q.public()[0]["id"]
@@ -366,6 +412,7 @@ class TestAccounts(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertEqual(await self.q.receive(self.job), "subscribed")
         self.assertEqual(submit.await_args.kwargs["owner_user_id"], 2)
+        self.assertEqual(submit.await_args.args[0]["season"], "S01")
         self.assertEqual(submit.await_args.kwargs["current_user"]["username"], "Alice")
 
     async def test_card_binding(self):
