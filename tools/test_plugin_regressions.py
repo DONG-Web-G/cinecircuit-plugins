@@ -333,6 +333,42 @@ class PluginRegression(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(meow._is_recent_duplicate("same", "a" * 500 + "1"))
         self.assertFalse(meow._is_recent_duplicate("same", "a" * 500 + "2"))
 
+    def test_event_dedup_persistent(self):
+        meow = plugin("meow-notify")
+        first = {
+            "completion_id": "batch:organizer-sync:v2:abc",
+            "event_id": "e1",
+            "provider_key": "115",
+        }
+        replay = {**first, "event_id": "e2"}
+        page = {
+            "completion_id": "batch:organizer-sync:v2:abc:page:0:part:2",
+            "event_id": "e3",
+            "provider_key": "115",
+        }
+        key = meow._event_dedup_key("metadata.scrape.completed", first)
+        self.assertEqual(key, meow._event_dedup_key("metadata.scrape.completed", replay))
+        self.assertNotEqual(key, meow._event_dedup_key("metadata.scrape.completed", page))
+        # 无稳定标识的事件（无 completion_id）不去重
+        self.assertEqual(meow._event_dedup_key("metadata.scrape.completed", {}), "")
+        self.assertEqual(
+            meow._event_dedup_key(
+                "organizer.completed", {"organizer_history_id": 984, "event_id": "e4"}
+            ),
+            meow._event_dedup_key(
+                "organizer.completed", {"organizer_history_id": 984, "event_id": "e5"}
+            ),
+        )
+        store = {}
+        ctx = NS(state=NS(scoped=Mock(return_value=NS(get=store.get, set=store.__setitem__))))
+        self.assertFalse(meow._event_seen_recently(ctx, key))
+        meow._remember_event_seen(ctx, key)
+        self.assertTrue(meow._event_seen_recently(ctx, key))
+        self.assertIn(meow._EVENT_SEEN_STATE_KEY, store)
+        # 过期记录会被清理
+        store[meow._EVENT_SEEN_STATE_KEY] = {key: meow.time.time() - meow._EVENT_SEEN_TTL_SECONDS - 1}
+        self.assertFalse(meow._event_seen_recently(ctx, key))
+
     def test_daily_ties(self):
         sd = plugin("sitedailystatistic")
         sites = [{"site_name": name, "upload": 2**48} for name in ("one", "two")]

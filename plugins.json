@@ -1283,7 +1283,7 @@
       "manifest": {
         "id": "meow-notify",
         "name": "MeoW消息通知（自用）",
-        "version": "2.2.3",
+        "version": "2.2.4",
         "description": "CineCircuit 版 MeoW 消息通知（自用）：完整保留富文本模板、智能双布局、原位切图、锁屏净化、推送统计、详情页、插件 API 与 Agent 手机可回复。",
         "icon": "mdi-message-badge-outline",
         "api_version": 1,
@@ -1333,6 +1333,14 @@
               "description": "转发指定其他渠道/用户的普通通知，私聊消息仍留原渠道",
               "default": false,
               "icon": "mdi-bell-ring-outline"
+            },
+            {
+              "key": "event_dedup",
+              "input_type": "switch",
+              "label": "事件推送去重",
+              "description": "同一业务事件被宿主重复发布时只推送一次（按 completion_id / 整理历史 ID 等稳定标识判断，保留 7 天）",
+              "default": true,
+              "icon": "mdi-shield-check-outline"
             },
             {
               "key": "run_once",
@@ -1570,8 +1578,8 @@
           "icon": "mdi-message-badge-outline"
         }
       },
-      "package_url": "packages/meow-notify-2.2.3-186daf362cc475dd.zip",
-      "sha256": "186daf362cc475dd56b843e13516e03e5c6d82165b2ac68709e01b6170ad6175",
+      "package_url": "packages/meow-notify-2.2.4-17de42101288e0bf.zip",
+      "sha256": "17de42101288e0bf95a29368b5435f71371a39659c0df5e2a6429e350f9a3e81",
       "documentation": {
         "readme": "plugins/meow-notify/README.md",
         "changelog": "plugins/meow-notify/CHANGELOG.md"

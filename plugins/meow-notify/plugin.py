@@ -663,6 +663,103 @@ def _is_recent_duplicate(title: str, text: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Persistent cross-replay event dedup
+# ---------------------------------------------------------------------------
+# 宿主在异常路径下可能重复发布同一个业务事件（例如刮削批次通知状态停在 sending，
+# 15 分钟租约过期后重新 claim 并再次 publish_metadata_scraped：每次 event_id 都是
+# 新生成的，但 completion_id 不变）。上面的内存 TTL 只覆盖通知渠道路径且不持久化，
+# 这里把事件的稳定业务标识落到插件状态里，命中后直接跳过，避免同一批次反复推送。
+_EVENT_SEEN_STATE_KEY = "event_seen"
+_EVENT_SEEN_TTL_SECONDS = 7 * 24 * 3600
+_EVENT_SEEN_LIMIT = 500
+_EVENT_SEEN_LOCK = threading.Lock()
+
+
+def _event_identity(event_type: str, data: dict[str, Any]) -> str:
+    """返回事件在宿主重放前后保持不变的业务标识；无稳定标识时返回空串（不去重）。"""
+    if event_type in {"metadata.scrape.completed", "sync.completed"}:
+        return _first_text(data.get("completion_id"))
+    if event_type == "organizer.completed":
+        history = _first_text(data.get("organizer_history_id"))
+        if history:
+            return f"history:{history}"
+        return "|".join(
+            part
+            for part in (
+                _text(data.get("operation_id")),
+                _text(data.get("destination")),
+                _text(data.get("item_name")),
+            )
+            if part
+        )
+    if event_type == "subscription.created":
+        return _first_text(data.get("subscription_id"))
+    if event_type == "storage.acquired":
+        return ":".join(
+            part
+            for part in (
+                _text(data.get("provider_key")),
+                _text(data.get("storage_uid")),
+                _text(data.get("batch_id")),
+            )
+            if part
+        )
+    return ""
+
+
+def _event_dedup_key(event_type: str, data: dict[str, Any]) -> str:
+    identity = _event_identity(event_type, data)
+    if not identity:
+        return ""
+    provider = _text(data.get("provider_key"))
+    return f"{event_type}:{provider}:{identity}" if provider else f"{event_type}:{identity}"
+
+
+def _load_event_seen(context: PluginContext) -> dict[str, float]:
+    try:
+        raw = context.state.scoped("meow-notify").get(_EVENT_SEEN_STATE_KEY)
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    now = time.time()
+    seen: dict[str, float] = {}
+    for key, stamp in raw.items():
+        try:
+            value = float(stamp)
+        except (TypeError, ValueError):
+            continue
+        if now - value <= _EVENT_SEEN_TTL_SECONDS:
+            seen[str(key)] = value
+    return seen
+
+
+def _save_event_seen(context: PluginContext, seen: dict[str, float]) -> None:
+    if len(seen) > _EVENT_SEEN_LIMIT:
+        seen = dict(sorted(seen.items(), key=lambda pair: pair[1])[-_EVENT_SEEN_LIMIT:])
+    try:
+        context.state.scoped("meow-notify").set(_EVENT_SEEN_STATE_KEY, seen)
+    except Exception:
+        pass
+
+
+def _event_seen_recently(context: PluginContext, key: str) -> bool:
+    if not key:
+        return False
+    with _EVENT_SEEN_LOCK:
+        return key in _load_event_seen(context)
+
+
+def _remember_event_seen(context: PluginContext, key: str) -> None:
+    if not key:
+        return
+    with _EVENT_SEEN_LOCK:
+        seen = _load_event_seen(context)
+        seen[key] = time.time()
+        _save_event_seen(context, seen)
+
+
+# ---------------------------------------------------------------------------
 # Page snapshot for the CineCircuit frontend extension
 # ---------------------------------------------------------------------------
 def _page_snapshot(core: MeoWMsgSelf) -> dict[str, Any]:
@@ -806,6 +903,20 @@ class MeowNotifyPlugin(PluginBase):
         if not core.get_state():
             return {"status": "skipped", "reason": "not_ready"}
         data = dict(event.data or {})
+        # 宿主重放同一事件时 event_id 会变，但 completion_id / 历史 ID 不变：
+        # 用稳定业务标识去重，命中后不再构建通知也不推送。
+        dedup_key = (
+            _event_dedup_key(event.type, data)
+            if bool(config.get("event_dedup", True))
+            else ""
+        )
+        if dedup_key and await asyncio.to_thread(_event_seen_recently, context, dedup_key):
+            return {
+                "status": "skipped",
+                "reason": "duplicate_event",
+                "event": event.type,
+                "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
         notice_data = await asyncio.to_thread(_notice_for_event, event.type, data)
 
         def _dispatch():
@@ -819,6 +930,8 @@ class MeowNotifyPlugin(PluginBase):
                 str(notice_data.get("title") or ""),
                 str(notice_data.get("text") or ""),
             )
+            if dedup_key:
+                await asyncio.to_thread(_remember_event_seen, context, dedup_key)
         summary = {
             "status": "completed" if delivered else "failed",
             "event": event.type,

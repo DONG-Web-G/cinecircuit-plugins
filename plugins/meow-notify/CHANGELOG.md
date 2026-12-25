@@ -2,6 +2,11 @@
 
 本项目遵循语义化版本号（MAJOR.MINOR.PATCH），版本号从 `1.0.0` 起统一管理；后续每次更新由 `tools/release_plugin.py` 自动递增版本号并追加对应日志。
 
+## [2.2.4] - 2026-12-25
+
+- 新增事件推送持久化去重：宿主重复发布同一业务事件时（如刮削批次通知停留在 `sending`，15 分钟租约过期后重放 `metadata.scrape.completed`，`event_id` 变但 `completion_id` 不变），按 `completion_id` / `organizer_history_id` / `subscription_id` 等稳定标识只推送一次，记录持久化保留 7 天（最多 500 条）。
+- 新增「事件推送去重」开关（默认开启）。
+
 ## [2.2.3] - 2026-12-24
 
 - 按完整通知正文判重，避免前 500 字相同的不同消息被合并。
