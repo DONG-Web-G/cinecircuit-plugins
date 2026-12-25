@@ -1190,6 +1190,10 @@ export function install(sdk) {
 .sas-alert{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.45}
 .sas-alert--error{background:rgba(var(--v-theme-error),.11);color:rgb(var(--v-theme-error))}
 .sas-alert__list{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+:root[data-theme="glass"] .sas-card,:root[data-theme="glass"] .sas-top{background:var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)));border-color:var(--app-border,rgb(112 114 118 / .58));-webkit-backdrop-filter:blur(var(--app-glass-blur,18px)) saturate(115%);backdrop-filter:blur(var(--app-glass-blur,18px));box-shadow:0 10px 28px rgba(0,0,0,.16)}
+:root[data-theme="glass"] .sas-top{background:radial-gradient(120% 160% at 0% 0%,rgba(var(--v-theme-primary),.22),transparent 58%),var(--app-surface,rgb(22 23 25 / var(--app-glass-opacity,.68)))}
+:root[data-theme="glass"] .sas-fact,:root[data-theme="glass"] .sas-domain,:root[data-theme="glass"] .sas-item,:root[data-theme="glass"] .sas-kv__item{background:var(--app-overlay-surface,rgb(29 30 32 / .54));border-color:rgba(255,255,255,.12)}
+:root[data-theme="glass"] .sas-chip--outline{border-color:rgba(255,255,255,.24);color:var(--app-text,#e7edf6)}
 @media (max-width:860px){
 .sas-root{height:auto!important;flex:0 0 auto}
 .sas-grid{grid-template-columns:minmax(0,1fr);flex:0 0 auto}
