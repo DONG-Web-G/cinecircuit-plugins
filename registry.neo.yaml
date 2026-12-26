@@ -1,0 +1,58 @@
+api_version: 1
+runtime: binary
+plugins:
+  - id: brush_flow
+    name: brush_flow
+    version: 1.0.0
+    path: plugins/brush_flow
+    binary: brush_flow
+  - id: cast_profile_enricher
+    name: cast_profile_enricher
+    version: 1.0.0
+    path: plugins/cast_profile_enricher
+    binary: cast_profile_enricher
+  - id: cloud_copy
+    name: cloud_copy
+    version: 1.0.0
+    path: plugins/cloud_copy
+    binary: cloud_copy
+  - id: cookiecloud
+    name: cookiecloud
+    version: 1.0.0
+    path: plugins/cookiecloud
+    binary: cookiecloud
+  - id: douban_wish
+    name: douban_wish
+    version: 1.0.0
+    path: plugins/douban_wish
+    binary: douban_wish
+  - id: explore_menu
+    name: explore_menu
+    version: 1.0.0
+    path: plugins/explore_menu
+    binary: explore_menu
+  - id: MediaCoverGenerator
+    name: 媒体封面生成器
+    version: 1.0.0
+    path: plugins/media-cover-generator
+    binary: mediacovergenerator
+  - id: MeowNotify
+    name: MeoW消息通知
+    version: 1.1.0
+    path: plugins/meow-notify
+    binary: meownotify
+  - id: storage_recycle_cleaner
+    name: storage_recycle_cleaner
+    version: 1.0.0
+    path: plugins/storage_recycle_cleaner
+    binary: storage_recycle_cleaner
+  - id: SubtitleManager
+    name: 字幕管理器
+    version: 1.0.0
+    path: plugins/subtitle-manager
+    binary: subtitlemanager
+  - id: torrent_transfer
+    name: torrent_transfer
+    version: 1.0.0
+    path: plugins/torrent_transfer
+    binary: torrent_transfer

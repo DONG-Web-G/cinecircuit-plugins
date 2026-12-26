@@ -1,0 +1,12 @@
+api_version: 1
+runtime: binary
+id: SubtitleManager
+storage_namespace: SubtitleManager
+name: 字幕管理器
+version: 1.0.0
+min_core_version: "1.0.14"
+description: 字幕搜索、下载与管理
+binary: subtitlemanager
+permissions: [config:read, config:write, kv:read, kv:write]
+events: [media.scraped, transfer.complete, download.added]
+ui: {mode: json_schema}
