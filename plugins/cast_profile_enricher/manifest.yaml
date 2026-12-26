@@ -1,4 +1,0 @@
-id: cast_profile_enricher
-runtime: binary
-version: 1.0.0
-binary: cast_profile_enricher
