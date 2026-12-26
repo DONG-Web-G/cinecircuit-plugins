@@ -1,0 +1,26 @@
+api_version: 1
+runtime: binary
+id: LibraryScraper
+storage_namespace: LibraryScraper
+name: 媒体库刮削
+version: 3.1.2
+min_core_version: "1.0.14"
+description: 定时对媒体库进行刮削，补齐缺失元数据和图片，支持 Jellyfin 预览缓存排除、季级剧集组沿用与 NFO 媒体身份识别。
+icon: scraper.png
+author: jxxghp
+author_url: https://github.com/jxxghp
+label: 媒体库,刮削
+binary: libraryscraper
+permissions:
+  - config:read
+  - config:write
+  - kv:read
+  - kv:write
+  - media:read
+  - metadata:read
+  - media:write
+events:
+  - transfer.complete
+  - media.scraped
+ui:
+  mode: json_schema
